@@ -1,3 +1,13 @@
+# Fast Viewshed Studio ۳٫۶٫۵
+
+[دانلود بستهٔ ارتقای ۳٫۶٫۵ برای ویندوز](downloads/FastViewshed-Studio-3.6.5-Windows-Upgrade.zip) · [SHA-256](downloads/FastViewshed-Studio-3.6.5-Windows-Upgrade.zip.sha256) · [یادداشت نسخه و کد به‌روزرسان](studio/v3.6.5/README.md)
+
+۳٫۶٫۵ ادامهٔ ۳٫۶٫۴ است: رابط Studio، نمایش برجستگی از GeoTIFF ارتفاعی، خطوط تراز، و پوشش فیروزه‌ای نیمه‌شفاف؛ اصلاحیهٔ تاریخچه هم در این بسته حفظ شده است. این ZIP بستهٔ ارتقاست، نه نصب‌کنندهٔ مستقل. اجرای رابط روی لینوکس بررسی شده؛ فایل ارتقای ویندوز ساخته شده اما روی ویندوز آزمایش نشده است.
+
+[دانلود نسخهٔ پیشین ۳٫۶٫۴](downloads/FastViewshed_Licensed_Update_v3.6.4.zip) همچنان در دسترس است.
+
+---
+
 # Fast Viewshed 3.6 — نام کشورها، ظاهر تازه و لایسنس دستگاه
 
 [**دانلود راهنمای فارسی کاربران — PDF، نسخهٔ ۳٫۶٫۲**](https://github.com/davidkordmir-source/AD/raw/refs/heads/fast-viewshed-gui/downloads/FastViewshed_User_Guide_FA_v3.6.2.pdf)

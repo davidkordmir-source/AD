@@ -1,0 +1,1497 @@
+--- a/FastViewshed_GUI.py
++++ b/FastViewshed_GUI.py
+@@ -11 +11 @@
+-APP_VERSION = '3.6.14'
++APP_VERSION = '3.6.15'
+@@ -2043,0 +2044,6 @@
++            self.ultra_button = QtWidgets.QToolButton()
++            self.ultra_button.setText('3D')
++            self.ultra_button.setAccessibleName('استودیو زمین')
++            self.ultra_button.setToolTip('استودیو زمین • Ultra 3D')
++            self.ultra_button.clicked.connect(self.show_ultra_studio)
++            tool_layout.addWidget(self.ultra_button)
+@@ -2069,0 +2076,2 @@
++            menu.addSeparator()
++            menu.addAction('استودیو زمین • Ultra 3D…', self.show_ultra_studio)
+@@ -2394,0 +2403,10 @@
++        def show_ultra_studio(self):
++            from professional_ui import UltraStudio
++            overview = self.overview_elevation if self.detail_source is not None else None
++            name = Path(self.detail_source[0]['path']).name if overview is not None else ''
++            studio = UltraStudio(self, overview, name)
++            try:
++                studio.exec()
++            finally:
++                studio.deleteLater()
++
+--- a/professional_ui.py
++++ b/professional_ui.py
+@@ -1418,0 +1419,1468 @@
++
++# BEGIN ULTRA TERRAIN DISPLAY. This module uses independent, read-only display
++# arrays only. All painting is on owned QImages, safe on a render worker.
++import math as _ultra_math
++from threading import Lock as _UltraLock
++from weakref import ref as _ultra_ref
++import numpy as _ultra_np
++from PySide6 import QtCore as _UltraCore, QtGui as _UltraGui
++
++_ultra_light_cache = []
++_ultra_light_lock = _UltraLock()
++_ultra_paint_lock = _UltraLock()
++
++
++def _ultra_shadow(z, spacing, sun, exaggeration):
++    """Soft contact shadows in texture space, independent of the camera."""
++    np = _ultra_np
++    rows, cols = z.shape
++    dx, dy = spacing
++    um, vm = sun[0]/dx, sun[1]/dy
++    unit = max(abs(um), abs(vm))
++    shade = np.zeros_like(z, dtype=np.float32)
++    if unit < 1e-12:
++        return shade
++    # A fixed number of terrain samples keeps memory/work independent of
++    # the shadow length. NoData carries no surface and cannot cast a shadow.
++    for offset in (2, 4, 8, 16, 32, 64, 128, 256):
++        if offset >= max(rows, cols):
++            break
++        i, j = round(vm*offset/unit), round(um*offset/unit)
++        if abs(i) >= rows or abs(j) >= cols:
++            continue
++        src = (slice(max(0, i), rows+min(0, i)), slice(max(0, j), cols+min(0, j)))
++        dst = (slice(max(0, -i), rows-max(0, i)), slice(max(0, -j), cols-max(0, j)))
++        distance = _ultra_math.hypot(i*dy, j*dx)
++        slope = z[src] - z[dst]
++        slope *= exaggeration/distance
++        slope -= sun[2]/_ultra_math.hypot(sun[0], sun[1])
++        np.fmax(shade[dst], slope, out=shade[dst])
++    return np.minimum(shade*2.7, 1.0)
++
++
++def _ultra_lighting(z, rgb, spacing, azimuth, strength, exaggeration):
++    """Directional light on metric normals, with an immutable packed texture."""
++    np = _ultra_np
++    key = (spacing, azimuth, strength, exaggeration)
++    with _ultra_light_lock:
++        for item in _ultra_light_cache:
++            if item[0]() is z and item[1]() is rgb and item[2] == key:
++                return item[3]
++    az = _ultra_math.radians(azimuth)
++    altitude = _ultra_math.radians(32)
++    c = _ultra_math.cos(altitude)
++    sun = (_ultra_math.sin(az)*c, -_ultra_math.cos(az)*c, _ultra_math.sin(altitude))
++    dx, dy = spacing
++    h, w = z.shape
++    texture = np.empty((h,w), np.uint32)
++    original_z = z
++    valid = np.isfinite(z)
++    if not valid.any():
++        raise ValueError('دادهٔ ارتفاعی معتبر برای نمایش وجود ندارد.')
++    zmin = float(np.min(z, where=valid, initial=np.inf))
++    zmax = float(np.max(z, where=valid, initial=-np.inf))
++    complete = bool(valid.all())
++    if not complete:
++        z = np.where(valid, z, np.nan)
++    shadow = _ultra_shadow(z, spacing, sun, exaggeration) if strength else None
++    # Row strips keep temporary normal and lighting buffers bounded.
++    for top in range(0,h,192):
++        rows = slice(top,min(top+192,h))
++        if strength:
++            padded = np.pad(z[max(0,top-1):min(h,rows.stop+1)],
++                            ((int(top==0),int(rows.stop==h)),(1,1)),mode='edge')
++            middle = z[rows]
++            west,east = padded[1:-1,:-2],padded[1:-1,2:]
++            north,south = padded[:-2,1:-1],padded[2:,1:-1]
++            if not complete:
++                west,east,north,south = [np.where(np.isfinite(a), a, middle)
++                                          for a in (west,east,north,south)]
++            gx = (west-east)*(exaggeration/(2*dx))
++            gy = (north-south)*(exaggeration/(2*dy))
++            lambert = (gx*sun[0] + gy*sun[1] + sun[2])/np.sqrt(1+gx*gx+gy*gy)
++            lit = np.maximum(lambert,0)*(1-shadow[rows]*.74)
++            gain = 1 + strength*(1.04*lit - .52)
++            warm = (lit-.50)*strength
++            if not complete:
++                gain[~valid[rows]] = 1
++                warm[~valid[rows]] = 0
++        tile = texture[rows]
++        tile.fill(0xff000000)
++        for channel, shift, temperature in ((0,16,18.),(1,8,0.),(2,0,-24.)):
++            band = rgb[rows,:,channel]
++            if strength:
++                band = np.clip(band*gain + warm*temperature,0,255)
++            tile |= band.astype(np.uint32) << shift
++    texture.setflags(write=False)
++    # Bounding cylinders for blocks of the original surface. The projected
++    # upper envelope then fits every orbit angle without camera breathing.
++    step = max(1,max(h,w)//32)
++    r0, c0 = np.arange(0,h,step),np.arange(0,w,step)
++    ry = np.maximum(h*.5-r0,np.minimum(h,r0+step)-h*.5)*dy
++    rx = np.maximum(w*.5-c0,np.minimum(w,c0+step)-w*.5)*dx
++    radius = np.hypot(ry[:,None],rx[None,:])
++    peaks = np.fmax.reduceat(np.fmax.reduceat(z,r0,axis=0),c0,axis=1)
++    result = (texture.reshape(-1), zmin, zmax, complete, radius, peaks)
++    budget = 64*1024*1024
++    if texture.nbytes <= budget:
++        with _ultra_light_lock:
++            _ultra_light_cache.insert(0, (_ultra_ref(original_z), _ultra_ref(rgb), key, result))
++            del _ultra_light_cache[2:]
++            if sum(e[3][0].nbytes for e in _ultra_light_cache)>budget:
++                del _ultra_light_cache[1:]
++    return result
++
++
++def _ultra_background(width, height):
++    Q = _UltraGui
++    image = Q.QImage(width,height,Q.QImage.Format_RGB32)
++    if image.isNull():
++        raise MemoryError('حافظه برای ترسیم کافی نیست.')
++    with Q.QPainter(image) as painter:
++        sky = Q.QLinearGradient(0,0,0,height)
++        sky.setColorAt(0, Q.QColor('#091322'))
++        sky.setColorAt(.40, Q.QColor('#203448'))
++        sky.setColorAt(1, Q.QColor('#080f1b'))
++        painter.fillRect(image.rect(),sky)
++        glow = Q.QRadialGradient(width*.46,height*.39,width*.68)
++        glow.setColorAt(0,Q.QColor(55,118,144,110))
++        glow.setColorAt(1,Q.QColor(6,13,26,80))
++        painter.fillRect(image.rect(),glow)
++    return image
++
++
++def _ultra_ray_bounds(origin, direction, extent):
++    """Clip parallel rays through a centred rectangular sheet."""
++    np = _ultra_np
++    if abs(direction) < 1e-8:
++        return np.where(np.abs(origin) <= extent, np.inf, -np.inf), -np.inf
++    a = (-extent-origin)/direction
++    b = (extent-origin)/direction
++    return np.maximum(a,b), np.minimum(a,b)
++
++
++def _ultra_intervals(top, bottom):
++    """Yield pixel destinations and owners for nonempty half-open spans."""
++    np = _ultra_np
++    spans = (bottom-top).reshape(-1)
++    ids = np.flatnonzero(spans>0)
++    if not len(ids):
++        return
++    lengths = spans[ids]
++    # Bound scratch buffers even for highly exaggerated discontinuous data.
++    ends = np.cumsum(lengths)
++    start = 0
++    while start < len(ids):
++        offset = 0 if not start else ends[start-1]
++        stop = int(np.searchsorted(ends,offset+500000,side='right'))
++        repeat = lengths[start:stop]
++        owners = np.repeat(ids[start:stop],repeat)
++        ys = np.arange(offset,ends[stop-1]) + np.repeat(bottom.reshape(-1)[ids[start:stop]]-ends[start:stop],repeat)
++        yield ys, owners
++        start = stop
++
++
++def _ultra_strip(pixels, columns, near, far, q, args):
++    """Intersect one screen strip with the rotated heightfield front-to-back."""
++    np = _ultra_np
++    (z, colors, complete, dx, dy, yaw_c, yaw_s, sin_el, cos_el, scale,
++     center_y, z_mid, z_min, vertical, step, motion, photo) = args
++    h,w = z.shape
++    n = len(columns)
++    height = pixels.shape[0]
++    # Inverse rotation maps each column to a fixed ray on the source DEM.
++    # Include both endpoints so the outline follows the real data boundary.
++    depth = max(2,int(_ultra_math.ceil(float((near-far).max())/step))+1)
++    t = np.linspace(0,1,depth,dtype=np.float32)[:,None]
++    r = near + (far-near)*t
++    u = (q*yaw_c + r*yaw_s)/dx + .5*(w-1)
++    v = (r*yaw_c - q*yaw_s)/dy + .5*(h-1)
++    np.clip(u,0,w-1,out=u)
++    np.clip(v,0,h-1,out=v)
++    source = (v+.5).astype(np.int32)*w + (u+.5).astype(np.int32)
++    z_flat = z.reshape(-1)
++    samples = z_flat[source]
++    if not motion or max(dx,dy)*scale>1.35:
++        # Interpolate geometry, never the elevation-band indices. An invalid
++        # corner must not make an invalid centre valid, or bridge a void.
++        i,j = u.astype(np.int32),v.astype(np.int32)
++        np.minimum(i,w-2,out=i)
++        np.minimum(j,h-2,out=j)
++        u -= i
++        v -= j
++        cell = j*w+i
++        left = z_flat[cell]
++        right = z_flat[cell+w]
++        upper = left + (z_flat[cell+1]-left)*u
++        lower = right + (z_flat[cell+w+1]-right)*u
++        interp = upper+(lower-upper)*v
++        samples = interp if complete else np.where(np.isfinite(interp)&np.isfinite(samples),interp,samples)
++    valid = None if complete else np.isfinite(samples)
++    if valid is not None:
++        samples[~valid] = z_mid
++    y_float = center_y + scale*(r*sin_el-(samples-z_mid)*vertical*cos_el)
++    y = np.clip(np.ceil(y_float),0,height).astype(np.int32)
++    # The dark cutaway at the outside edge is a display border, never an
++    # elevation sample. A void does not acquire a made-up wall or a cap.
++    edge = y[0]
++    lip = max(1, int(min(pixels.shape)*.012))
++    base = np.clip(np.ceil(center_y+scale*(near*sin_el-(z_min-z_mid)*vertical*cos_el))+lip,0,height).astype(np.int32)
++    if not complete:
++        base[~valid[0]] = 0
++    for ys, ix in _ultra_intervals(edge,base):
++        amount = ((base[ix]-ys)*23//np.maximum(1,base[ix]-edge[ix])).astype(np.uint32)
++        pixels[ys,columns[ix]] = np.uint32(0xff0c1721) + amount*np.uint32(0x010102)
++    if complete:
++        # For an opaque sheet only new silhouettes can be visible. Cumulative
++        # clipping conserves the closest depth across overlapping ridges.
++        envelope = np.minimum.accumulate(y,axis=0)
++        top,bottom = envelope[1:], envelope[:-1]
++    else:
++        # Open holes expose any independently visible surface behind them.
++        top,bottom = y[1:],np.where(valid[1:]&valid[:-1],y[:-1],0)
++    flat_y = y_float.ravel()
++    flat_color = source.ravel()
++    if not complete:
++        front = np.full(height*n,depth*n,np.int32)
++        for ys, owner in _ultra_intervals(top,bottom):
++            np.minimum.at(front,ys*n+owner%n,owner)
++        seen = np.flatnonzero(front<depth*n)
++        runs = [(seen//n,front[seen])]
++    else:
++        runs = _ultra_intervals(top,bottom)
++    for ys, owner in runs:
++        col = owner%n
++        key = owner + (flat_y[owner]+flat_y[owner+n] > 2*ys)*n
++        if not photo or motion:
++            # Keep categorical colours discrete, including at band edges.
++            pixels[ys,columns[col]] = colors[flat_color[key]]
++            continue
++        # Recover the exact position of each visible ray hit, then sample
++        # photographic imagery bilinearly. Do not blend across missing data.
++        f = (flat_y[owner]-ys.astype(np.float32))/(flat_y[owner]-flat_y[owner+n])
++        rr = r.reshape(-1)
++        rr = rr[owner]*(1-f)+rr[owner+n]*f
++        u = np.clip((q[col]*yaw_c+rr*yaw_s)/dx+.5*(w-1),0,w-1)
++        v = np.clip((rr*yaw_c-q[col]*yaw_s)/dy+.5*(h-1),0,h-1)
++        i,j = np.minimum(u.astype(np.int32),w-2),np.minimum(v.astype(np.int32),h-2)
++        u -= i
++        v -= j
++        idx = j*w+i
++        mixed = np.full(len(ys),0xff000000,np.uint32)
++        samples = colors[idx],colors[idx+1],colors[idx+w],colors[idx+w+1]
++        for shift in (0,8,16):
++            a,b,c,d = (((part>>shift)&255).astype(np.float32) for part in samples)
++            upper = a+(b-a)*u
++            lower = c+(d-c)*u
++            mixed |= (upper+(lower-upper)*v+.5).astype(np.uint32)<<shift
++        if not complete:
++            missing = ~(np.isfinite(z_flat[idx]) & np.isfinite(z_flat[idx+1]) &
++                        np.isfinite(z_flat[idx+w]) & np.isfinite(z_flat[idx+w+1]))
++            mixed[missing] = colors[flat_color[key[missing]]]
++        pixels[ys,columns[col]] = mixed
++
++
++def ultra_render(scene,width,height,camera,quality):
++    """Render an offline orthographic view. Camera angles are in degrees.
++
++    The scene holds immutable display arrays. Replace the arrays to update
++    imagery or elevation. No GDAL I/O, QPixmap, widgets or application state.
++    """
++    np = _ultra_np
++    width,height = int(width),int(height)
++    if not (1<=width<=8192 and 1<=height<=8192 and width*height<=16777216):
++        raise ValueError('اندازهٔ تصویر پشتیبانی نمی‌شود.')
++    if quality not in ('motion','still','export'):
++        raise ValueError('کیفیت تصویر پشتیبانی نمی‌شود.')
++    z = np.asarray(scene['z'],dtype=np.float32,order='C')
++    rgb = np.asarray(scene['rgb'])
++    if z.ndim!=2 or min(z.shape)<2 or rgb.shape!=(*z.shape,3) or rgb.dtype!=np.uint8:
++        raise ValueError('ابعاد رنگ و ارتفاع هم‌خوان نیست.')
++    dyx = tuple(map(float,scene['spacing']))
++    dx,dy = dyx
++    if not all(_ultra_math.isfinite(value) and value>0 for value in dyx):
++        raise ValueError('فاصلهٔ سلول‌ها معتبر نیست.')
++    def number(k,default):
++        value = float(camera.get(k,default))
++        if not _ultra_math.isfinite(value):
++            raise ValueError('پارامتر دوربین معتبر نیست.')
++        return value
++    yaw = _ultra_math.radians(number('yaw',0)%360)
++    angle = _ultra_math.radians(min(89.9,max(5.,number('pitch',40))))
++    tilt,up = _ultra_math.sin(angle),_ultra_math.cos(angle)
++    a,b = _ultra_math.cos(yaw),_ultra_math.sin(yaw)
++    vertical = min(16.,max(.1,number('exaggeration',1)))
++    zoom = min(64.,max(.05,number('zoom',1)))
++    azimuth = number('azimuth',315)%360
++    strength = min(1.,max(0.,number('strength',.85)))
++    motion = quality=='motion'
++    # Render a bounded interactive preview, then the full resolution at rest.
++    factor = min(1.,_ultra_math.sqrt(164000/(width*height))) if motion else 1.
++    W,H = max(1,round(width*factor)),max(1,round(height*factor))
++    cx = W*(.5+number('x',0))-.5
++    cy = H*(.5+number('y',0))-.5
++    colors,lo,hi,complete,radius,peaks = _ultra_lighting(z,rgb,dyx,azimuth,strength,vertical)
++    h,w = z.shape
++    span = _ultra_math.hypot(w*dx,h*dy)
++    upper = float(np.nanmax(radius*tilt + (peaks-lo)*vertical*up))
++    lower = span*.5*tilt
++    scale = .935*min(W/span,H/(upper+lower))*zoom
++    center = lo
++    cy += .5*(upper-lower)*scale
++    # Serialize PySide's lazy creation of gradient and brush enum wrappers
++    # if the first preview and the first export start at the same time.
++    with _ultra_paint_lock:
++        image = _ultra_background(W,H)
++    pixels = np.frombuffer(image.bits(),dtype=np.uint32).reshape(H,W)
++    q = (np.arange(W,dtype=np.float32)-cx)/scale
++    ex,xx = _ultra_ray_bounds(q*a,b,w*dx*.5)
++    ey,yy = _ultra_ray_bounds(-q*b,a,h*dy*.5)
++    near = np.minimum(ex,ey)
++    far = np.maximum(xx,yy)
++    # Restrict ray length at high zoom, including the full height envelope.
++    near = np.minimum(near,((H-cy+1)/scale+(hi-center)*vertical*up)/tilt)
++    far = np.maximum(far,((-1-cy)/scale+(lo-center)*vertical*up)/tilt)
++    columns = np.flatnonzero(near>far)
++    if columns.size:
++        # Limit the number of samples on each ray. Export takes extra samples
++        # along depth, while preserving the original horizontal pixel centres.
++        step = (1.3 if motion else .68 if quality=='export' else .86)/scale
++        length = float((near[columns]-far[columns]).max())
++        step = max(step,length/(800 if motion else 8192))
++        batch = max(1,min(int(400000/(length/step+2)),900000//H))
++        args = (z,colors,complete,dx,dy,a,b,tilt,up,scale,cy,center,lo,vertical,step,motion,scene.get("photo",False))
++        for i in range(0,len(columns),batch):
++            cols = columns[i:i+batch]
++            _ultra_strip(pixels,cols,near[cols],far[cols],q[cols],args)
++    if (W,H)!=(width,height):
++        image = image.scaled(width,height,_UltraCore.Qt.IgnoreAspectRatio,_UltraCore.Qt.SmoothTransformation)
++    return image
++# END ULTRA TERRAIN DISPLAY
++
++# Ultra presentation exports. All image buffers and the RIFF writer stay off the GUI thread.
++import math as _ultra_math
++import operator as _ultra_operator
++import os as _ultra_os
++import struct as _ultra_struct
++from fractions import Fraction as _UltraFraction
++from types import MappingProxyType as _UltraFrozen
++from PySide6 import QtCore, QtGui
++
++
++class _UltraExportInterrupted(Exception):
++    pass
++
++
++def _ultra_export_snapshot(value):
++    """Detach camera, display pixels and height samples before a background export."""
++    if isinstance(value, dict):
++        return _UltraFrozen({k: _ultra_export_snapshot(v) for k, v in value.items()})
++    if isinstance(value, (list, tuple)):
++        return tuple(_ultra_export_snapshot(v) for v in value)
++    if isinstance(value, QtGui.QImage):
++        return value.copy()
++    if hasattr(value, '__array_interface__') and hasattr(value, 'setflags'):
++        clone = value.copy()
++        clone.setflags(write=False)
++        return clone
++    return value
++
++
++def _ultra_riff_chunk(tag, payload):
++    return (_ultra_struct.pack('<4sI', tag, len(payload)) + payload +
++            (b'\0' if len(payload) & 1 else b''))
++
++
++def _ultra_avi_header(width, height, frames, rate, largest, media_size):
++    # Classic AVI, one MJPG video stream. No audio stream or external encoder.
++    main = _ultra_struct.pack(
++        '<14I', round(1000000 / rate), min(0xffffffff, _ultra_math.ceil((largest + 9) * rate)),
++        0, 0x10, frames, 0, 1, largest, width, height, 0, 0, 0, 0)
++    stream = _ultra_struct.pack(
++        '<4s4sIHH8I4h', b'vids', b'MJPG', 0, 0, 0, 0, rate.denominator,
++        rate.numerator, 0, frames, largest, 0xffffffff, 0, 0, 0, width, height)
++    bitmap = _ultra_struct.pack(
++        '<IiiHH4sIiiII', 40, width, height, 1, 24, b'MJPG',
++        ((width * 3 + 3) & ~3) * height, 0, 0, 0, 0)
++    strl = _ultra_riff_chunk(b'LIST', b'strl' + _ultra_riff_chunk(b'strh', stream) +
++                             _ultra_riff_chunk(b'strf', bitmap))
++    hdrl = _ultra_riff_chunk(b'LIST', b'hdrl' + _ultra_riff_chunk(b'avih', main) + strl)
++    file_size = 12 + len(hdrl) + 12 + media_size + 8 + 16 * frames
++    return (_ultra_struct.pack('<4sI4s', b'RIFF', file_size - 8, b'AVI ') + hdrl +
++            _ultra_struct.pack('<4sI4s', b'LIST', media_size + 4, b'movi'))
++
++
++def _ultra_write(target, data):
++    if target.write(data) != len(data):
++        raise OSError(target.errorString())
++
++
++def _ultra_encode_image(image, video):
++    buffer = QtCore.QBuffer()
++    if not buffer.open(QtCore.QIODevice.WriteOnly):
++        raise OSError(buffer.errorString())
++    if not image.save(buffer, 'JPEG' if video else 'PNG', 95 if video else -1):
++        raise ValueError('رمزگذاری تصویر در این نسخه از Qt امکان‌پذیر نیست.')
++    payload = bytes(buffer.data())
++    if video:
++        valid = payload.startswith(b'\xff\xd8') and payload.endswith(b'\xff\xd9')
++    else:
++        valid = (payload.startswith(b'\x89PNG\r\n\x1a\n') and
++                 payload.endswith(b'IEND\xae\x42\x60\x82'))
++    if not valid:
++        raise ValueError('رمزگذاری تصویر کامل نشد.')
++    return payload
++
++
++class UltraExport(QtCore.QThread):
++    """Render a lossless PNG or a seekable silent Motion JPEG AVI, atomically."""
++    progress = QtCore.Signal(int, int)
++    succeeded = QtCore.Signal(str)
++    failed = QtCore.Signal(str)
++    cancelled = QtCore.Signal()
++    _AVI_LIMIT = (1 << 31) - 1  # Classic AVI compatibility, including its index.
++
++    def __init__(self, scene, camera, path, width, height, frames, fps, sweep, parent=None):
++        super().__init__(parent)
++        self._scene = _ultra_export_snapshot(dict(scene))
++        self._camera = _ultra_export_snapshot(dict(camera))
++        self._export_args = (path, width, height, frames, fps, sweep)
++
++    def _checkpoint(self):
++        if self.isInterruptionRequested():
++            raise _UltraExportInterrupted()
++
++    def _write_frames(self, target, w, h, frames, rate, sweep):
++        video = frames > 1
++        yaw = float(self._camera.get('yaw', 0))
++        if not _ultra_math.isfinite(yaw) or not _ultra_math.isfinite(yaw + sweep):
++            raise ValueError('زاویهٔ دوربین معتبر نیست.')
++        if video:
++            header = _ultra_avi_header(w, h, frames, rate, 0, 0)
++            _ultra_write(target, header)
++            index, largest = bytearray(), 0
++            # Full turns loop without duplicating the first frame. Ease shorter arcs.
++            loop = sweep != 0 and abs(sweep) % 360 == 0
++        for i in range(frames):
++            self._checkpoint()
++            camera = dict(self._camera)
++            if video:
++                t = i / frames if loop else (1 - _ultra_math.cos(_ultra_math.pi * i / (frames - 1))) / 2
++                camera['yaw'] = yaw + sweep * t
++            image = ultra_render(self._scene, w, h, camera, 'export')
++            self._checkpoint()
++            if (not isinstance(image, QtGui.QImage) or image.isNull() or
++                    image.width() != w or image.height() != h):
++                raise ValueError('ابعاد تصویر خروجی با اندازهٔ انتخابی همخوانی ندارد.')
++            data = _ultra_encode_image(image, video)
++            self._checkpoint()
++            if video:
++                pos = target.pos()
++                if pos + 8 + len(data) + (len(data) & 1) + 8 + 16 * frames > self._AVI_LIMIT:
++                    raise ValueError('حجم ویدیو از حد ۲ گیگابایت گذشت. زمان یا ابعاد را کاهش دهید.')
++                # idx1 offsets are relative to the movi FOURCC. Each JPEG is a keyframe.
++                index.extend(_ultra_struct.pack('<4sIII', b'00dc', 0x10, pos - len(header) + 4, len(data)))
++                largest = max(largest, len(data))
++                _ultra_write(target, _ultra_riff_chunk(b'00dc', data))
++            else:
++                _ultra_write(target, data)
++            self.progress.emit(i + 1, frames)
++        self._checkpoint()
++        if video:
++            media_size = target.pos() - len(header)
++            _ultra_write(target, _ultra_riff_chunk(b'idx1', bytes(index)))
++            expected = len(header) + media_size + 8 + 16 * frames
++            if target.pos() != expected or not target.seek(0):
++                raise OSError('ساخت فهرست فریم‌های ویدیو کامل نشد.')
++            _ultra_write(target, _ultra_avi_header(w, h, frames, rate, largest, media_size))
++        else:
++            expected = len(data)
++        if not target.flush() or target.size() != expected:
++            raise OSError('فایل خروجی کامل نوشته نشد. فضای خالی دیسک را بررسی کنید.')
++
++    def run(self):
++        target = None
++        try:
++            self._checkpoint()
++            path, w, h, frames, fps, sweep = self._export_args
++            path = _ultra_os.fsdecode(path)
++            w, h, frames = map(_ultra_operator.index, (w, h, frames))
++            if not (1 <= w <= 4096 and 1 <= h <= 4096 and w * h <= 4096 * 2160):
++                raise ValueError('اندازهٔ تصویر خروجی خارج از محدوده است.')
++            if not 1 <= frames <= 100000:
++                raise ValueError('تعداد فریم‌های خروجی معتبر نیست.')
++            suffix = '.avi' if frames > 1 else '.png'
++            if not path.lower().endswith(suffix) or _ultra_os.path.islink(path):
++                raise ValueError('مسیر خروجی باید فایل عادی با پسوند ' + suffix + ' باشد.')
++            rate = _UltraFraction(str(fps)).limit_denominator(1001) if frames > 1 else 1
++            if not 1 <= rate <= 120:
++                raise ValueError('نرخ ویدیو باید بین ۱ تا ۱۲۰ فریم در ثانیه باشد.')
++            sweep = float(sweep) if frames > 1 else 0.0
++            target = QtCore.QSaveFile(path)
++            target.setDirectWriteFallback(False)
++            if not target.open(QtCore.QIODevice.WriteOnly):
++                raise OSError(target.errorString())
++            self._write_frames(target, w, h, frames, rate, sweep)
++            self._checkpoint()
++            if not target.commit():
++                raise OSError(target.errorString())
++        except _UltraExportInterrupted:
++            if target is not None and target.isOpen():
++                target.cancelWriting()
++            self.cancelled.emit()
++        except Exception as error:
++            if target is not None and target.isOpen():
++                target.cancelWriting()
++            self.failed.emit(str(error) or 'ذخیرهٔ خروجی کامل نشد.')
++        else:
++            self.succeeded.emit(path)
++
++
++# Ultra | Independent, offline presentation of the loaded terrain preview.
++# These widgets receive a snapshot. Nothing here writes to the analysis model.
++import time as _ultra_time
++from pathlib import Path as _UltraPath
++import numpy as _ultra_np
++
++_ULTRA_CSS = """
++QDialog#ultraRoot, QDialog#ultraSave {background:#08111b;color:#eef5f9;}
++QDialog#ultraRoot QWidget, QDialog#ultraSave QWidget {font-size:13px;color:#deecf3;}
++QDialog#ultraRoot QLabel, QDialog#ultraSave QLabel {background:transparent;border:0;}
++QDialog#ultraRoot QLabel#headline {font-size:18px;font-weight:bold;color:white}
++QDialog#ultraRoot QLabel#quiet, QDialog#ultraSave QLabel#quiet {color:#9cb4c6;font-size:12px;}
++QDialog#ultraRoot QLabel#reading {font-family:"Consolas","DejaVu Sans Mono";color:#78e4c5;font-size:12px;font-weight:bold}
++QDialog#ultraRoot QLabel#section {font-weight:bold;font-size:14px;color:#f5fafc}
++QDialog#ultraRoot QFrame#bar {background:#0d1925;border-bottom:1px solid #203242;}
++QDialog#ultraRoot QFrame#dock {background:#11212f;border:1px solid #324554;border-radius:16px;}
++QDialog#ultraRoot QFrame#group {background:#0a1520;border:1px solid #263c4b;border-radius:11px;}
++QDialog#ultraRoot QFrame#hair {background:#293d4d;max-height:1px;}
++QDialog#ultraRoot QPushButton, QDialog#ultraSave QPushButton, QDialog#ultraSave QComboBox {
++ border:1px solid #2d4456;border-radius:9px;padding:6px 11px;background:#162937;color:#dae9f2;min-height:22px;}
++QDialog#ultraRoot QPushButton:hover, QDialog#ultraSave QPushButton:hover {background:#244255;color:white;}
++QDialog#ultraRoot QPushButton#mode {border:0;background:transparent;padding:4px 9px;min-height:24px;color:#a0bccc;}
++QDialog#ultraRoot QPushButton#mode:hover {background:#142838;color:white;}
++QDialog#ultraRoot QPushButton:checked, QDialog#ultraRoot QPushButton#mode:checked {
++ background:#234239;color:#88f5d2;font-weight:bold;}
++QDialog#ultraRoot QPushButton#cta, QDialog#ultraSave QPushButton#cta {
++ background:#78eac7;border-color:#78eac7;color:#092524;font-weight:bold;}
++QDialog#ultraRoot QPushButton#cta:hover, QDialog#ultraSave QPushButton#cta:hover {background:#acffe1;}
++QDialog#ultraRoot QPushButton:disabled,QDialog#ultraRoot QPushButton#cta:disabled {color:#78929f;border-color:#273747;background:#162432;}
++QDialog#ultraRoot QPushButton:focus, QDialog#ultraSave QPushButton:focus {border:1px solid #68debe}
++QDialog#ultraRoot QSlider::groove:horizontal {height:4px;background:#2c4556;border-radius:2px;}
++QDialog#ultraRoot QSlider::sub-page:horizontal {background:#62d9b7;border-radius:2px;}
++QDialog#ultraRoot QSlider::handle:horizontal {background:#b8ffe7;border:2px solid #438979;width:12px;margin:-6px 0;border-radius:8px;}
++QDialog#ultraRoot QScrollArea,QDialog#ultraRoot QWidget#dockBody {background:transparent;border:0;}
++QDialog#ultraRoot QScrollBar:vertical {background:transparent;width:5px;}
++QDialog#ultraRoot QScrollBar::handle:vertical {background:#385365;}
++QDialog#ultraRoot QScrollBar::add-line:vertical,QDialog#ultraRoot QScrollBar::sub-line:vertical {height:0;}
++QDialog#ultraSave QComboBox QAbstractItemView {background:#102333;selection-background-color:#226358;color:white;}
++"""
++def _ultra_icon(kind, color='#bde9e1'):
++    pm=QtGui.QPixmap(48,48)
++    pm.fill(QtCore.Qt.transparent)
++    pm.setDevicePixelRatio(2)
++    with QtGui.QPainter(pm) as p:
++        p.setRenderHint(QtGui.QPainter.Antialiasing)
++        p.setPen(QtGui.QPen(QtGui.QColor(color),1.7,QtCore.Qt.SolidLine,
++                           QtCore.Qt.RoundCap,QtCore.Qt.RoundJoin))
++        shapes={
++            'open': [[(2,19),(9,5),(14,14),(17,9),(22,19),(2,19)],[(7,10),(10,12),(12,10)]],
++            'image':[[(3,4),(21,4),(21,20),(3,20),(3,4)],[(3,17),(10,10),(15,15),(18,12),(21,15)]],
++            'export':[[(4,14),(4,20),(20,20),(20,14)],[(12,3),(12,14)],[(7,9),(12,14),(17,9)]],
++            'sliders':[[(3,7),(6,7)],[(12,7),(21,7)],[(3,17),(12,17)],[(18,17),(21,17)]],
++            'home':[[(5,9),(5,4),(1,8)],[(5,4),(12,4),(18,7),(20,13),(17,19),(10,21),(5,18),(3,14)]],
++            'play':[[(7,4),(20,12),(7,20),(7,4)]],
++            'pause':[[(8,5),(8,19)],[(16,5),(16,19)]],
++            'close':[[(6,6),(18,18)],[(6,18),(18,6)]],
++            'cube':[[(12,2),(22,7),(22,17),(12,22),(2,17),(2,7),(12,2)],[(2,7),(12,12),(22,7)],[(12,12),(12,22)]]}
++        for line in shapes[kind]:
++            p.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(*pt) for pt in line]))
++        if kind=='image':p.drawEllipse(QtCore.QPointF(16,8),1.3,1.3)
++        if kind=='sliders':
++            for x,y in ((9,7),(15,17)):p.drawEllipse(QtCore.QPointF(x,y),3,3)
++    return QtGui.QIcon(pm)
++
++def _ultra_label(text,style=''):
++    q=QtWidgets.QLabel(text)
++    q.setTextFormat(QtCore.Qt.PlainText)
++    q.setObjectName(style)
++    q.setAlignment(QtCore.Qt.AlignRight|QtCore.Qt.AlignVCenter)
++    return q
++
++def _ultra_button(text,kind=None,style='',hint=None):
++    b=QtWidgets.QPushButton(text)
++    b.setObjectName(style)
++    b.setAutoDefault(False)
++    b.setCursor(QtCore.Qt.PointingHandCursor)
++    if kind:
++        b.setIcon(_ultra_icon(kind,'#092524' if style=='cta' else '#bae9dd'))
++        b.setIconSize(QtCore.QSize(19,19))
++    if hint:b.setToolTip(hint)
++    b.setAccessibleName(hint or text)
++    return b
++
++def _ultra_group(labels,index,callback):
++    box=QtWidgets.QFrame()
++    box.setObjectName('group')
++    row=QtWidgets.QHBoxLayout(box)
++    row.setContentsMargins(4,4,4,4)
++    row.setSpacing(1)
++    buttons=QtWidgets.QButtonGroup(box)
++    for i,text in enumerate(labels):
++        b=_ultra_button(text,style='mode')
++        b.setCheckable(True)
++        buttons.addButton(b,i)
++        b.setChecked(i==index)
++        row.addWidget(b,1)
++    buttons.idClicked.connect(callback)
++    return box,buttons
++
++def _ultra_elevations(values, transform, name):
++    # Display-only, projected preview with local scale at the centre latitude.
++    np=_ultra_np
++    z=np.array(values,dtype=np.float32,copy=True,order='C')
++    if z.ndim!=2 or min(z.shape)<2 or max(z.shape)>4000 or not np.isfinite(z).any():
++        raise ValueError('برای نمایش سه‌بعدی، یک شبکهٔ ارتفاعی معتبر انتخاب کنید.')
++    gt=tuple(transform)
++    if not all(math.isfinite(x) for x in gt) or min(gt[1],-gt[5])<=0 or gt[2] or gt[4]:
++        raise ValueError('مختصات نمای زمین معتبر نیست.')
++    z[~np.isfinite(z)]=np.nan
++    low,high=float(np.nanmin(z)),float(np.nanmax(z))
++    valid=np.isfinite(z)
++    index=np.zeros(z.shape,dtype=np.uint8)
++    if high>low:
++        index[valid]=np.clip((z[valid].astype(float)-low)*(255/(high-low)),0,255).astype(np.uint8)
++    # The hypsometric and discrete colour maps use the same true metre extent.
++    stops=np.array([[16,62,74],[23,96,91],[67,132,96],[127,158,98],[182,177,115],
++                    [186,145,96],[161,109,81],[144,114,108],[187,179,169],[247,249,244]])
++    table=np.stack([np.interp(np.arange(256),np.linspace(0,255,len(stops)),col)
++                    for col in stops.T],axis=1).round().astype(np.uint8)
++    # Equal intervals cover the displayed terrain. The last includes the maximum.
++    count=10 if high>low else 1
++    bands=(np.asarray([_BAND_SWATCHES[i] for i in _BAND_LAYOUTS[10]],dtype=np.uint8)
++           if count>1 else _elevation_table((low,high),'bands',None,100))
++    bins=np.zeros(z.shape,dtype=np.uint8)
++    edges=np.linspace(low,high,count+1)
++    if count>1:bins[valid]=np.searchsorted(edges[1:-1],z[valid],side='right')
++    bins[~valid]=255
++    scale=max(.04,1/math.cosh(min(20.,abs((gt[3]+gt[5]*z.shape[0]/2)/6378137.))))
++    z.setflags(write=False)
++    return dict(z=z,gt=gt,name=name,spacing=(gt[1]*scale,-gt[5]*scale),edges=edges,
++                valid=valid,bins=bins,land=table[index],ramp=table,bands=bands,
++                steps=bands[np.minimum(bins,count-1)],texture=None)
++
++def _ultra_file(path):
++    p=_UltraPath(path)
++    if p.suffix.lower() not in ('.tif','.tiff') or str(p).startswith(('//','\\\\','/vsi')) or not p.is_file():
++        raise ValueError('فقط یک فایل محلی GeoTIFF انتخاب کنید.')
++    return str(p.resolve())
++
++def _ultra_read(path, epsg=None):
++    # Reuse the reviewed 3.6.14 display path, including NoData and vertical units.
++    data=load_local_relief(_ultra_file(path),source_epsg=epsg,hillshade=False)
++    return _ultra_elevations(data['elevation_m'],data['transform'],_UltraPath(path).name)
++
++def _ultra_imagery(path, source):
++    from osgeo import gdal
++    np=_ultra_np
++    ds=gdal.OpenEx(_ultra_file(path),gdal.OF_RASTER|gdal.OF_READONLY,allowed_drivers=['GTiff'])
++    if ds is None or not ds.GetProjection() or ds.GetGeoTransform(can_return_null=True) is None:
++        raise ValueError('تصویر باید GeoTIFF با مختصات و موقعیت جغرافیایی مشخص باشد.')
++    if ds.RasterCount not in (3,4) or any(ds.GetRasterBand(i).DataType!=gdal.GDT_Byte
++                                         for i in range(1,ds.RasterCount+1)):
++        raise ValueError('تصویر سه‌رنگ RGB هشت‌بیتی با کانال شفافیت اختیاری لازم است.')
++    channels=[ds.GetRasterBand(i).GetColorInterpretation() for i in range(1,ds.RasterCount+1)]
++    if channels[:3]!=[gdal.GCI_RedBand,gdal.GCI_GreenBand,gdal.GCI_BlueBand] or (
++            len(channels)==4 and channels[3]!=gdal.GCI_AlphaBand):
++        raise ValueError('ترتیب باندها باید قرمز، سبز، آبی و در صورت وجود، شفافیت باشد.')
++    gt=source['gt']
++    h,w=source['z'].shape
++    dest=gdal.Warp('',ds,format='MEM',dstSRS='EPSG:3857',
++                   outputBounds=(gt[0],gt[3]+h*gt[5],gt[0]+w*gt[1],gt[3]),
++                   width=w,height=h,resampleAlg='bilinear',dstAlpha=True,errorThreshold=0)
++    if not dest or dest.RasterCount!=4:
++        raise ValueError('تطبیق تصویر با زمین ممکن نشد.')
++    rgba=dest.ReadAsArray()
++    mask=(rgba[3]>0)&source['valid']
++    if not mask.any():
++        raise ValueError('این تصویر با محدودهٔ ارتفاعی هم‌پوشانی معتبر ندارد.')
++    pixels=source['land'].copy()
++    alpha=rgba[3][mask].astype(np.uint16)[:,None]
++    color=rgba[:3].transpose(1,2,0)[mask].astype(np.uint16)
++    pixels[mask]=(color*alpha+pixels[mask]*(255-alpha)+127)//255
++    return dict(source,texture=pixels,photo_name=_UltraPath(path).name,
++                coverage=float(mask.sum())/source['valid'].sum())
++
++def _ultra_prepare(source,style,selected):
++    np=_ultra_np
++    rgb=source[('land','steps','texture')[style]]
++    if selected>=0:
++        if not 0<=selected<len(source['edges'])-1:raise ValueError('پلهٔ نامعتبر')
++        rgb=(rgb.astype(np.uint16)*30//100).astype(np.uint8)
++        rgb[source['bins']==selected]=(255,193,72)
++    rgba=np.empty((*rgb.shape[:2],4),dtype=np.uint8)
++    rgba[:,:,:3]=rgb
++    rgba[:,:,3]=source['valid']*255
++    h,w=rgb.shape[:2]
++    image=QtGui.QImage(rgba.data,w,h,w*4,QtGui.QImage.Format_RGBA8888).copy()
++    return dict(z=source['z'],rgb=rgb,spacing=source['spacing'],
++                photo=style==2 and selected<0),image
++
++class _UltraJob(QtCore.QThread):
++    def __init__(self, parent, operation, *args):
++        super().__init__(parent)
++        self.operation=operation
++        self.args=args
++        self.error=None
++        self.value=None
++
++    def run(self):
++        try:self.value=self.operation(*self.args)
++        except Exception as exc:self.error=str(exc) or type(exc).__name__
++
++class _UltraLegend(QtWidgets.QWidget):
++    picked=QtCore.Signal(int)
++    def __init__(self):
++        super().__init__()
++        self.setFixedHeight(92)
++        self.setMaximumWidth(640)
++        self.setMinimumWidth(270)
++        self.setMouseTracking(True)
++        self.setCursor(QtCore.Qt.PointingHandCursor)
++        self.setFocusPolicy(QtCore.Qt.StrongFocus)
++        self.setLayoutDirection(QtCore.Qt.LeftToRight)
++        self.setAccessibleName('راهنمای ارتفاع به متر، با کلیدهای چپ و راست انتخاب کنید')
++        self.setToolTip('یک بازه را انتخاب کنید تا روی زمین روشن شود. برای برداشتن انتخاب دوباره کلیک کنید.')
++        self.data=None
++        self.hovered=self.selected=-1
++
++    def reset(self,data,style):
++        self.data,self.style_id=data,style
++        self.hovered=self.selected=-1
++        self.update()
++
++    def _index(self,x):
++        if self.data is None or x<15 or x>self.width()-15:return -1
++        return min(len(self.data['edges'])-2,int((x-15)*(len(self.data['edges'])-1)/(self.width()-30)))
++
++    def mouseMoveEvent(self,event):
++        self.hovered=self._index(event.position().x())
++        self.update()
++
++    def leaveEvent(self,event):
++        self.hovered=-1
++        self.update()
++
++    def mousePressEvent(self,event):
++        i=self._index(event.position().x())
++        if event.button()==QtCore.Qt.LeftButton and i>=0:
++            self.picked.emit(i if self.selected!=i else -1)
++            event.accept()
++
++    def keyPressEvent(self,event):
++        k=event.key()
++        if k in (QtCore.Qt.Key_Left,QtCore.Qt.Key_Right) and self.data:
++            step=1 if k==QtCore.Qt.Key_Right else -1
++            origin=0 if self.selected<0 and step<0 else self.selected
++            self.picked.emit((origin+step)%(len(self.data['edges'])-1))
++        elif k in (QtCore.Qt.Key_Delete,QtCore.Qt.Key_Backspace,QtCore.Qt.Key_Space):
++            self.picked.emit(-1)
++        else:super().keyPressEvent(event)
++
++    def paintEvent(self,event):
++        if not self.data:return
++        with QtGui.QPainter(self) as p:
++            p.setLayoutDirection(QtCore.Qt.LeftToRight)
++            C=QtCore
++            Q=QtGui.QColor
++            p.setRenderHint(QtGui.QPainter.Antialiasing)
++            p.setBrush(Q('#101f2c'))
++            p.setPen(Q('#6cebc3' if self.hasFocus() else '#33495a'))
++            p.drawRoundedRect(self.rect().adjusted(0,0,-1,-1),14,14)
++            edges=self.data['edges']
++            n=len(edges)-1
++            width=self.width()-30
++            f=p.font();f.setPixelSize(13);f.setBold(True);p.setFont(f)
++            p.setPen(Q('#e8f4f8'))
++            title='ارتفاع  ·  متر' if self.style_id!=2 else 'فیلتر ارتفاع تصویر  ·  متر'
++            p.drawText(C.QRect(15,7,width,23),C.Qt.AlignRight|C.Qt.AlignVCenter,title)
++            index=self.hovered if self.hovered>=0 else self.selected
++            if index>=0:
++                label=f'{_metres(edges[index])}  –  {_metres(edges[index+1])} m'
++                p.setPen(Q('#ffc148' if index==self.selected else '#8ae4ce'))
++                p.drawText(C.QRect(15,7,width//2,23),C.Qt.AlignLeft|C.Qt.AlignVCenter,label)
++            p.setRenderHint(QtGui.QPainter.Antialiasing,False)
++            for i in range(n):
++                x,y=15+round(i*width/n),15+round((i+1)*width/n)
++                if self.style_id==0 and n>1:
++                    grad=QtGui.QLinearGradient(x,0,y,0)
++                    for j in range(4):
++                        color=self.data['ramp'][round(255*(i+j/3)/n)]
++                        grad.setColorAt(j/3,Q(*map(int,color)))
++                    brush=QtGui.QBrush(grad)
++                elif self.style_id==2:
++                    # A neutral altitude selector is independent of the photograph.
++                    v=round(72+154*i/max(1,n-1))
++                    brush=Q(v-20,v,min(255,v+8))
++                else:
++                    brush=Q(*map(int,self.data['bands'][i] if self.style_id!=0 else self.data['ramp'][0]))
++                if self.selected==i:brush=Q('#ffc148')
++                p.fillRect(C.QRect(x,37,y-x-(1 if self.style_id!=0 else 0),18),brush)
++                if index==i:p.fillRect(C.QRect(x,31,y-x-1,3),Q('#f9fafb'))
++            f.setPixelSize(12);f.setBold(False);p.setFont(f)
++            p.setPen(Q('#bcd1dd'))
++            right=15+width
++            ticks=[0,n] if n>1 else [0]
++            if n>1:ticks += [n//2,2,8,1,3,4,6,7,9]
++            used=[]
++            for i in ticks:
++                txt=_metres(edges[i])
++                tw=p.fontMetrics().horizontalAdvance(txt)+5
++                x=15+round(i*width/n) if n>1 else self.width()//2
++                l=min(right-tw,max(15,x-tw//2))
++                if any(l<r+4 and l+tw+4>a for a,r in used):continue
++                used.append((l,l+tw))
++                p.drawLine(x,56,x,60)
++                p.drawText(C.QRect(l,62,tw,20),C.Qt.AlignCenter,txt)
++
++
++class _UltraView(QtWidgets.QWidget):
++    def __init__(self, studio, flat=False):
++        super().__init__(studio)
++        self.studio=studio
++        self.flat=flat
++        self.position=None
++        self.image=None
++        self.frame_camera=None
++        self.setLayoutDirection(QtCore.Qt.LeftToRight)
++        self.setMinimumSize(100,140)
++        self.setCursor(QtCore.Qt.OpenHandCursor)
++        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding,QtWidgets.QSizePolicy.Expanding)
++        self.setAccessibleName('نقشهٔ دوبعدی' if flat else 'نمای سه‌بعدی زمین')
++
++    def resizeEvent(self,event):
++        if not self.flat and hasattr(self.studio,'settle'):
++            self.studio.settle.start()
++
++    def mouseDoubleClickEvent(self,event):
++        if event.button()==QtCore.Qt.LeftButton:self.studio.reset_camera()
++
++    def mousePressEvent(self,event):
++        if event.button() in (QtCore.Qt.LeftButton,QtCore.Qt.RightButton,QtCore.Qt.MiddleButton):
++            self.studio.play.setChecked(False)
++            self.position=event.position()
++            self.drag_pan=self.flat or event.button()!=QtCore.Qt.LeftButton or bool(event.modifiers()&QtCore.Qt.ShiftModifier)
++            self.setCursor(QtCore.Qt.ClosedHandCursor)
++            event.accept()
++
++    def mouseMoveEvent(self,event):
++        if self.position is None:return
++        pos=event.position()
++        move=pos-self.position
++        self.position=pos
++        goal=self.studio.goal
++        if self.drag_pan:
++            for key,change in (('x',move.x()/max(1,self.width())),('y',move.y()/max(1,self.height()))):
++                goal[key]=min(2.,max(-2.,goal[key]+change))
++        else:
++            goal['yaw']+=move.x()*.35
++            goal['pitch']=min(85.,max(15.,goal['pitch']+move.y()*.22))
++        self.studio.animate()
++
++    def mouseReleaseEvent(self,event):
++        self.position=None
++        self.setCursor(QtCore.Qt.OpenHandCursor)
++        event.accept()
++
++    def wheelEvent(self,event):
++        amount=event.pixelDelta().y() or event.angleDelta().y()
++        if amount:
++            point=event.position()
++            self.studio.zoom(1.18**min(6,max(-6,amount/120)),
++                             point.x()/self.width()-.5,point.y()/self.height()-.5)
++        event.accept()
++
++    def paintEvent(self,event):
++        C=QtCore
++        Q=QtGui.QColor
++        studio=self.studio
++        cam=studio.camera if self.flat or not self.frame_camera else self.frame_camera
++        with QtGui.QPainter(self) as p:
++            p.setLayoutDirection(QtCore.Qt.LeftToRight)
++            p.fillRect(self.rect(),Q('#0d1b29'))
++            if self.image is None:return
++            if self.flat:
++                h,w=studio.scene['z'].shape
++                dx,dy=studio.scene['spacing']
++                scale=min(self.width()/(w*dx),self.height()/(h*dy))*.86*cam['zoom']
++                tw,th=w*dx*scale,h*dy*scale
++                rect=C.QRectF(self.width()*(.5+cam['x'])-tw/2,self.height()*(.5+cam['y'])-th/2,tw,th)
++                p.setRenderHint(QtGui.QPainter.SmoothPixmapTransform,studio.style_id!=1 and studio.selected<0)
++                p.drawImage(rect,self.image)
++            else:
++                p.drawImage(self.rect(),self.image)
++            p.setRenderHint(QtGui.QPainter.Antialiasing)
++            font=p.font()
++            font.setPixelSize(12);font.setBold(True);p.setFont(font)
++            # North follows the actual projected frame, including orbital motion.
++            p.save()
++            p.translate(self.width()-43,45)
++            p.setPen(QtGui.QPen(Q('#526979'),1))
++            p.setBrush(Q('#c0101e2b'))
++            p.drawEllipse(C.QPointF(),24,24)
++            ang=0 if self.flat else math.radians(cam['yaw'])
++            p.rotate(math.degrees(math.atan2(math.sin(ang),math.cos(ang)*(1 if self.flat else math.sin(math.radians(cam['pitch']))))))
++            p.setPen(C.Qt.NoPen)
++            for direction,color in ((1,'#81ebcf'),(-1,'#7890a2')):
++                p.setBrush(Q(color))
++                p.drawPolygon(QtGui.QPolygonF([C.QPointF(0,-14*direction),C.QPointF(-5,4*direction),
++                                             C.QPointF(0,0),C.QPointF(5,4*direction)]))
++            p.restore()
++            name='2D   /   PLAN' if self.flat else '3D   /   ORBIT'
++            p.setBrush(Q('#c00a1721'));p.setPen(C.Qt.NoPen)
++            p.drawRoundedRect(C.QRectF(17,23,114,32),9,9)
++            p.setPen(Q('#bbe7e2'))
++            p.drawText(C.QRectF(17,23,114,32),C.Qt.AlignCenter,name)
++            if not self.flat:
++                label=f"{cam['yaw']%360:03.0f}°    /    {cam['pitch']:.0f}°    /    {cam['zoom']:.2f}×"
++                p.setPen(Q('#bdd5dc'))
++                p.drawText(C.QRectF(20,self.height()-42,218,32),C.Qt.AlignLeft|C.Qt.AlignVCenter,label)
++
++class _UltraSaveDialog(QtWidgets.QDialog):
++    def __init__(self,parent):
++        super().__init__(parent)
++        self.setObjectName('ultraSave')
++        self.setWindowTitle('خروجی نمای سه‌بعدی')
++        self.resize(405,345)
++        self.setLayoutDirection(QtCore.Qt.RightToLeft)
++        self.setStyleSheet(_ULTRA_CSS)
++        v=QtWidgets.QVBoxLayout(self);v.setContentsMargins(22,18,22,20);v.setSpacing(12)
++        v.addWidget(_ultra_label('نمای سه‌بعدی بدون پنل‌ها و راهنمای رنگ'))
++        form=QtWidgets.QFormLayout();form.setSpacing(10)
++        self.format=QtWidgets.QComboBox()
++        self.format.addItems(['تصویر  ·  PNG','ویدیوی بی‌صدا  ·  AVI'])
++        self.size_box=QtWidgets.QComboBox()
++        self.duration=QtWidgets.QComboBox()
++        self.sweep=QtWidgets.QComboBox()
++        for sec in (4,8,12):self.duration.addItem(f'{sec} ثانیه',sec)
++        for arc in (60,120,180,360):self.sweep.addItem(f'{arc}°',arc)
++        for text,w in [('نوع',self.format),('ابعاد',self.size_box),('مدت',self.duration),('گردش',self.sweep)]:
++            form.addRow(text,w)
++        self.format.currentIndexChanged.connect(self.set_format)
++        self.set_format(0)
++        v.addLayout(form)
++        note=_ultra_label('ویدیو با ۲۴ فریم بر ثانیه و کدک Motion JPEG ذخیره می‌شود. حداکثر حجم ۲ گیگابایت است.','quiet')
++        note.setWordWrap(True)
++        v.addWidget(note)
++        row=QtWidgets.QHBoxLayout()
++        ok=_ultra_button('انتخاب مسیر','export','cta');ok.clicked.connect(self.accept)
++        back=_ultra_button('انصراف');back.clicked.connect(self.reject)
++        row.addWidget(ok);row.addWidget(back)
++        v.addLayout(row)
++
++    def set_format(self,index):
++        self.duration.setEnabled(bool(index));self.sweep.setEnabled(bool(index))
++        self.size_box.clear()
++        for w,h in ([(1280,720),(1920,1080)] if index else [(1920,1080),(2560,1440),(3840,2160)]):
++            self.size_box.addItem(f'\u200e{w} × {h}',(w,h))
++        self.size_box.setCurrentIndex(1)
++
++class UltraStudio(QtWidgets.QDialog):
++    """A modal view of a DEM preview, separate from all analysis controls."""
++    frameShown=QtCore.Signal(str)
++    sceneReady=QtCore.Signal()
++    def __init__(self,parent=None,overview=None,name=''):
++        super().__init__(parent)
++        self.setWindowTitle('استودیو زمین   •   Fast Viewshed Ultra')
++        self.setObjectName('ultraRoot')
++        self.setWindowFlag(QtCore.Qt.WindowMaximizeButtonHint,True)
++        self.setLayoutDirection(QtCore.Qt.RightToLeft)
++        self.setStyleSheet(_ULTRA_CSS)
++        self.setMinimumSize(825,554)
++        area=(parent.screen() if parent else self.screen()).availableGeometry()
++        self.resize(min(1510,int(area.width()*.94)),min(926,int(area.height()*.91)))
++        self.source=self.scene=None
++        self.mode=self.style_id=0
++        self.selected=-1
++        self.closing=False
++        self.job=self.writer=self.renderer=None
++        self.pending=None
++        self.serial=0
++        self.defaults=dict(yaw=-24.,pitch=35.,zoom=1.06,x=0.,y=0.,azimuth=310.,strength=.86,exaggeration=1.)
++        self.goal=self.defaults.copy()
++        self.camera=self.goal.copy()
++        self.clock=QtCore.QTimer(self)
++        self.clock.setInterval(16)
++        self.clock.setTimerType(QtCore.Qt.PreciseTimer)
++        self.clock.timeout.connect(self.tick)
++        self.settle=QtCore.QTimer(self)
++        self.settle.setSingleShot(True)
++        self.settle.setInterval(120)
++        self.settle.timeout.connect(lambda:self.request_frame('still') if not self.clock.isActive() else None)
++        root=QtWidgets.QVBoxLayout(self);root.setSpacing(0);root.setContentsMargins(0,0,0,0)
++        bar=QtWidgets.QFrame();bar.setObjectName('bar')
++        line=QtWidgets.QHBoxLayout(bar);line.setContentsMargins(18,13,20,13);line.setSpacing(9)
++        logo=QtWidgets.QLabel();logo.setPixmap(_ultra_icon('cube','#84f2d1').pixmap(32,32))
++        line.addWidget(logo)
++        self.title=_ultra_label('استودیو زمین','headline')
++        line.addWidget(self.title)
++        mark=_ultra_label('ULTRA','reading')
++        line.addWidget(mark)
++        line.addStretch()
++        modes,self.views=_ultra_group(['سه‌بعدی','مقایسه','دوبعدی'],0,self.set_mode)
++        modes.setMinimumWidth(242)
++        line.addWidget(modes)
++        line.addStretch()
++        self.open_btn=_ultra_button('زمین','open',hint='باز کردن مدل ارتفاعی GeoTIFF')
++        self.open_btn.clicked.connect(self.choose_dem);line.addWidget(self.open_btn)
++        self.export=_ultra_button('خروجی','export','cta')
++        self.export.clicked.connect(self.choose_output);line.addWidget(self.export)
++        close=_ultra_button('','close',hint='بستن استودیو')
++        close.clicked.connect(self.reject);line.addWidget(close)
++        root.addWidget(bar)
++        self.stage=QtWidgets.QWidget()
++        self.stage.setLayoutDirection(QtCore.Qt.LeftToRight)
++        root.addWidget(self.stage,1)
++        self.plane=_UltraView(self,True)
++        self.terrain=_UltraView(self)
++        self.plane.setParent(self.stage);self.terrain.setParent(self.stage)
++        self.plane.hide()
++        self.legend=_UltraLegend()
++        self.legend.setParent(self.stage)
++        self.legend.picked.connect(self.pick_band)
++        self.panel=QtWidgets.QFrame(self.stage)
++        self.panel.setLayoutDirection(QtCore.Qt.RightToLeft)
++        self.panel.setObjectName('dock')
++        panel_wrap=QtWidgets.QVBoxLayout(self.panel)
++        panel_wrap.setContentsMargins(13,12,13,13)
++        scroll=QtWidgets.QScrollArea()
++        scroll.setWidgetResizable(True)
++        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
++        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
++        panel_wrap.addWidget(scroll)
++        self.body=QtWidgets.QWidget()
++        self.body.setObjectName('dockBody')
++        scroll.setWidget(self.body)
++        v=QtWidgets.QVBoxLayout(self.body);v.setContentsMargins(5,3,5,4);v.setSpacing(9)
++        title=QtWidgets.QHBoxLayout()
++        title.addWidget(_ultra_label('نمای زمین','section'));title.addStretch()
++        reset=_ultra_button('','home',hint='بازنشانی دوربین و نور')
++        reset.clicked.connect(self.reset_camera)
++        title.addWidget(reset)
++        v.addLayout(title)
++        self.filename=_ultra_label('یک فایل ارتفاعی انتخاب کنید','quiet')
++        self.filename.setTextFormat(QtCore.Qt.PlainText)
++        v.addWidget(self.filename)
++        box,self.styles=_ultra_group(['طبیعی','پله‌ای','بافت'],0,self.set_style)
++        v.addWidget(box)
++        self.image_btn=_ultra_button('تصویر','image',hint='پوشاندن زمین با تصویر RGB محلی و زمین‌مرجع')
++        self.image_btn.clicked.connect(self.choose_image)
++        v.addWidget(self.image_btn)
++        self.texture_info=_ultra_label('GeoTIFF  •  RGB','quiet')
++        self.texture_info.setWordWrap(True)
++        v.addWidget(self.texture_info)
++        self.sliders={};self.values={}
++        def divider():
++            h=QtWidgets.QFrame();h.setObjectName('hair');h.setFixedHeight(1);v.addWidget(h)
++        divider()
++        for key,label,mn,mx,scale in (('exaggeration','اغراق ارتفاع',10,80,10),
++                                      ('pitch','زاویهٔ دوربین',15,85,1),
++                                      ('azimuth','جهت نور',0,359,1),('strength','شدت نور',0,100,100)):
++            if key=='azimuth':divider()
++            group=QtWidgets.QHBoxLayout()
++            group.addWidget(_ultra_label(label))
++            group.addStretch()
++            self.values[key]=_ultra_label('','reading')
++            group.addWidget(self.values[key])
++            v.addLayout(group)
++            slider=QtWidgets.QSlider(QtCore.Qt.Horizontal)
++            slider.setAccessibleName(label)
++            slider.setLayoutDirection(QtCore.Qt.LeftToRight)
++            slider.setRange(mn,mx);slider.setMinimumHeight(19)
++            slider.setValue(round(self.defaults[key]*scale))
++            self.sliders[key]=(slider,scale)
++            slider.valueChanged.connect(lambda value,k=key,s=scale:self.changed(k,value/s))
++            v.addWidget(slider)
++        self.height_note=_ultra_label('مقیاس محلی تقریبی  ·  ارتفاع واقعی','quiet')
++        v.addWidget(self.height_note)
++        self.play=_ultra_button('چرخش خودکار','play')
++        self.play.setCheckable(True)
++        self.play.toggled.connect(self.orbit)
++        v.addWidget(self.play)
++        v.addStretch()
++        self.collapse=_ultra_button('','sliders',hint='نمایش یا بستن تنظیمات')
++        self.collapse.setParent(self.stage)
++        self.collapse.setCheckable(True);self.collapse.setChecked(True)
++        self.collapse.toggled.connect(self.layout_stage)
++        self.statusbar=QtWidgets.QFrame()
++        foot=QtWidgets.QHBoxLayout(self.statusbar)
++        foot.setContentsMargins(17,6,18,8)
++        self.status=_ultra_label('','quiet')
++        self.status.setTextFormat(QtCore.Qt.PlainText)
++        self.status.setMinimumWidth(1)
++        self.status.setSizePolicy(QtWidgets.QSizePolicy.Ignored,QtWidgets.QSizePolicy.Preferred)
++        foot.addWidget(self.status,1)
++        self.progress=QtWidgets.QProgressBar()
++        self.progress.setMaximumWidth(170)
++        foot.addWidget(self.progress)
++        self.cancel_btn=_ultra_button('لغو')
++        self.cancel_btn.clicked.connect(self.cancel_export)
++        foot.addWidget(self.cancel_btn)
++        self.progress.hide();self.cancel_btn.hide()
++        foot.addWidget(_ultra_label('OFFLINE    •    3.6.15','reading'))
++        root.addWidget(self.statusbar)
++        self.welcome=QtWidgets.QFrame(self.stage)
++        self.welcome.setObjectName('dock')
++        welcome=QtWidgets.QVBoxLayout(self.welcome)
++        welcome.setContentsMargins(34,28,34,28)
++        welcome.setSpacing(13)
++        symbol=QtWidgets.QLabel()
++        symbol.setPixmap(_ultra_icon('open','#81ebcf').pixmap(52,52))
++        for item in (symbol,_ultra_label('نمای سه‌بعدی زمین','headline'),
++                     _ultra_label('یک مدل ارتفاعی محلی باز کنید. سپس می‌توانید تصویر زمین‌مرجع را روی آن قرار دهید.','quiet')):
++            item.setWordWrap(True)
++            item.setAlignment(QtCore.Qt.AlignCenter)
++            welcome.addWidget(item)
++        self.start_btn=_ultra_button('انتخاب فایل ارتفاعی  ·  GeoTIFF','open','cta')
++        self.start_btn.clicked.connect(self.choose_dem)
++        welcome.addWidget(self.start_btn)
++        self.stage.installEventFilter(self)
++        self.update_readings()
++        self.refresh()
++        if overview is not None:
++            self.load('terrain',_ultra_elevations,overview[0],overview[1],name or 'DEM')
++
++
++    def eventFilter(self,obj,event):
++        if obj is getattr(self,'stage',None) and event.type()==QtCore.QEvent.Resize:
++            self.layout_stage()
++        return super().eventFilter(obj,event)
++
++    def layout_stage(self,*_):
++        w,h=self.stage.width(),self.stage.height()
++        if w<200 or h<140:return
++        loaded=self.source is not None
++        self.welcome.setVisible(not loaded)
++        self.welcome.setGeometry((w-412)//2,(h-272)//2,412,272)
++        self.welcome.raise_()
++        self.collapse.setVisible(loaded)
++        dock=loaded and self.collapse.isChecked()
++        slot=283 if dock else 0
++        available=w-slot
++        self.panel.setVisible(dock)
++        self.panel.setGeometry(w-267,15,251,min(h-30,max(460,self.body.sizeHint().height()+30)))
++        self.collapse.setGeometry(available-60,78,42,38)
++        self.terrain.setVisible(self.mode!=2)
++        self.plane.setVisible(self.mode!=0)
++        if self.mode==1:
++            cut=int(available*.42)
++            self.plane.setGeometry(0,0,cut-1,h)
++            self.terrain.setGeometry(cut+1,0,available-cut-1,h)
++        else:
++            (self.plane if self.mode==2 else self.terrain).setGeometry(0,0,available,h)
++        lw=min(590,available-34)
++        self.legend.setGeometry((available-lw)//2,h-104,lw,92)
++        self.legend.raise_()
++        self.collapse.raise_()
++        self.settle.start()
++
++    def guide(self):
++        return ('کشیدن برای جابه‌جایی   ·   چرخ ماوس برای زوم   ·   انتخاب پله با کلیک'
++                if self.mode==2 else 'کشیدن برای چرخش   ·   راست‌کلیک و کشیدن برای جابه‌جایی   ·   چرخ ماوس برای زوم')
++
++    def refresh(self):
++        loaded=self.source is not None
++        idle=not (self.job or self.writer or self.closing)
++        self.open_btn.setEnabled(idle)
++        self.start_btn.setEnabled(idle)
++        self.start_btn.setText('آماده‌سازی نمایش…' if self.job else 'انتخاب فایل ارتفاعی  ·  GeoTIFF')
++        self.image_btn.setEnabled(idle and loaded)
++        self.styles.button(2).setEnabled(loaded and self.source['texture'] is not None)
++        self.export.setEnabled(idle and self.scene is not None and self.mode!=2)
++        self.play.setEnabled(loaded and self.mode!=2 and not self.writer)
++        for slider,scale in self.sliders.values():slider.setEnabled(loaded and self.mode!=2)
++        self.legend.setVisible(loaded)
++        self.legend.setEnabled(idle)
++        self.styles.button(0).parentWidget().setEnabled(loaded and idle)
++        self.views.button(0).parentWidget().setEnabled(loaded and not self.writer)
++        if not loaded and not self.job:self.status.setText('از دکمهٔ «زمین» یک مدل ارتفاعی محلی باز کنید.')
++        self.layout_stage()
++
++    def set_mode(self,index):
++        if self.views.checkedId()!=index:self.views.button(index).setChecked(True)
++        self.mode=index
++        if index==2:
++            self.play.setChecked(False)
++            self.pending=None
++        self.refresh()
++        if self.scene is not None:
++            self.status.setText(self.guide())
++            self.request_frame('motion')
++
++    def update_readings(self):
++        for key,(slider,scale) in self.sliders.items():
++            value=self.goal[key]
++            with QtCore.QSignalBlocker(slider):slider.setValue(round(value*scale))
++            label=(f'{value:.1f}×' if key=='exaggeration' else
++                   f'{value:.0%}' if key=='strength' else f'{value:.0f}°')
++            self.values[key].setText(label)
++        self.height_note.setText('مقیاس محلی تقریبی  ·  بدون اغراق' if self.goal['exaggeration']==1
++                                 else 'فقط نمایش  ·  ارتفاع اغراق‌شده')
++
++    def changed(self,key,value):
++        self.goal[key]=float(value)
++        if key in ('exaggeration','azimuth','strength'):
++            # Keep lighting edits discrete to reuse the hillshade during movement.
++            self.camera[key]=self.goal[key]
++        self.update_readings()
++        self.animate()
++
++    def zoom(self,factor,u=0.,v=0.):
++        old=self.goal['zoom']
++        target=max(.35,min(12.,old*factor))
++        for key,point in (('x',u),('y',v)):
++            self.goal[key]=max(-2.,min(2.,point+(self.goal[key]-point)*target/old))
++        self.goal['zoom']=target
++        self.animate()
++
++    def reset_camera(self):
++        self.play.setChecked(False)
++        self.goal=self.defaults.copy()
++        self.camera['yaw']=self.goal['yaw']+(self.camera['yaw']-self.goal['yaw']+180)%360-180
++        for key in ('exaggeration','azimuth','strength'):self.camera[key]=self.goal[key]
++        self.update_readings()
++        self.animate()
++
++    def orbit(self,playing):
++        self.play.setText('توقف چرخش' if playing else 'چرخش خودکار')
++        self.play.setIcon(_ultra_icon('pause' if playing else 'play'))
++        self.animate()
++
++    def animate(self):
++        if not self.clock.isActive() and not self.closing:
++            self.last_tick=_ultra_time.monotonic()
++            self.clock.start()
++        self.settle.stop()
++
++    def tick(self):
++        now=_ultra_time.monotonic()
++        dt=min(.085,now-self.last_tick)
++        self.last_tick=now
++        running=self.play.isChecked()
++        if running:self.goal['yaw']+=dt*12.
++        ease=1-math.exp(-dt*19.)
++        for key,target in self.goal.items():
++            delta=target-self.camera[key]
++            if abs(delta) < (.03 if key in ('yaw','pitch') else .00025):
++                self.camera[key]=target
++            else:
++                self.camera[key]+=ease*delta
++                running=True
++        self.update_readings()
++        self.request_frame('motion' if running else 'still')
++        if not running:self.clock.stop()
++
++    def request_frame(self,quality):
++        if not self.scene or self.closing:return
++        self.plane.update()
++        if self.mode==2:return
++        # One running job plus one replaceable request. Stale datasets cannot win.
++        self.pending=quality
++        if self.renderer:return
++        w,h=self.terrain.width(),self.terrain.height()
++        if min(w,h)<10:return
++        factor=min(self.devicePixelRatioF(),1920/max(w,h),math.sqrt(2200000/(w*h)))
++        if quality=='motion':factor=min(1.,factor)
++        self.pending=None
++        job=_UltraJob(self,ultra_render,self.scene,max(1,round(w*factor)),max(1,round(h*factor)),
++                      dict(self.camera),quality)
++        job.serial=self.serial
++        self.renderer=job
++        job.finished.connect(self.frame_done)
++        job.start()
++
++    @QtCore.Slot()
++    def frame_done(self):
++        job=self.renderer
++        self.renderer=None
++        if job.serial==self.serial and not self.closing:
++            if job.error:
++                self.status.setText('خطای ترسیم  ·  '+job.error)
++                if self.play.isChecked():self.play.setChecked(False)
++            elif job.value is not None:
++                self.terrain.image=job.value
++                self.terrain.frame_camera=job.args[-2]
++                self.terrain.update()
++                self.frameShown.emit(job.args[-1])
++        job.deleteLater()
++        if self.closing:self.finish_close()
++        elif self.pending:self.request_frame(self.pending)
++
++    def choose_dem(self):
++        path,_=QtWidgets.QFileDialog.getOpenFileName(self,'مدل ارتفاعی تک‌باند', '', 'GeoTIFF (*.tif *.tiff)')
++        if path:self.load_path(path)
++
++    def load_path(self,path):
++        from osgeo import gdal
++        try:
++            ds=gdal.OpenEx(_ultra_file(path),gdal.OF_RASTER|gdal.OF_READONLY,allowed_drivers=['GTiff'])
++            if not ds or ds.RasterCount!=1:raise ValueError('یک GeoTIFF ارتفاعی تک‌باند انتخاب کنید.')
++            epsg=None
++            if not ds.GetProjection():
++                epsg,ok=QtWidgets.QInputDialog.getInt(self,'مختصات زمین','کد EPSG واقعی فایل',4326,1,999999)
++                if not ok:return
++            ds=None
++            self.load('terrain',_ultra_read,path,epsg)
++        except Exception as exc:QtWidgets.QMessageBox.warning(self,'زمین',str(exc))
++
++    def choose_image(self):
++        path,_=QtWidgets.QFileDialog.getOpenFileName(self,'تصویر زمین‌مرجع  ·  RGB', '', 'GeoTIFF (*.tif *.tiff)')
++        if path:self.load('texture',_ultra_imagery,path,self.source)
++
++    def load(self,kind,operation,*args):
++        if self.job or self.writer or self.closing:return
++        self.play.setChecked(False)
++        self.status.setText('آماده‌سازی نمایش…')
++        self.job=_UltraJob(self,operation,*args)
++        self.job.kind=kind
++        self.job.finished.connect(self.loaded)
++        self.refresh()
++        self.job.start()
++
++    @QtCore.Slot()
++    def loaded(self):
++        job=self.job
++        self.job=None
++        job.deleteLater()
++        if self.closing:
++            self.finish_close()
++            return
++        if job.error:
++            self.refresh()
++            self.status.setText(job.error)
++            QtWidgets.QMessageBox.warning(self,'استودیو زمین',job.error)
++            return
++        if job.kind in ('texture','terrain'):
++            self.source=job.value
++            self.style_id=2 if job.kind=='texture' else 0
++            if job.kind=='terrain':
++                self.camera=self.defaults.copy()
++                self.goal=self.camera.copy()
++                self.texture_info.setText('GeoTIFF  •  RGB')
++                self.texture_info.setToolTip('تصویر محلی هم‌پوشان با زمین')
++                self.update_readings()
++            else:
++                fraction=self.source['coverage']
++                self.texture_info.setText(f'پوشش  \u200e{fraction:.1%}\u200f' + ('  ·  بقیه با رنگ زمین' if fraction<1 else ''))
++                self.texture_info.setToolTip(self.source['photo_name'])
++            name=self.source['name']
++            self.filename.setText(self.fontMetrics().elidedText(name,QtCore.Qt.ElideMiddle,200))
++            self.filename.setToolTip(name)
++            self.set_style(self.style_id)
++            return
++        self.scene,self.plane.image=job.value
++        self.serial+=1
++        self.pending=None
++        self.terrain.image=None
++        self.terrain.update()
++        self.refresh()
++        self.status.setText(self.guide() if self.selected<0 else
++                            'پلهٔ انتخابی با رنگ طلایی روشن شده است. برای برداشتن انتخاب دوباره کلیک کنید.')
++        self.request_frame('still')
++        self.sceneReady.emit()
++
++    def set_style(self,index):
++        if not self.source or self.job or self.writer:return
++        if index==2 and self.source['texture'] is None:return
++        self.style_id=index
++        self.selected=-1
++        self.styles.button(index).setChecked(True)
++        self.legend.reset(self.source,index)
++        self.load('paint',_ultra_prepare,self.source,index,-1)
++
++    def pick_band(self,index):
++        if not self.source or self.job or self.writer:return
++        self.selected=self.legend.selected=index
++        self.legend.update()
++        self.load('paint',_ultra_prepare,self.source,self.style_id,index)
++
++    def choose_output(self):
++        self.play.setChecked(False)
++        dialog=_UltraSaveDialog(self)
++        if dialog.exec()!=QtWidgets.QDialog.Accepted:return
++        is_video=dialog.format.currentIndex()==1
++        suffix='.avi' if is_video else '.png'
++        filename,_=QtWidgets.QFileDialog.getSaveFileName(self,'خروجی سه‌بعدی','Ultra-Terrain'+suffix,
++                            'Motion JPEG (*.avi)' if is_video else 'PNG (*.png)')
++        if not filename:return
++        if not filename.lower().endswith(suffix):
++            filename+=suffix
++            if _UltraPath(filename).exists() and QtWidgets.QMessageBox.question(self,'خروجی','فایل موجود جایگزین شود؟')!=QtWidgets.QMessageBox.Yes:
++                return
++        frames=dialog.duration.currentData()*24 if is_video else 1
++        self.start_export(filename,*dialog.size_box.currentData(),frames,24,dialog.sweep.currentData() if is_video else 0)
++
++    def start_export(self,path,width,height,frames,fps,sweep):
++        if self.writer or self.closing or self.job or not self.scene:return
++        self.play.setChecked(False)
++        self.writer=UltraExport(self.scene,dict(self.camera),str(path),width,height,frames,fps,sweep,self)
++        self.writer.progress.connect(self.export_progress)
++        self.writer.succeeded.connect(self.export_ok)
++        self.writer.failed.connect(self.export_error)
++        self.writer.cancelled.connect(self.export_cancelled)
++        self.writer.finished.connect(self.export_finished)
++        self.progress.setRange(0,frames);self.progress.setValue(0)
++        self.progress.show();self.cancel_btn.show();self.cancel_btn.setEnabled(True)
++        self.status.setText('در حال ساخت خروجی سه‌بعدی…')
++        self.refresh()
++        self.writer.start()
++
++    def cancel_export(self):
++        if self.writer:
++            self.cancel_btn.setEnabled(False)
++            self.writer.requestInterruption()
++
++    @QtCore.Slot(int,int)
++    def export_progress(self,i,n):
++        self.progress.setValue(i)
++
++    @QtCore.Slot(str)
++    def export_ok(self,path):
++        self.status.setText('ذخیره شد  ·  '+path)
++        self.status.setToolTip(path)
++
++    @QtCore.Slot(str)
++    def export_error(self,error):
++        self.status.setText('خطای ذخیره  ·  '+error)
++        if not self.closing:QtWidgets.QMessageBox.warning(self,'خروجی',error)
++
++    @QtCore.Slot()
++    def export_cancelled(self):
++        self.status.setText('ساخت خروجی لغو شد.')
++
++    @QtCore.Slot()
++    def export_finished(self):
++        self.writer.deleteLater()
++        self.writer=None
++        self.progress.hide();self.cancel_btn.hide()
++        if self.closing:self.finish_close()
++        else:self.refresh()
++
++    def finish_close(self):
++        if not (self.job or self.renderer or self.writer):
++            super().reject()
++
++    def reject(self):
++        self.closing=True
++        self.settle.stop();self.clock.stop()
++        self.pending=None
++        self.cancel_export()
++        self.setEnabled(False)
++        self.status.setText('پایان کارهای پس‌زمینه…')
++        self.finish_close()
++
++    def closeEvent(self,event):
++        self.reject()
++        if self.job or self.renderer or self.writer:event.ignore()
++        else:event.accept()
++

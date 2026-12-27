@@ -1,3 +1,13 @@
+# Fast Viewshed Studio ۳٫۶٫۶
+
+[دانلود مستقیم بستهٔ ارتقای ویندوز ۶۴ بیتی](https://raw.githubusercontent.com/davidkordmir-source/AD/refs/heads/codex/fast-viewshed-v3.6.6-download/downloads/FastViewshed-Studio-3.6.6-Windows-Upgrade-Public.zip) · [SHA-256](downloads/FastViewshed-Studio-3.6.6-Windows-Upgrade-Public.zip.sha256) · [راهنما و کد نسخه](studio/v3.6.6/README.md)
+
+این بسته برای ارتقای نسخهٔ نصب‌شده یا پرتابل ۳٫۶٫۵ و نسخه‌های پشتیبانی‌شدهٔ ۳٫۶٫۴ است. برای نصب از صفر به ابزار کامل ویندوز نیاز دارید. زوم حول نشانگر نرم‌تر شده و نقشهٔ برداری هنگام حرکت از کاشی‌های ذخیره‌شده در حافظه استفاده می‌کند. در «زمین برجسته…» می‌توانید طبقه‌بندی ارتفاع را عوض کنید و مرز رنگ‌ها را به متر ببینید.
+
+برنامه را ببندید، ZIP را استخراج و فایل ارتقا را اجرا کنید. فایل اجرایی امضای دیجیتال ندارد. رابط و منطق ارتقا در لینوکس آزموده شده‌اند. نصب و فعال‌سازی واقعی روی ویندوز هنوز تأیید نشده‌اند.
+
+---
+
 # Fast Viewshed Studio ۳٫۶٫۵
 
 [دانلود بستهٔ ارتقای ۳٫۶٫۵ برای ویندوز](downloads/FastViewshed-Studio-3.6.5-Windows-Upgrade.zip) · [SHA-256](downloads/FastViewshed-Studio-3.6.5-Windows-Upgrade.zip.sha256) · [یادداشت نسخه و کد به‌روزرسان](studio/v3.6.5/README.md)

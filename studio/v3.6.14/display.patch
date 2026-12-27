@@ -1,0 +1,553 @@
+--- a/FastViewshed_GUI.py
++++ b/FastViewshed_GUI.py
+@@ -11 +11 @@
+-APP_VERSION = '3.6.13'
++APP_VERSION = '3.6.14'
+@@ -834 +834 @@
+-    from professional_ui import ProfessionalMapMixin, SampleSpacingBox, ground_preview_size, STYLE, StudioHeader, StudioQueue, StudioSummary, studio_run_style, load_local_relief, ElevationLegend, HeightDisplayDialog
++    from professional_ui import VectorTiles, ProfessionalMapMixin, SampleSpacingBox, ground_preview_size, STYLE, StudioHeader, StudioQueue, StudioSummary, studio_run_style, load_local_relief, ElevationLegend, HeightDisplayDialog
+@@ -955 +955,10 @@
+-            self.setTransformationAnchor(QtWidgets.QGraphicsView.AnchorUnderMouse)
++            self.setTransformationAnchor(QtWidgets.QGraphicsView.NoAnchor)
++            self.setLayoutDirection(QtCore.Qt.LeftToRight)
++            self._dragging = False
++            self._animation = QtCore.QTimer(self)
++            self._animation.setTimerType(QtCore.Qt.PreciseTimer)
++            self._animation.setInterval(16)
++            self._animation.timeout.connect(self._tick_zoom)
++            self.tiles = VectorTiles(self)
++            self._detail_points = []
++            self._detailed = None
+@@ -983,0 +993 @@
++            self.scene().setSceneRect(-MAP_LIMIT, -MAP_LIMIT, 2 * MAP_LIMIT, 2 * MAP_LIMIT)
+@@ -985 +994,0 @@
+-            self.scene().setSceneRect(-MAP_LIMIT, -MAP_LIMIT, 2 * MAP_LIMIT, 2 * MAP_LIMIT)
+@@ -1026,0 +1036 @@
++            self.tiles.reset(self.background_items)
+@@ -1042,2 +1052,3 @@
+-            for item in self.background_items:
+-                if item.data(0) == 'backgroundPoint':
++            if detailed != self._detailed:
++                self._detailed = detailed
++                for item in self._detail_points:
+@@ -1045,5 +1056,11 @@
+-
+-        def zoom_by(self, factor):
+-            self.scale(factor, factor)
+-            self.initial_fit = False
+-            self.update_map_details()
++            self.tiles.moved()
++
++        def drawBackground(self, painter, rect):
++            super().drawBackground(painter, rect)
++            self.tiles.draw(painter, rect)
++
++        def fitInView(self, *args):
++            self._stop_zoom()
++            self.setSceneRect(self.scene().sceneRect())
++            super().fitInView(*args)
++            self.tiles.moved()
+@@ -1066,0 +1084 @@
++                    item.setShapeMode(QtWidgets.QGraphicsPixmapItem.BoundingRectShape)
+@@ -1094,0 +1113,2 @@
++            self._detail_points = [i for i in new_items if i.data(0) == 'backgroundPoint']
++            self._detailed = None
+@@ -1104,0 +1125,4 @@
++            self._detail_points = []
++            self.country_labels = []
++            self._label_positions = None
++            self.tiles.reset([])
+@@ -1241,9 +1264,0 @@
+-        def wheelEvent(self, event):
+-            delta = event.pixelDelta().y() or event.angleDelta().y()
+-            if delta:
+-                factor = 1.18 if delta > 0 else 1 / 1.18
+-                scale = abs(self.transform().m11())
+-                if 1e-07 < scale * factor < 10:
+-                    self.zoom_by(factor)
+-            event.accept()
+-
+@@ -1254,0 +1270 @@
++            self.tiles.moved()
+@@ -1272,0 +1289,3 @@
++            if hasattr(self, 'tiles'):
++                self.tiles.moved()
++                self._labels_in_motion()
+@@ -1274 +1293 @@
+-            if hasattr(self, 'compare_handle') and self.comparing():
++            if getattr(self, 'country_labels', None) or (hasattr(self, 'compare_handle') and self.comparing()):
+@@ -1303,0 +1323,25 @@
++        def moving(self):
++            return self._animation.isActive() or self._dragging
++
++        def _viewport_center(self):
++            return QtCore.QPointF(self.viewport().width()/2, self.viewport().height()/2)
++
++        def _scene_at(self, point):
++            return self.viewportTransform().inverted()[0].map(point)
++
++        def _set_zoom(self, scale, anchor, world):
++            # Always refer to the original world coordinate. QGraphicsView scroll
++            # bars are integers, so retain the fractional remainder in the matrix.
++            size = max(self.viewport().width(), self.viewport().height())
++            margin = size / scale * 2
++            self.setSceneRect(self.scene().sceneRect().adjusted(-margin, -margin, margin, margin))
++            matrix = QtGui.QTransform.fromScale(scale, scale)
++            self.setTransform(matrix)
++            self.centerOn(world + (self._viewport_center()-anchor)/scale)
++            drift = anchor - self.viewportTransform().map(world)
++            matrix.translate(drift.x()/scale, drift.y()/scale)
++            self.setTransform(matrix)
++            self.initial_fit = False
++            self._labels_in_motion()
++            self.update_map_details()
++
+@@ -1305,2 +1349,63 @@
+-            super().zoom_by(factor)
+-            self.zoomed.emit(factor)
++            """Synchronous center zoom for stored action sequences."""
++            self._stop_zoom()
++            scale = self.transform().m11()
++            target = self._limit_zoom(scale*factor)
++            anchor = self._viewport_center()
++            self._set_zoom(target, anchor, self._scene_at(anchor))
++            self.zoomed.emit(target/scale)
++
++        @staticmethod
++        def _limit_zoom(value):
++            return max(1e-7, min(value, 10.))
++
++        def animate_zoom(self, factor, point=None):
++            if self._dragging:
++                return
++            current = self.transform().m11()
++            if not self._animation.isActive():
++                self._gesture_start = current, self._scene_at(self._viewport_center())
++                self._goal = current
++                self._last_tick = time.monotonic()
++            self._start = current
++            # Reverse immediately, even if the last gesture has not settled.
++            if (self._goal-current)*(factor-1) < 0:
++                self._goal = current
++            self._goal = self._limit_zoom(self._goal * factor)
++            anchor = self._viewport_center() if point is None else point
++            if not self._animation.isActive() or anchor != self._anchor:
++                self._anchor = anchor
++                self._world = self._scene_at(anchor)
++            self._started = max(self._last_tick, time.monotonic()-.016)
++            self.initial_fit = False
++            if not self._animation.isActive():
++                self._animation.start()
++
++        def _tick_zoom(self):
++            self._last_tick = time.monotonic()
++            t = min(1., (self._last_tick-self._started)/.155)
++            fraction = 1 - (1-t)**3
++            scale = self._goal if t == 1 else self._start*(self._goal/self._start)**fraction
++            self._set_zoom(scale, self._anchor, self._world)
++            if t == 1:
++                self._stop_zoom()
++
++        def _stop_zoom(self):
++            if not self._animation.isActive():
++                return
++            self._animation.stop()
++            # One logical zoom and optional relative pan, never one action per frame.
++            old_scale, old_center = self._gesture_start
++            scale = self.transform().m11()
++            if not math.isclose(scale, old_scale):
++                self.zoomed.emit(scale / old_scale)
++            delta = (self._scene_at(self._viewport_center()) - old_center)*scale
++            if delta.manhattanLength() > .5:
++                self.panned.emit(delta.x()/self.viewport().width(), delta.y()/self.viewport().height())
++            self.tiles.moved()
++            self.viewport().update()
++
++        def wheelEvent(self, event):
++            steps = event.pixelDelta().y()/120. if event.pixelDelta().y() else event.angleDelta().y()/120.
++            if steps:
++                self.animate_zoom(1.18**max(-8., min(steps, 8.)), event.position())
++            event.accept()
+@@ -1309 +1414,3 @@
+-            self._pan_start = self.mapToScene(self.viewport().rect().center())
++            self._stop_zoom()
++            self._dragging = event.button() == QtCore.Qt.LeftButton
++            self._pan_start = self._scene_at(self._viewport_center())
+@@ -1313,0 +1421 @@
++            self._dragging = False
+@@ -1317 +1425 @@
+-                delta = self.mapToScene(self.viewport().rect().center()) - start
++                delta = self._scene_at(self._viewport_center()) - start
+@@ -1319,0 +1428,2 @@
++                    event.accept()
++                    self.initial_fit = False
+@@ -1321,0 +1432,2 @@
++            self.tiles.moved()
++            self.viewport().update()
+@@ -1324 +1436,2 @@
+-            center = self.mapToScene(self.viewport().rect().center())
++            self._stop_zoom()
++            center = self._scene_at(self._viewport_center())
+@@ -1326,2 +1439,2 @@
+-            self.centerOn(center.x() + x * self.viewport().width() / scale,
+-                          center.y() + y * self.viewport().height() / scale)
++            delta = QtCore.QPointF(x*self.viewport().width(), y*self.viewport().height())/scale
++            self._set_zoom(scale, self._viewport_center(), center + delta)
+@@ -1525 +1638 @@
+-            self.detail_timer.setInterval(420)
++            self.detail_timer.setInterval(180)
+@@ -1906,2 +2019,2 @@
+-            for title, action in (('+', lambda: self.map_view.zoom_by(1.4)),
+-                                  ('−', lambda: self.map_view.zoom_by(1/1.4)),
++            for title, action in (('+', lambda: self.map_view.animate_zoom(1.4)),
++                                  ('−', lambda: self.map_view.animate_zoom(1/1.4)),
+@@ -2497,0 +2611,3 @@
++            if self.map_view.moving():
++                self.detail_timer.start()
++                return
+@@ -2527,0 +2644 @@
++            self._requested_view = (view.viewportTransform(), view.viewport().size(), view.devicePixelRatioF())
+@@ -2546,0 +2664,8 @@
++            view = self.map_view
++            if view.moving() or self._requested_view != (view.viewportTransform(), view.viewport().size(), view.devicePixelRatioF()):
++                # Discard superseded work; the single pending request uses the latest camera.
++                self.detail_key = None
++                self.detail_pending = True
++                self.terrain_quality.setText('DEM · نمای کلی' if self.detail_item is None else 'DEM · جزئیات قبلی')
++                self.schedule_detail()
++                return
+@@ -2548,0 +2674 @@
++            result.setShapeMode(QtWidgets.QGraphicsPixmapItem.BoundingRectShape)
+@@ -2563,0 +2690 @@
++                self.detail_key = None
+--- a/professional_ui.py
++++ b/professional_ui.py
+@@ -2,0 +3,2 @@
++import logging
++from collections import OrderedDict
+@@ -161,0 +164,174 @@
++class _PaintTile(QtCore.QRunnable):
++    """Worker owns its painter and image. Never touch a scene, widget or pixmap here."""
++    def __init__(self, channel, revision, key, spec, paths, background):
++        super().__init__()
++        self.channel, self.revision = channel, revision
++        self.key, self.spec = key, spec
++        self.paths, self.background = paths, background
++
++    def run(self):
++        image = None
++        try:
++            x, y, scale, width, height = self.spec
++            image = QtGui.QImage(width + 4, height + 4, QtGui.QImage.Format_ARGB32_Premultiplied)
++            image.fill(self.background)
++            clip = QtCore.QRectF(x-3/scale, y-3/scale, (width+6)/scale, (height+6)/scale)
++            with QtGui.QPainter(image) as painter:
++                painter.setRenderHint(QtGui.QPainter.Antialiasing)
++                painter.setTransform(QtGui.QTransform(scale, 0, 0, scale, 2-scale*x, 2-scale*y))
++                for bounds, path, pen, brush in self.paths:
++                    if clip.intersects(bounds):
++                        painter.setPen(pen)
++                        painter.setBrush(brush)
++                        painter.drawPath(path)
++        except Exception:
++            logging.exception("Vector tile rendering failed")
++            image = None
++        try:
++            self.channel.emit((self.revision, self.key, self.spec, image))
++        except RuntimeError:
++            pass  # View already destroyed.
++
++
++class VectorTiles(QtCore.QObject):
++    """One overview, bounded LRU of pixel-aligned tiles and one job in flight."""
++    completed = QtCore.Signal(object)
++    TILE = 768
++    BUDGET = 48 * 1024 * 1024
++
++    def __init__(self, view):
++        super().__init__(view)
++        self.view = view
++        self.revision = 0
++        self.running = False
++        self.paths = ()
++        self.overview = None
++        self.bytes = 0
++        self.tiles = OrderedDict()
++        self.timer = QtCore.QTimer(self)
++        self.timer.setSingleShot(True)
++        self.timer.timeout.connect(self._request)
++        self.completed.connect(self._complete, QtCore.Qt.QueuedConnection)
++
++    def reset(self, items):
++        self.revision += 1
++        self.timer.stop()
++        self.tiles = OrderedDict()
++        self.overview = None
++        self.bytes = 0
++        self.background = self.view.backgroundBrush().color()
++        paths = []
++        bounds = QtCore.QRectF()
++        for item in items:
++            if not isinstance(item, QtWidgets.QGraphicsPathItem):
++                continue
++            # Keep the original scene items available for tooltips and hit-testing.
++            item.setFlag(QtWidgets.QGraphicsItem.ItemHasNoContents, False)
++            path = QtGui.QPainterPath(item.path())
++            rect = path.boundingRect().adjusted(-.001, -.001, .001, .001)
++            paths.append((rect, path, item.pen(), item.brush()))
++            bounds = bounds.united(rect)
++        self.paths = tuple(paths)
++        self.bounds = bounds
++        if self.paths:
++            # Defer until startup personalization has been applied.
++            self.timer.start(0)
++
++    def moved(self):
++        if self.paths and self.overview:
++            self.timer.start(85)
++
++    def _visible(self, scale):
++        view = self.view
++        rect = view.mapToScene(view.viewport().rect()).boundingRect().intersected(self.bounds)
++        if rect.isEmpty():
++            return []
++        step = self.TILE / scale
++        x0, y0 = self.bounds.x(), self.bounds.y()
++        keys = [(scale, x, y)
++                for y in range(math.floor((rect.top()-y0)/step), math.ceil((rect.bottom()-y0)/step))
++                for x in range(math.floor((rect.left()-x0)/step), math.ceil((rect.right()-x0)/step))]
++        center = rect.center()
++        keys.sort(key=lambda k: abs(x0+(k[1]+.5)*step-center.x()) + abs(y0+(k[2]+.5)*step-center.y()))
++        return keys
++
++    def _request(self):
++        if self.running or not self.paths:
++            return
++        b = self.bounds
++        if not self.overview:
++            scale = 1440 / max(b.width(), b.height(), .001)
++            key = None
++            spec = (b.x(), b.y(), scale, math.ceil(b.width()*scale), math.ceil(b.height()*scale))
++        else:
++            if self.timer.isActive() or self.view.moving():
++                return
++            scale = self.view.transform().m11() * self.view.viewport().devicePixelRatioF()
++            visible = self._visible(scale)
++            # Never churn when the viewport alone exceeds the cache budget.
++            limit = (self.BUDGET - self.overview[1].sizeInBytes()) // (4*(self.TILE+4)**2)
++            for k in visible[:limit]:
++                if k in self.tiles:
++                    self.tiles.move_to_end(k)
++            key = next((k for k in visible[:limit] if k not in self.tiles), None)
++            if key is None:
++                return
++            spec = (b.x()+key[1]*self.TILE/scale, b.y()+key[2]*self.TILE/scale,
++                    scale, self.TILE, self.TILE)
++        self.running = True
++        job = _PaintTile(self.completed, self.revision, key, spec, self.paths, self.background)
++        QtCore.QThreadPool.globalInstance().start(job)
++
++    @QtCore.Slot(object)
++    def _complete(self, result):
++        self.running = False
++        revision, key, spec, image = result
++        if revision == self.revision:
++            if image is None or image.isNull():
++                # Return to native Qt vector painting rather than lose a layer.
++                self.paths = ()
++                for item in self.view.background_items:
++                    if isinstance(item, QtWidgets.QGraphicsPathItem):
++                        item.setFlag(QtWidgets.QGraphicsItem.ItemHasNoContents, False)
++            elif key is None:
++                self.overview = spec, image
++                for item in self.view.background_items:
++                    if isinstance(item, QtWidgets.QGraphicsPathItem):
++                        item.setFlag(QtWidgets.QGraphicsItem.ItemHasNoContents, True)
++                self.bytes = image.sizeInBytes()
++            elif key[0] == self.view.transform().m11() * self.view.viewport().devicePixelRatioF() and key in self._visible(key[0]):
++                if key in self.tiles:
++                    self.bytes -= self.tiles.pop(key)[1].sizeInBytes()
++                self.tiles[key] = spec, image
++                self.bytes += image.sizeInBytes()
++                while self.bytes > self.BUDGET:
++                    self.bytes -= self.tiles.popitem(last=False)[1][1].sizeInBytes()
++            if key is None or not self.view.moving():
++                self.view.viewport().update()
++        self._request()
++
++    def draw(self, painter, exposed):
++        if not self.paths:
++            return
++        if not self.overview:
++            return
++        painter.save()
++        painter.setRenderHint(QtGui.QPainter.SmoothPixmapTransform)
++        def draw_image(entry):
++            (x, y, scale, w, h), image = entry
++            target = QtCore.QRectF(x, y, w/scale, h/scale).intersected(exposed)
++            if not target.isEmpty():
++                source = QtCore.QRectF(2+(target.x()-x)*scale, 2+(target.y()-y)*scale,
++                                       target.width()*scale, target.height()*scale)
++                painter.drawImage(target, image, source)
++        draw_image(self.overview)
++        if self.tiles:
++            scale = self.view.transform().m11() * self.view.viewport().devicePixelRatioF()
++            # Coarse cached tiles remain usable where sharper ones are still
++            # pending. Iterate only the bounded cache, even after extreme zoom-out.
++            for key in sorted(self.tiles, key=lambda k: abs(math.log(k[0]/scale)), reverse=True):
++                if math.isclose(key[0], scale) or (self.overview[0][2] < key[0] < 4*scale):
++                    draw_image(self.tiles[key])
++        painter.restore()
++
++
+@@ -172,0 +349,14 @@
++        self._label_metrics = {}
++        self._metric_key = None
++        self._label_images = OrderedDict()
++        self._label_bytes = 0
++        self._layout_key = None
++        if not hasattr(self, '_label_idle'):
++            self._label_idle = QtCore.QTimer(self)
++            self._label_idle.setSingleShot(True)
++            self._label_idle.setInterval(100)
++            self._label_idle.timeout.connect(self.viewport().update)
++        self._label_positions = None
++        if self.country_labels:
++            import numpy as np
++            self._label_positions = np.array([item['position'] for item in self.country_labels]).T
+@@ -181,0 +372 @@
++        self.tiles.reset(self.background_items)
+@@ -203,0 +395,32 @@
++    def _labels_in_motion(self):
++        if getattr(self, 'country_labels', None):
++            self._label_idle.start()
++
++    def _draw_label(self, painter, box, text, font, dpr):
++        # Render each label once per font and display scale. The cache holds
++        # screen pixels only; the label position is always computed in this view.
++        cached = self._label_images.get(text)
++        if cached is None:
++            w, h = math.ceil(box.width()+2), math.ceil(box.height()+2)
++            image = QtGui.QPixmap(math.ceil(w*dpr), math.ceil(h*dpr))
++            image.setDevicePixelRatio(dpr)
++            image.fill(QtCore.Qt.transparent)
++            with QtGui.QPainter(image) as p:
++                p.setRenderHint(QtGui.QPainter.Antialiasing)
++                p.setFont(font)
++                p.setPen(QtCore.Qt.NoPen)
++                p.setBrush(QtGui.QColor(5, 18, 31, 200))
++                local = QtCore.QRectF(1, 1, box.width(), box.height())
++                p.drawRoundedRect(local, 4, 4)
++                p.setPen(QtGui.QColor('#eefaff'))
++                p.drawText(local, QtCore.Qt.AlignCenter, text)
++            size = image.width()*image.height()*4
++            self._label_images[text] = (image, size)
++            self._label_bytes += size
++            while self._label_bytes > 8*1024*1024:
++                self._label_bytes -= self._label_images.popitem(last=False)[1][1]
++        else:
++            image = cached[0]
++            self._label_images.move_to_end(text)
++        painter.drawPixmap(QtCore.QPointF(box.x()-1, box.y()-1), image)
++
+@@ -206,2 +429,3 @@
+-        self.visible_country_labels = []
+-        if not getattr(self, 'labels_visible', True):
++        if not getattr(self, 'labels_visible', True) or not getattr(self, 'country_labels', []):
++            self.visible_country_labels = []
++            self._layout_key = None
+@@ -214 +438,8 @@
+-        metrics = QtGui.QFontMetricsF(font)
++        metrics = QtGui.QFontMetricsF(font, painter.device())
++        dpr = painter.device().devicePixelRatioF()
++        key = (font.key(), painter.device().logicalDpiX(), painter.device().logicalDpiY(), dpr)
++        if key != self._metric_key:
++            self._label_metrics.clear()
++            self._label_images.clear()
++            self._label_bytes = 0
++            self._metric_key = key
+@@ -215,0 +447,9 @@
++        fast = self.moving() or self._label_idle.isActive()
++        layout = (key, self.viewportTransform(), viewport, fast, tuple(item.pos() for item in self.point_items))
++        if self._layout_key == layout:
++            for name, box in self.visible_country_labels:
++                self._draw_label(painter, box, self._label_metrics[name][0], font, dpr)
++            painter.restore()
++            return
++        self._layout_key = layout
++        self.visible_country_labels = []
+@@ -226 +466,7 @@
+-        for candidate in getattr(self, 'country_labels', []):
++        import numpy as np
++        area = self.mapToScene(viewport).boundingRect()
++        xs, ys = self._label_positions
++        indices = np.flatnonzero((xs >= area.left()) & (xs <= area.right()) &
++                                 (ys >= area.top()) & (ys <= area.bottom()))
++        for i in (indices[:104] if fast else indices):
++            candidate = self.country_labels[i]
+@@ -228,6 +474,6 @@
+-            if not viewport.contains(point):
+-                continue
+-            text = metrics.elidedText(candidate['text'], QtCore.Qt.ElideRight, 170)
+-            box = QtCore.QRectF(point.x()-metrics.horizontalAdvance(text)/2-5,
+-                                point.y()-metrics.height()/2-3,
+-                                metrics.horizontalAdvance(text)+10, metrics.height()+6)
++            name = candidate['text']
++            if name not in self._label_metrics:
++                text = metrics.elidedText(name, QtCore.Qt.ElideRight, 170)
++                self._label_metrics[name] = (text, metrics.horizontalAdvance(text)+10, metrics.height()+6)
++            text, width, height = self._label_metrics[name]
++            box = QtCore.QRectF(point.x()-width/2, point.y()-height/2, width, height)
+@@ -241,5 +487 @@
+-            painter.setPen(QtCore.Qt.NoPen)
+-            painter.setBrush(QtGui.QColor(5, 18, 31, 200))
+-            painter.drawRoundedRect(box, 4, 4)
+-            painter.setPen(QtGui.QColor('#eefaff'))
+-            painter.drawText(box, QtCore.Qt.AlignCenter, text)
++            self._draw_label(painter, box, text, font, dpr)
+@@ -472 +714,3 @@
+-# A single ordered palette for the swatches, map preview and zoom tiles.
++# Continuous blue–teal–gold scale, with ordered lightness. The map and key
++# always use the same swatches. For small discrete keys the hue progresses
++# from cool to warm with alternating lightness for neighbouring steps.
+@@ -474 +718,16 @@
+-    '33115f 193cb9 0085e4 1be5e2 009069 7cce26 fcea49 ffa422 fa5126 c31b53 710134'.split())
++    '191338 252864 244882 075f92 007b8a 279579 75a952 b6b746 edbd59 ffd590 fff8dc'.split())
++_BAND_SWATCHES = tuple(tuple(bytes.fromhex(s)) for s in
++    '251358 467ff2 033f84 47d5f5 00594f 8adf79 68620c ffea50 ad4005 ffa579 931443 ffc8ec'.split())
++_BAND_LAYOUTS = {
++    2: (0, 7),
++    3: (0, 3, 8),
++    4: (0, 3, 4, 7),
++    5: (0, 3, 4, 7, 10),
++    6: (0, 3, 4, 7, 10, 11),
++    7: (0, 3, 4, 5, 6, 7, 10),
++    8: (0, 3, 4, 5, 6, 7, 10, 11),
++    9: (0, 1, 2, 3, 4, 5, 6, 7, 10),
++    10: (0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
++    11: tuple(range(11)),
++    12: tuple(range(12)),
++}
+@@ -514 +773,3 @@
+-    ramp = np.asarray(ELEVATION_COLORS, dtype=np.float32)
++    layout = _BAND_LAYOUTS.get(count) if mode == 'bands' else None
++    colors = tuple(_BAND_SWATCHES[k] for k in layout) if layout else ELEVATION_COLORS
++    ramp = np.asarray(colors, dtype=np.float32)
+@@ -605,0 +867,3 @@
++            self.setAccessibleDescription(
++                f'از {_metres(limits[0])} تا {_metres(limits[1])} متر' +
++                (f'، گام {_metres(self._step)} متر' if self._step else ''))
+@@ -648,0 +913,4 @@
++        if self._step and 1 < count <= width//6:
++            # A fine boundary reinforces differences without changing map data.
++            for k in range(1,count):
++                p.fillRect(x+round(k*width/count),y,1,17,Q(15,23,34,210))
+@@ -715,0 +984,8 @@
++            if self._step and len(self._table) <= (self.width()-26)//6:
++                left=13+round(index*(self.width()-26)/len(self._table))
++                right=13+round((index+1)*(self.width()-26)/len(self._table))
++                p.setBrush(QtCore.Qt.NoBrush)
++                p.setPen(QtGui.QPen(QtGui.QColor('#0b121c'),3))
++                p.drawRect(left,31,right-left-1,16)
++                p.setPen(QtGui.QPen(QtGui.QColor('#ffffff'),1))
++                p.drawRect(left,31,right-left-1,16)

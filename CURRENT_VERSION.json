@@ -12,5 +12,7 @@
   "git_tag": null,
   "release_status": "branch_package_only",
   "version_evidence": "README و بستهٔ ارتقا در شاخهٔ 3.6.15 موجودند؛ Releases رسمی هنوز تا 3.6.2 است.",
-  "maintenance": "Verify branch, tags and released versions before updating this file; update README together. Do not equate packaging branches with source development branches."
+  "maintenance": "Verify branch, tags, release status and complete buildable source before every release. Keep a versioned snapshot of the full updated source tree, required dependencies and build instructions (excluding credentials and personal data), not just patches. Update this manifest and README together.",
+  "source_status": "incomplete_in_repository",
+  "source_note": "نسخه 3.6.15 به‌صورت بسته ارتقا و تغییرات مرحله‌ای موجود است؛ سورس کامل و مستقل قابل ساخت در مخزن تأیید نشده است."
 }

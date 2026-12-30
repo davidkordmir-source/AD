@@ -21,5 +21,16 @@
   "github_release_tag": null,
   "windows_installation_validation": "not_verified",
   "activation_validation": "not_verified",
-  "official_release": false
+  "official_release": false,
+  "desktop_entry": "installed_windows_gui_executable",
+  "desktop_lnk": false,
+  "launch_binding": "verified_current_user_installation",
+  "startup_logo": "launcher_rcdata_101_after_license_gate",
+  "shell_checks": {
+    "count": 18,
+    "folders": "isolated",
+    "registration": "in_memory",
+    "real_installation": false
+  },
+  "source_predecessor": "fbcd544b0b5fbc2bd0c580aaa13365301e4145d6"
 }

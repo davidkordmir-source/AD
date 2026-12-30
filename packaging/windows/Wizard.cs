@@ -55,8 +55,9 @@ namespace Studio370 {
                 AccessibleName=owner ? "Original launcher or public key" : "Installation path" };
             PickButton=ButtonAt("انتخاب فایل",493,215,129,false);
             PickButton.Visible=owner;
-            Option=new CheckBox { Text=owner ? "تأیید می‌کنم که کلید عمومی متعلق به صادرکنندهٔ فعلی است." : "ایجاد میان‌بر روی دسکتاپ",
-                Checked=!owner, Left=25, Top=267, Width=597,Height=32,RightToLeft=RightToLeft.Yes };
+            Option=new CheckBox { Text="تأیید می‌کنم که کلید عمومی متعلق به صادرکنندهٔ فعلی است.", Visible=owner,
+                Checked=false, Left=25, Top=267, Width=597,Height=32,RightToLeft=RightToLeft.Yes };
+            if(!owner) Controls.Add(LabelAt("دسترسی از Start و فایل اجرایی روی دسکتاپ • ثبت در برنامه‌های نصب‌شده",28,259,594,40,10,true));
             Status=LabelAt(owner ? "خروجی جدید در پوشهٔ Output ذخیره می‌شود." : "برای فعال‌سازی، مجوز معتبر همین برنامه لازم است.",
                             28,305,594,48,10,false);
             Progress=new ProgressBar { Left=28, Width=594, Height=7, Top=361, Minimum=0, Maximum=100 };

@@ -54,8 +54,8 @@ namespace Studio370 {
         static string Shortcut(string folder, string suffix) {
             return Path.Combine(folder, Product.Name + suffix + ".lnk");
         }
-        static string[] Links() {
-            return new[] { Shortcut(Programs, ""), Shortcut(Programs, " - Restore"), Shortcut(Desktop, "") };
+        static string[] Links(string programs) {
+            return new[] { Shortcut(programs, ""), Shortcut(programs, " - Restore") };
         }
         static string Target(string app, int index) {
             return index == 1 ? PowerShell : Path.Combine(app, "FastViewshed.exe");
@@ -86,54 +86,165 @@ namespace Studio370 {
                 try {
                     Com(link, "TargetPath", BindingFlags.SetProperty, Target(app, index));
                     if (index == 1) Com(link, "Arguments", BindingFlags.SetProperty, ShellArguments(app, "Restore"));
-                    Com(link, "WorkingDirectory", BindingFlags.SetProperty, index == 1 ? Product.Root : app);
-                    Com(link, "IconLocation", BindingFlags.SetProperty, Path.Combine(app, "assets", "aircraft.ico") + ",0");
+                    Com(link, "WorkingDirectory", BindingFlags.SetProperty, index == 1 ? Path.GetDirectoryName(app) : app);
+                    Com(link, "IconLocation", BindingFlags.SetProperty, Path.Combine(app, "FastViewshed.exe") + ",0");
                     Com(link, "Save", BindingFlags.InvokeMethod);
                 } finally { Marshal.FinalReleaseComObject(link); }
             } finally { Marshal.FinalReleaseComObject(shell); }
         }
-        public static void Register(string app, bool desktop) {
-            var created = new List<string>();
-            bool existing;
-            using (var old = Registry.CurrentUser.OpenSubKey(Uninstall)) {
-                existing = old != null;
-                Product.Check(!existing || String.Equals(old.GetValue("InstallLocation") as string, app,
-                    StringComparison.OrdinalIgnoreCase), "An unrelated uninstall registration is present.");
-            }
-            try {
-                string[] files = Links();
-                for (int i = 0; i < (desktop ? 3 : 2); i++) {
-                    if (!File.Exists(files[i])) created.Add(files[i]);
-                    Link(files[i], app, i);
+        // The paths are derived from Windows known folders. A registration stores only
+        // a slot and a digest, never a path supplied to a delete or launch operation.
+        static string DesktopFile(string folder,int slot) {
+            Product.Check(slot==0 || slot==1,"Unexpected desktop slot.");
+            return Path.Combine(folder, Product.Name+(slot==1 ? " (App)" : "")+".exe");
+        }
+        static string Lookup(Dictionary<string,object> values,string key) {
+            object item;
+            return values!=null && values.TryGetValue(key,out item) ? Convert.ToString(item) : "";
+        }
+        static bool OurDesktop(string path,int slot,Dictionary<string,object> record) {
+            string digest=Lookup(record,"DesktopFileSHA256");
+            return Lookup(record,"DesktopFileSlot")==slot.ToString() && digest.Length==64 &&
+                File.Exists(path) && !Product.Reparse(path) &&
+                new FileInfo(path).Length<128*1024*1024 && Product.Hash(path)==digest &&
+                FileVersionInfo.GetVersionInfo(path).ProductName=="Fast Viewshed Studio Ultra";
+        }
+        static string[] Fields = { "InstallLocation","DisplayName","Publisher","DisplayVersion","DisplayIcon",
+           "UninstallString","QuietUninstallString","NoModify","NoRepair","EstimatedSize",
+           "DesktopFileSHA256","DesktopFileSlot","ManagedStart0","ManagedStart1" };
+        static Dictionary<string,object> Current() {
+            using(var key=Registry.CurrentUser.OpenSubKey(Uninstall)) {
+                if(key==null)return null;
+                var prior=new Dictionary<string,object>();
+                foreach(var name in Fields) {
+                    var item=key.GetValue(name,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
+                    if(item!=null)prior.Add(name,item);
                 }
-                if (!existing) using (var key = Registry.CurrentUser.CreateSubKey(Uninstall)) {
-                    key.SetValue("InstallLocation", app);
-                    key.SetValue("DisplayName", Product.Name);
-                    key.SetValue("Publisher", "Fast Viewshed");
-                    key.SetValue("DisplayVersion", "3.7.0");
-                    key.SetValue("DisplayIcon", Path.Combine(app, "FastViewshed.exe"));
-                    key.SetValue("UninstallString", Product.Quote(PowerShell) + " " + ShellArguments(app, "Uninstall"));
-                    key.SetValue("QuietUninstallString", Product.Quote(PowerShell) + " " + ShellArguments(app, "Uninstall") + " -Quiet");
-                    key.SetValue("NoModify", 1, RegistryValueKind.DWord);
-                    key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-                    key.SetValue("EstimatedSize", 2250000, RegistryValueKind.DWord);
-                }
-            } catch {
-                foreach (string path in created) if (File.Exists(path)) File.Delete(path);
-                if (!existing) Registry.CurrentUser.DeleteSubKey(Uninstall, false);
-                throw;
+                return prior;
             }
         }
+        static void WriteRecord(Dictionary<string,object> next) {
+            if(next==null) { Registry.CurrentUser.DeleteSubKey(Uninstall,false);return; }
+            using(var key=Registry.CurrentUser.CreateSubKey(Uninstall)) {
+                foreach(var name in Fields) {
+                    object value;
+                    if(next.TryGetValue(name,out value))key.SetValue(name,value);
+                    else key.DeleteValue(name,false);
+                }
+            }
+        }
+        static void CheckRecord(string app,Dictionary<string,object> record) {
+            Product.Check(record==null || String.Equals(Lookup(record,"InstallLocation"),app,
+                StringComparison.OrdinalIgnoreCase),"Unrelated registration. No changes made.");
+        }
+        static void ShellFolders(string programs,string desktop) {
+            Product.Check(!String.IsNullOrWhiteSpace(programs) && !String.IsNullOrWhiteSpace(desktop)
+                && Path.IsPathRooted(programs) && Path.IsPathRooted(desktop),"Missing Windows shell folders.");
+            Product.LocalOnly(programs);
+            Product.LocalOnly(desktop);
+            string start=Path.GetFullPath(programs).TrimEnd('\\')+"\\";
+            string desk=Path.GetFullPath(desktop).TrimEnd('\\')+"\\";
+            Product.Check(!start.StartsWith(desk,StringComparison.OrdinalIgnoreCase),
+                "Windows Start and Desktop locations must be separate.");
+        }
+        public static void Register(string app) {
+            RegisterAt(app,Programs,Desktop,Current(),WriteRecord);
+        }
+        internal static void RegisterAt(string app,string programs,string desktop,
+            Dictionary<string,object> prior, Action<Dictionary<string,object>> save) {
+            CheckRecord(app,prior); ShellFolders(programs,desktop);
+            Product.Check(Store.Owned(app),"Unrecognized program directory.");
+            string source=Path.Combine(app,"FastViewshed.exe");
+            Product.LocalOnly(source);
+            string digest=Product.Hash(source);
+            Product.Check(Inventory.Read(app)["FastViewshed.exe"]==digest,"Launcher differs from the installed inventory.");
+            string[] files=Links(programs);
+            var newlyCreated=new List<int>();
+            int slot=-1;
+            bool replacing=false;
+            for(int i=0;i<2;i++) {
+                var candidate=DesktopFile(desktop,i);
+                if(OurDesktop(candidate,i,prior)) {slot=i;replacing=true;break;}
+                if(slot<0 && !File.Exists(candidate) && !Directory.Exists(candidate))slot=i;
+            }
+            Product.Check(slot>=0,"Both desktop application names are occupied. Existing files were preserved.");
+            Directory.CreateDirectory(desktop);
+            string target=DesktopFile(desktop,slot);
+            string stage=Path.Combine(desktop,".fvs-"+Guid.NewGuid().ToString("N")+".tmp");
+            string hold=stage+".previous";
+            bool published=false,writing=false,success=false;
+            var values=new Dictionary<string,object> {
+                {"InstallLocation",app},{"DisplayName",Product.Name},{"Publisher","Fast Viewshed"},
+                {"DisplayVersion","3.7.0"},{"DisplayIcon",source},
+                {"UninstallString",Product.Quote(PowerShell)+" "+ShellArguments(app,"Uninstall")},
+                {"QuietUninstallString",Product.Quote(PowerShell)+" "+ShellArguments(app,"Uninstall")+" -Quiet"},
+                {"NoModify",1},{"NoRepair",1},{"EstimatedSize",2250000},
+                {"DesktopFileSHA256",digest},{"DesktopFileSlot",slot}
+            };
+            try {
+                for(int i=0;i<files.Length;i++) {
+                    bool make=!File.Exists(files[i]);
+                    Link(files[i],app,i);
+                    if(make)newlyCreated.Add(i);
+                    values["ManagedStart"+i]=(make || Lookup(prior,"ManagedStart"+i)=="1")?1:0;
+                }
+                if(!replacing || Lookup(prior,"DesktopFileSHA256")!=digest) {
+                    File.Copy(source,stage,false);
+                    Product.Check(Product.Hash(stage)==digest,"Desktop copy failed verification.");
+                    if(replacing) {
+                        Product.Check(OurDesktop(target,slot,prior),"Desktop file was changed. It was preserved.");
+                        File.Replace(stage,target,hold);
+                    } else File.Move(stage,target);
+                    published=true;
+                    Product.Check(!replacing || Product.Hash(hold)==Lookup(prior,"DesktopFileSHA256"),
+                                  "Desktop entry changed during installation.");
+                }
+                Product.Check(OurDesktop(target,slot,values),"Unable to verify the desktop executable.");
+                writing=true;
+                save(values);
+                success=true;
+            } finally {
+                if(!success) {
+                    if(published && OurDesktop(target,slot,values)) {
+                        if(replacing && File.Exists(hold))File.Replace(hold,target,null);
+                        else if(!replacing)File.Delete(target);
+                    }
+                    foreach(int i in newlyCreated)if(Ours(files[i],app,i))File.Delete(files[i]);
+                    if(writing)save(prior);
+                }
+                DiscardCopy(stage,digest);
+                if(success && replacing)DiscardCopy(hold,Lookup(prior,"DesktopFileSHA256"));
+            }
+        }
+        static void DiscardCopy(string path,string digest) {
+            try {
+                if(File.Exists(path) && !Product.Reparse(path) && Product.Hash(path)==digest)File.Delete(path);
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
         public static void Unregister(string app) {
-            string[] files = Links();
-            using (var old = Registry.CurrentUser.OpenSubKey(Uninstall)) {
-                Product.Check(old == null || String.Equals(old.GetValue("InstallLocation") as string, app,
-                  StringComparison.OrdinalIgnoreCase), "Foreign uninstall registration detected.");
+            UnregisterAt(app,Programs,Desktop,Current(),WriteRecord);
+        }
+        internal static void UnregisterAt(string app,string programs,string desktop,
+            Dictionary<string,object> prior,Action<Dictionary<string,object>> save) {
+            CheckRecord(app,prior); ShellFolders(programs,desktop);
+            if(prior==null)return;
+            var files=Links(programs);
+            for(int i=0;i<files.Length;i++)
+                if(Lookup(prior,"ManagedStart"+i)=="1" && Ours(files[i],app,i))File.Delete(files[i]);
+            for(int i=0;i<2;i++) {
+                string file=DesktopFile(desktop,i);
+                if(!OurDesktop(file,i,prior))continue;
+                string temp=Path.Combine(desktop,".fvs-"+Guid.NewGuid().ToString("N")+".retired");
+                File.Move(file,temp);
+                try {
+                    Product.Check(OurDesktop(temp,i,prior),"The desktop file changed during removal.");
+                    File.Delete(temp);
+                } catch {
+                    if(File.Exists(temp) && !File.Exists(file))File.Move(temp,file);
+                    throw;
+                }
             }
-            for (int i = 0; i < files.Length; i++) {
-                if (Ours(files[i], app, i)) File.Delete(files[i]);
-            }
-            Registry.CurrentUser.DeleteSubKey(Uninstall, false);
+            save(null);
         }
         // Only published application modules. No settings, license state, customer
         // data, saved results, or owner material are scanned or copied.

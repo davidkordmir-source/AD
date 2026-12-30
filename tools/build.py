@@ -89,6 +89,11 @@ def check():
     need(info["version"] == VERSION and info["base"] == BASE and info["licensing_required"] is True
          and info["startup"] == "owner-3.6.15", "Wrong application metadata")
     need((ROOT / "app/VERSION.txt").read_text().strip() == VERSION, "Wrong version file")
+    launcher = (WIN / "FastViewshedLauncher.cs").read_text(encoding="utf-8")
+    for name, ref in app.items():
+        if name.endswith((".bat", ".py", ".ps1")) or name == "VERSION.txt":
+            pin = '{"' + name + '","' + ref["sha256"] + '"}'
+            need(launcher.count(pin) == 1, "Launcher startup pin differs: " + name)
     modules = {Path(name).stem for name in app if name.endswith(".py") and "/" not in name}
     allowed = modules | set(sys.stdlib_module_names) | {"numpy", "PySide6", "osgeo"}
     for name in app:

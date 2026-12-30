@@ -132,7 +132,47 @@ namespace Studio370 {
                         Field("ProductName","Fast Viewshed Studio Ultra"),Field("OriginalFilename","FastViewshed.exe"))),
                 Node("VarFileInfo",1,empty,Node("Translation",0,new byte[]{9,4,0xb0,4})));
         }
+        // Windows shell images and splash RCDATA 101 come from the same selected PNG.
+        // The group contains transparent square PNG icons at common shell resolutions.
+        static byte[] LogoIcon(byte[] png) {
+            int[] sizes={16,24,32,48,64,128,256};
+            var images=new List<byte[]>();
+            using(var input=new MemoryStream(png,false))
+            using(var src=Image.FromStream(input,true,true)) {
+                foreach(int size in sizes) {
+                    using(var image=new Bitmap(size,size,PixelFormat.Format32bppArgb))
+                    using(var buffer=new MemoryStream()) {
+                        using(var graphics=Graphics.FromImage(image)) {
+                            graphics.Clear(Color.Transparent);
+                            graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                            double scale=Math.Min((double)size/src.Width,(double)size/src.Height);
+                            int w=Math.Max(1,(int)Math.Round(src.Width*scale));
+                            int h=Math.Max(1,(int)Math.Round(src.Height*scale));
+                            graphics.DrawImage(src,new Rectangle((size-w)/2,(size-h)/2,w,h));
+                        }
+                        image.Save(buffer,ImageFormat.Png);
+                        images.Add(buffer.ToArray());
+                    }
+                }
+            }
+            using(var data=new MemoryStream())
+            using(var writer=new BinaryWriter(data)) {
+                writer.Write((ushort)0);writer.Write((ushort)1);writer.Write((ushort)images.Count);
+                int offset=6+16*images.Count;
+                for(int i=0;i<images.Count;++i) {
+                    byte dimension=(byte)(sizes[i]==256?0:sizes[i]);
+                    writer.Write(dimension);writer.Write(dimension);writer.Write((ushort)0);
+                    writer.Write((ushort)1);writer.Write((ushort)32);
+                    writer.Write(images[i].Length);writer.Write(offset);offset+=images[i].Length;
+                }
+                foreach(byte[] image in images)writer.Write(image);
+                return data.ToArray();
+            }
+        }
         public static byte[] Win32Resource(byte[] ico, byte[] png, byte[] pub) {
+            Product.Check(ico.Length>=22 && BitConverter.ToUInt32(ico,0)==65536,"Missing installer icon.");
+            ico=LogoIcon(png);
             using (var data = new MemoryStream())
             using (var w = new BinaryWriter(data))
             using (var group = new MemoryStream())

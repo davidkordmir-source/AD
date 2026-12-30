@@ -23,9 +23,9 @@ namespace Studio370 {
                     if (restore) {
                         var backup = store.Latest();
                         Inventory.VerifyProgram(backup);
-                        saved = store.Apply(backup, Platform.Initialize, app => Platform.Register(app, false));
+                        saved = store.Apply(backup, Platform.Initialize, Platform.Register);
                     } else {
-                        saved = Inventory.Uninstall(store, Platform.Unregister, app => Platform.Register(app, false));
+                        saved = Inventory.Uninstall(store, Platform.Unregister, Platform.Register);
                     }
                     if (!quiet) MessageBox.Show((restore ? "Restored." : "Uninstalled.") +
                         (saved == null ? "" : "\r\nRetained files:\r\n" + saved), Product.Name);

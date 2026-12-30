@@ -24,13 +24,14 @@ $program = Join-Path $app 'FastViewshed.exe'
 $backup = Join-Path $folder 'Backups'
 $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FastViewshedStudioUltra370'
 $name = 'Fast Viewshed Studio Ultra 3.7.0'
-$desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) ($name + '.lnk')
+$desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) ($name + '.exe')
+$desktopLink = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) ($name + '.lnk')
 $start = Join-Path ([Environment]::GetFolderPath('Programs')) ($name + '.lnk')
 $restore = Join-Path ([Environment]::GetFolderPath('Programs')) ($name + ' - Restore.lnk')
 $settings = Join-Path $env:APPDATA 'FastViewshedStudio\3.7.0'
 $prior = Join-Path $env:LOCALAPPDATA 'Programs\FastViewshed'
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-foreach ($existing in @($reg,$desktop,$start,$restore,$folder,$settings,$prior,
+foreach ($existing in @($reg,$desktop,$desktopLink,$start,$restore,$folder,$settings,$prior,
         (Join-Path $env:LOCALAPPDATA 'FastViewshed\Licensing'),'HKCU:\Software\FastViewshed\Licensing')) {
     if (Test-Path -LiteralPath $existing) { throw 'Existing application data detected. Use a fresh disposable Windows profile.' }
 }
@@ -45,7 +46,8 @@ $checks = [ordered]@{
     analysis_ran = $false
     installation = $false
     start_shortcut = $false
-    desktop_shortcut = $false
+    desktop_executable = $false
+    no_desktop_shortcut = $false
     license_gate = $false
     repaired_and_backed_up = $false
     restored = $false
@@ -94,16 +96,17 @@ try {
     $checks.installation = $true
     $stage = 'shortcuts'
     $shell = New-Object -ComObject WScript.Shell
-    foreach ($link in @($start,$desktop)) {
-        Assert-Fvs (Test-Path -LiteralPath $link) 'Missing shortcut.'
-        Assert-Fvs ($shell.CreateShortcut($link).TargetPath -eq $program) 'Incorrect shortcut target.'
-    }
+    Assert-Fvs (Test-Path -LiteralPath $start) 'Missing Start entry.'
+    Assert-Fvs ($shell.CreateShortcut($start).TargetPath -eq $program) 'Incorrect Start target.'
+    Assert-Fvs ((Get-FileHash -LiteralPath $desktop).Hash -eq (Get-FileHash -LiteralPath $program).Hash) 'Wrong desktop application.'
+    Assert-Fvs (-not (Test-Path -LiteralPath $desktopLink)) 'Unexpected desktop shortcut.'
     Assert-Fvs (Test-Path -LiteralPath $restore) 'Missing restore shortcut.'
     $checks.start_shortcut = $true
-    $checks.desktop_shortcut = $true
+    $checks.desktop_executable = $true
+    $checks.no_desktop_shortcut = $true
     $stage = 'launcher-and-activation-gate'
     $report = Join-Path $work 'startup.json'
-    Invoke-FvsProcess $program @('--smoke-test',('"' + $report + '"'))
+    Invoke-FvsProcess $desktop @('--smoke-test',('"' + $report + '"'))
     $smoke = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
     Assert-Fvs ($smoke.status -eq 'license_required' -and -not $smoke.gui_visible -and $smoke.activation_required) 'Expected a blocked main UI before activation.'
     $checks.license_gate = $true
@@ -123,10 +126,12 @@ try {
     $stage = 'restore'
     Invoke-FvsManagement 'Restore'
     Assert-Fvs ((Get-Content -LiteralPath $canary -Raw) -eq 'original') 'Restore did not recover original user file.'
+    Assert-Fvs ((Get-FileHash -LiteralPath $desktop).Hash -eq $before) 'Desktop binding was not restored.'
+    Assert-Fvs (-not (Test-Path -LiteralPath $desktopLink)) 'Unexpected Desktop link after restore.'
     $checks.restored = $true
     $stage = 'uninstall'
     Invoke-FvsManagement 'Uninstall'
-    foreach ($removed in @($desktop,$start,$restore,$reg,$program)) {
+    foreach ($removed in @($desktop,$desktopLink,$start,$restore,$reg,$program)) {
         Assert-Fvs (-not (Test-Path -LiteralPath $removed)) 'Uninstall left a registration or managed launcher.'
     }
     $checks.uninstall = $true

@@ -47,7 +47,7 @@ namespace Studio370 {
                 Console.WriteLine("PASS 3.7.0 x64 package: verified all resources and extracted the application. No Windows installation or activation performed.");
             } finally { Product.CleanTemporary(root); }
         }
-        static string Install(bool desktop,Action<int,string> progress) {
+        static string Install(Action<int,string> progress) {
             Product.RequireHost();
             var store=new Store(Product.Root);
             Product.Check(store.Home.Length <= 54 && store.Home.IndexOfAny(new char[]{'%','!','\r','\n'})<0,
@@ -70,13 +70,13 @@ namespace Studio370 {
                         progress(82,"ثبت فهرست فایل‌ها برای بازگردانی و حذف ایمن");
                         Inventory.Record(app);
                     }, app => {
-                        progress(95,"ثبت برنامه در منوی شروع و تنظیمات ویندوز");
-                        Platform.Register(app,desktop);
+                        progress(95,"ثبت در Start و تنظیمات ویندوز و ساخت فایل اجرایی دسکتاپ");
+                        Platform.Register(app);
                     });
                     if (old!=null) saved=old;
                 } finally { Product.CleanTemporary(staging); }
             }
-            return "نصب نسخهٔ ۳٫۷٫۰ انجام شد. برنامه را از منوی Start باز کنید.\r\n"+store.App+
+            return "نصب نسخهٔ ۳٫۷٫۰ انجام شد. برنامه را از Start یا فایل اجرایی روی دسکتاپ باز کنید.\r\n"+store.App+
                    (saved==null ? "" : "\r\nپشتیبان:\r\n"+saved);
         }
         [STAThread] static int Main(string[] args) {
@@ -86,14 +86,13 @@ namespace Studio370 {
                 Product.RequireHost();
                 if (cli) {
                     Product.Check(args.Length==1 && args[0]=="--quiet","Valid options: --verify or --quiet.");
-                    Install(true, delegate {});
+                    Install(delegate {});
                 } else {
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
                     var form=new Wizard(false,Path.Combine(Product.Root,"App"));
                     form.StartButton.Click+=delegate {
-                        bool shortcut=form.Option.Checked;
-                        form.Begin(()=>Install(shortcut,form.Report));
+                        form.Begin(()=>Install(form.Report));
                     };
                     Application.Run(form);
                 }

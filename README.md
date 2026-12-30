@@ -1,20 +1,21 @@
-# Fast Viewshed Studio
+# Fast Viewshed Studio Ultra
 
-> **نسخهٔ جاری / Current version: 3.6.15**
->
-> آخرین نسخهٔ موجود در مخزن، ۳٫۶٫۱۵ است. این صفحه مرجع تشخیص نسخهٔ فعلی است؛ نسخه‌های قدیمی‌تر در آرشیو نگهداری می‌شوند.
->
-> [مشخصات نسخهٔ جاری برای ابزارهای خودکار (CURRENT_VERSION.json)](CURRENT_VERSION.json)
+**آخرین نامزد سورس و ساخت خصوصی، ۳٫۷٫۰ برای Windows x64**
 
-## نسخهٔ 3.6.15
+سورس ۳٫۷٫۰ و مستندات ساخت نصب‌کنندهٔ مستقل در شاخهٔ اختصاصی نسخه قرار دارند. برای ساخت این نسخه نیازی به نصب ۳٫۶٫۱۴ یا اجرای زنجیرهٔ ارتقاها نیست. نصب‌کنندهٔ خصوصی ساخته و صحت داخلی آن بررسی شده است. نصب ثبت‌شده روی ویندوز پاک و فعال‌سازی واقعی مشتری هنوز تأیید نشده‌اند. برای ۳٫۷٫۰ نصب‌کنندهٔ عمومی، تگ یا Release رسمی ایجاد نشده است.
 
-- [صفحهٔ دقیق نسخه و راهنمای ارتقا (ثبت تغییرات 3.6.15)](https://github.com/davidkordmir-source/AD/blob/0ce945a1572c68a8754b53efa1bc1b941e0d28cb/README.md)
-- [شاخهٔ نسخه 3.6.15](https://github.com/davidkordmir-source/AD/tree/codex/fast-viewshed-v3.6.15-download)
-- [Commit نسخه 3.6.15](https://github.com/davidkordmir-source/AD/commit/0ce945a1572c68a8754b53efa1bc1b941e0d28cb)
+[شاخهٔ سورس 3.7.0](https://github.com/davidkordmir-source/AD/tree/source/fast-viewshed-3.7.0) · [ثبت دقیق تغییرات](https://github.com/davidkordmir-source/AD/commit/fbcd544b0b5fbc2bd0c580aaa13365301e4145d6) · [سورس همین ثبت](https://github.com/davidkordmir-source/AD/tree/fbcd544b0b5fbc2bd0c580aaa13365301e4145d6)
 
-بستهٔ ۳٫۶٫۱۵ **ارتقا** برای نصب یا نسخهٔ پرتابل ۳٫۶٫۱۴ است، نه نصب‌کنندهٔ مستقل. وضعیت آزمون‌ها، پیش‌نیازها و هش بسته در راهنمای نسخه مشخص شده‌اند. آزمون اجرای نصب و فعال‌سازی روی ویندوز برای این بسته تأیید نشده است.
+- [راهنمای نسخه](https://github.com/davidkordmir-source/AD/blob/fbcd544b0b5fbc2bd0c580aaa13365301e4145d6/README.md) و [ساخت به فارسی](https://github.com/davidkordmir-source/AD/blob/fbcd544b0b5fbc2bd0c580aaa13365301e4145d6/docs/BUILD_FA.md)
+- [فهرست و هش فایل‌ها](https://github.com/davidkordmir-source/AD/blob/fbcd544b0b5fbc2bd0c580aaa13365301e4145d6/MANIFEST.json) و [وابستگی‌های مشخص‌شده](https://github.com/davidkordmir-source/AD/blob/fbcd544b0b5fbc2bd0c580aaa13365301e4145d6/dependencies/windows-x64.json)
+- [گزارش آزمون‌ها و محدودیت‌ها](https://github.com/davidkordmir-source/AD/blob/fbcd544b0b5fbc2bd0c580aaa13365301e4145d6/docs/TESTS_FA.md) و [تاریخچهٔ تغییرات](https://github.com/davidkordmir-source/AD/blob/fbcd544b0b5fbc2bd0c580aaa13365301e4145d6/CHANGELOG.md)
+- [مشخصات نسخه برای ابزارهای خودکار](CURRENT_VERSION.json)
 
-**وضعیت سورس:** سورس کامل و مستقل قابل ساخت 3.6.15 در مخزن تأیید نشده است؛ بستهٔ فعلی ارتقا و اجزای تغییرات را دارد. تا زمان تأیید سورس کامل، این نسخه را مبنای ساخت نسخهٔ تازه تلقی نکنید.
+## آخرین بستهٔ توزیع‌شده، 3.6.15
+
+[بستهٔ ارتقای ۳٫۶٫۱۵](https://github.com/davidkordmir-source/AD/tree/codex/fast-viewshed-v3.6.15-download) به نصب یا نسخهٔ پرتابل ۳٫۶٫۱۴ نیاز دارد. [راهنمای ارتقا و هش بسته](https://github.com/davidkordmir-source/AD/blob/0ce945a1572c68a8754b53efa1bc1b941e0d28cb/README.md) و [ثبت دقیق نسخه](https://github.com/davidkordmir-source/AD/commit/0ce945a1572c68a8754b53efa1bc1b941e0d28cb) در شاخهٔ قدیمی حفظ شده‌اند. آن شاخه شامل بستهٔ ارتقاست و به‌تنهایی سورس مستقل قابل ساخت ۳٫۶٫۱۵ را تأیید نمی‌کند.
+
+آخرین انتشار رسمی قابل مشاهده در [GitHub Releases](https://github.com/davidkordmir-source/AD/releases/tag/v3.6.2-private-kit) مربوط به ۳٫۶٫۲ است.
 
 ## آرشیو نسخه‌ها
 
@@ -22,7 +23,8 @@
 
 | نسخه / شاخه | محل مستندات | وضعیت |
 | --- | --- | --- |
-| 3.6.15 | [README نسخه](https://github.com/davidkordmir-source/AD/blob/0ce945a1572c68a8754b53efa1bc1b941e0d28cb/README.md) | جاری |
+| 3.7.0 | [سورس و راهنما](https://github.com/davidkordmir-source/AD/blob/fbcd544b0b5fbc2bd0c580aaa13365301e4145d6/README.md) | نامزد سورس و ساخت خصوصی |
+| 3.6.15 | [README نسخه](https://github.com/davidkordmir-source/AD/blob/0ce945a1572c68a8754b53efa1bc1b941e0d28cb/README.md) | آخرین ارتقای توزیع‌شده |
 | 3.6.14 | [README نسخه](https://github.com/davidkordmir-source/AD/blob/3619b81dffa988b339e5aab82a5ecef348bff543/README.md) | پیشین |
 | 3.6.6 | [README نسخه](https://github.com/davidkordmir-source/AD/blob/1ac1ce1206a1b9c3925095221cb6279e834ae5d3/README.md) | آرشیو |
 | شاخهٔ 3.6.4 (مستند 3.6.5) | [README شاخه](https://github.com/davidkordmir-source/AD/blob/dffc3bfba216dd8efd16ff225e4cf5e0c2d2ebf9/README.md) | آرشیو؛ عنوان و نام شاخه متفاوت‌اند |

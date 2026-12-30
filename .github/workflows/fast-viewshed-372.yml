@@ -1,27 +1,20 @@
-name: Publish verified Studio 3.7.2 offline kit
+name: Verify the released 3.7.2 download on fresh Windows machines
 on:
   push:
     branches: ['qa/fast-viewshed-3.7.2']
 permissions: {}
 jobs:
-  release:
+  test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == '4b201dc2c8fa62c940e0b84254eda1a672969ece' &&
+      github.event.before == '99ffa28552edd594d0bc4912f8ae73802c2608b6' &&
       github.event.forced == false
-    runs-on: windows-2022
-    timeout-minutes: 30
-    permissions:
-      contents: write
-      actions: read
-    env:
-      SOURCE: 'e3933675717c10eddd5cd44abd060b2b64026cae'
-      KIT: 'FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip'
-      DIGEST: '2b8cadca9927282c3c361c3e148c0dcbbc78c2cebd3a3a22a3420fcd26778f5d'
-      VALIDATION: '52766930633'
-      VERIFIED_COMMIT: '4b201dc2c8fa62c940e0b84254eda1a672969ece'
-      TAG: 'v3.7.2'
-      REPO: 'davidkordmir-source/AD'
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ["clean","custom"]
+    runs-on: ${{ (matrix.scenario == '371' || matrix.scenario == 'custom') && 'windows-2025' || 'windows-2022' }}
+    timeout-minutes: 52
     defaults:
       run:
         shell: powershell
@@ -33,10 +26,11 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if ($env:HOSTED -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or ![Environment]::Is64BitProcess) { throw 'Disposable hosted x64 Windows required.' }
           & git -c core.autocrlf=false init --quiet source
-          & git -C source fetch --quiet --no-tags --depth=1 https://github.com/davidkordmir-source/AD.git $env:SOURCE
+          $pinned = 'e3933675717c10eddd5cd44abd060b2b64026cae'
+          & git -C source fetch --quiet --no-tags --depth=1 https://github.com/davidkordmir-source/AD.git $pinned
           if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
           & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
-          if ($LASTEXITCODE -or (& git -C source rev-parse HEAD) -ne $env:SOURCE) { throw 'Wrong source commit.' }
+          if ($LASTEXITCODE -or (& git -C source rev-parse HEAD) -ne $pinned) { throw 'Wrong source commit.' }
           if ((Get-FileHash .\source\MANIFEST.json).Hash -ne '8cc6d160cd2d4c7eb9ec41307851456d3d40e305842d298ab5db37feb30010ce') { throw 'Wrong manifest.' }
           $inputs = Get-Content -LiteralPath .\source\MANIFEST.json -Raw | ConvertFrom-Json
           foreach ($file in $inputs.files.PSObject.Properties) {
@@ -51,119 +45,39 @@ jobs:
           [IO.Compression.ZipFile]::ExtractToDirectory($zip,$env:GITHUB_WORKSPACE)
           [IO.File]::Delete($zip)
           Write-Output 'PASS source, public reference kit and pinned manifest'
-      - name: Rebuild the same unpersonalized package from the reviewed sources
+      - name: Download the public kit without credentials and match exact tested bytes
+        env:
+          HOSTED: ${{ runner.environment }}
         run: |
           $ErrorActionPreference = 'Stop'
-          & python -I -B .\source\qa\scope.py .\FVS-3.7.1-Offline\Source
-          if ($LASTEXITCODE) { throw 'Scope comparison failed.' }
-          & python -I -B .\source\tools\builder.py --cache .\cache --download
-          if ($LASTEXITCODE) { throw 'Compiler verification failed.' }
-          & python -I -B .\source\tools\release.py --dependencies .\FVS-3.7.1-Offline\Dependencies --out .\verified --cache .\cache
-          if ($LASTEXITCODE) { throw 'Build failed.' }
-          $file = Join-Path 'verified' $env:KIT
-          & python -I -B .\source\tools\release.py --cache .\cache --verify $file
-          if ($LASTEXITCODE -or (Get-Item -LiteralPath $file).Length -ne 576272047) { throw 'Output verification failed.' }
-          if ((Get-FileHash -LiteralPath $file).Hash -ne $env:DIGEST) { throw 'ZIP differs from QA.' }
-          Write-Output 'PASS identical offline archive from the versioned source commit'
-          if ($env:RUNNER_OS -ne 'Windows' -or $env:GITHUB_ACTIONS -ne 'true' -or ![Environment]::Is64BitProcess) { throw 'Disposable Windows test only.' }
-          $env:PIP_NO_INDEX = '1'
-          $env:PIP_DISABLE_PIP_VERSION_CHECK = '1'
-          $env:PROJ_NETWORK = 'OFF'
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          Add-Type -AssemblyName System.Drawing
-          $chars = -join ([char[]](0x622,0x632,0x645,0x648,0x646))
-          $root = Join-Path $env:GITHUB_WORKSPACE ($chars + ' Studio')
-          if (Test-Path -LiteralPath $root) { throw 'A fresh test path is required.' }
-          [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $file).ProviderPath,$root)
-          $kit = Join-Path $root 'FVS-Studio'
-          $app = Join-Path $kit 'Build.exe'
-          if ((Get-FileHash -LiteralPath $app).Hash -ne 'f923a2347326908299f5035a6e758514567c44600c5c177dcec33faef2a4776c') { throw 'Owner entry differs.' }
-          $window = Start-Process -FilePath $app -WorkingDirectory $root -PassThru
-          try {
-            $watch = [Diagnostics.Stopwatch]::StartNew()
-            $responded = $false
-            while ($watch.Elapsed.TotalSeconds -lt 60 -and -not $window.HasExited) {
-              Start-Sleep -Milliseconds 220
-              $window.Refresh()
-              if ($window.MainWindowHandle -ne [IntPtr]::Zero -and $window.Responding -and $window.MainWindowTitle.StartsWith('Fast Viewshed Studio Ultra   ')) {
-                $responded = $window.CloseMainWindow()
-                break
-              }
-            }
-            if (-not $responded -or -not $window.WaitForExit(30000) -or $window.ExitCode -ne 0) { throw 'Native owner entry failed.' }
-          } finally { $window.Dispose() }
-          if (Test-Path -LiteralPath (Join-Path $kit 'Output')) { throw 'Closing the empty owner window created an output.' }
-          Write-Output 'PASS double-click equivalent Build.exe, responsive main window and ordinary exit'
-          $public = Join-Path $root 'public_key.json'
-          $png = Join-Path $root ($chars + ' graphic.png')
-          $temporary = [Security.Cryptography.RSACng]::new(3072)
-          try { $part = $temporary.ExportParameters($false) } finally { $temporary.Dispose() }
-          $sample = [ordered]@{version=1;product='FastViewshed';algorithm='RSA3072-SHA256';modulus=[Convert]::ToBase64String($part.Modulus);exponent=[Convert]::ToBase64String($part.Exponent)}
-          [IO.File]::WriteAllText($public,($sample | ConvertTo-Json -Compress),[Text.Encoding]::ASCII)
-          $image = [Drawing.Bitmap]::new(1500,950)
-          $canvas = [Drawing.Graphics]::FromImage($image)
-          try {
-            $canvas.FillEllipse([Drawing.Brushes]::Teal,405,125,240,310)
-            $canvas.FillEllipse([Drawing.Brushes]::Gold,461,171,96,96)
-            $image.Save($png,[Drawing.Imaging.ImageFormat]::Png)
-          } finally { $canvas.Dispose(); $image.Dispose() }
-          $before = (Get-FileHash -LiteralPath $png).Hash
-          $trace = Join-Path $root 'build-stage.txt'
-          $cmd = '--setup "' + $public + '" "' + $png + '"'
-          $test = Start-Process -FilePath $app -WorkingDirectory $root -ArgumentList $cmd -Wait -PassThru -RedirectStandardError $trace
-          if ($test.ExitCode -ne 0) {
-            foreach ($line in [IO.File]::ReadAllLines($trace)) {
-              if ($line -cmatch '^FVS-(STAGE [0-9]{1,3}|ERROR [A-Za-z]+ [0-9A-F]{8})$') { Write-Output $line }
-            }
-            throw 'Unicode kit path build failed.'
-          }
-          $customer = @(Get-ChildItem -Path (Join-Path $kit 'Output\Build-*\FastViewshed-Setup.exe') -File)
-          if ($customer.Length -ne 1 -or @(Get-ChildItem -LiteralPath $customer[0].DirectoryName -Force).Count -ne 2) { throw 'Unexpected public output.' }
-          $exe = $customer[0].FullName
-          $digest = (Get-FileHash -LiteralPath $exe).Hash.ToLowerInvariant()
-          if ([IO.File]::ReadAllText($exe+'.sha256').Trim() -cne ($digest + '  FastViewshed-Setup.exe')) { throw 'Customer build checksum failed.' }
-          $tested = Start-Process -FilePath $exe -WorkingDirectory $kit -ArgumentList '--verify' -Wait -PassThru
-          if ($tested.ExitCode -ne 0 -or (Get-FileHash -LiteralPath $png).Hash -ne $before) { throw 'Setup verification or source image preservation failed.' }
-          if (@(Get-ChildItem -LiteralPath $kit -Filter '.session-*' -Force).Count -ne 0) { throw 'Build session remained.' }
-          Write-Output 'PASS Persian and spaced kit directory and image path, standalone setup self-check, exact two-file output'
-      - name: Publish the single verified ZIP at the reviewed source commit
-        shell: bash
+          $dir = New-Item -ItemType Directory -Path 'first'
+          $file = Join-Path $dir.FullName 'FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip'
+          & curl.exe --retry 4 --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --output $file 'https://github.com/davidkordmir-source/AD/releases/download/v3.7.2/FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip'
+          if ($LASTEXITCODE -or (Get-Item -LiteralPath $file).Length -ne 576272047) { throw 'Release asset not available in full.' }
+          if ((Get-FileHash -LiteralPath $file).Hash -ne '2b8cadca9927282c3c361c3e148c0dcbbc78c2cebd3a3a22a3420fcd26778f5d') { throw 'Published file differs from the tested ZIP.' }
+          Write-Output 'PASS anonymous full release download and SHA-256'
+          Write-Output 'FVS-DIST 2b8cadca9927282c3c361c3e148c0dcbbc78c2cebd3a3a22a3420fcd26778f5d'
+      - name: Test the delivered kit, install, launch, preserve licensed access controls and uninstall
         env:
-          GH_TOKEN: ${{ github.token }}
+          HOSTED: ${{ runner.environment }}
+          SCENARIO: ${{ matrix.scenario }}
         run: |
-          set -euo pipefail
-          test "$(gh api "repos/$REPO/git/matching-refs/tags/$TAG" --jq length)" = 0
-          test "$(gh api "repos/$REPO/git/ref/heads/source/fast-viewshed-3.7.2" --jq .object.sha)" = "$SOURCE"
-          test "$(gh api "repos/$REPO/git/ref/heads/qa/fast-viewshed-3.7.2" --jq .object.sha)" = "$GITHUB_SHA"
-          test "$(gh api "repos/$REPO/actions/runs/$VALIDATION" --jq '.head_sha+" "+.conclusion')" = "$VERIFIED_COMMIT success"
-          test "$(sha256sum "verified/$KIT" | cut -d' ' -f1)" = "$DIGEST"
-          cat > release.md <<'RELEASE_NOTE'
-          ## Fast Viewshed Studio Ultra 3.7.2 • Windows x64
-          
-          **کیت رسمی ساخت آفلاین** به‌همراه سورس، محیط اجرای ۶۴ بیتی، ابزار ساخت و راهنمای فارسی در یک ZIP.
-          
-          ۱. از بخش Assets فایل **FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip** را دریافت و همهٔ آن را در یک مسیر محلی کوتاه استخراج کنید. آرشیو خودکار Source code فقط سورس را دارد.
-          ۲. از پوشهٔ «FVS-Studio» فایل **Build.exe** را اجرا کنید. فایل عمومی صادرکنندهٔ اصلی یا راه‌انداز معتبر او (`App\FastViewshed.exe`) و سپس PNG مجاز صفحهٔ آغاز را انتخاب کنید.
-          ۳. «ساخت خروجی» و سپس «پوشهٔ خروجی» را بزنید. برای استفادهٔ شخصی و برای مشتری از همان **FastViewshed-Setup.exe** با مجوز معتبر هر دستگاه استفاده کنید. نصب نسخهٔ پیشین لازم نیست.
-          
-          ### یک برنامه با یک نشان ثابت
-          
-          - نشان توپوگرافی در برنامه، Start و فایل اجرایی دسکتاپ یکسان است. فقط لوگوی صفحهٔ آغاز تغییر می‌کند. ابزار ساخت حاشیهٔ کاملاً شفاف را می‌گیرد و تصویر را با حفظ تناسب پیش‌نمایش می‌دهد.
-          - نصب‌کنندهٔ فارسی مسیر را کنترل می‌کند و نسخه‌های ثبت‌شدهٔ سازگار را با پشتیبان‌گیری ارتقا می‌دهد. فایل اجرایی دسکتاپ به نصب ویندوز وابسته است.
-          - «مدیریت لایسنس» با تأیید صریح، مجوز محلی همین حساب و دستگاه را غیرفعال و پنجرهٔ ورود مجوز را باز می‌کند. سوابق و زمان مصرف‌شده حفظ می‌شود.
-          
-          ### شواهد
-          
-          [پنج آزمون روی ویندوز موقت](https://github.com/davidkordmir-source/AD/actions/runs/52766930633) شامل نصب تمیز، مسیر فارسی، ارتقا از دو نسخهٔ قبلی به‌صورت جدا و هم‌زمان، بازگردانی، حذف و اجرای دسکتاپ تا پنجرهٔ فعال‌سازی است. نمایش و چرخهٔ تعویض مجوز با نمونه‌های مصنوعی آزموده شدند. بازسازی مستقل بسته، هش یکسانی داد.
-          
-          این انتشار برای کیت عمومی است. ابزار خصوصی صدور مجوز، شناسه و تصویر اختصاصی مالک یا مجوز آماده در آن قرار ندارد. آزمون روی Windows Server 2022 و 2025 انجام شد. فعال‌سازی واقعی مشتری، اجرای روی رایانهٔ شخصی و رابط Settings ویندوز ۱۰ و ۱۱ تأیید نشده‌اند. فایل‌های ساخته‌شده امضای Authenticode ندارند. هیچ آزمون تحلیل جغرافیایی اجرا نشد.
-          
-          [سورس دقیق](https://github.com/davidkordmir-source/AD/tree/e3933675717c10eddd5cd44abd060b2b64026cae) · [راهنمای فارسی](https://github.com/davidkordmir-source/AD/blob/e3933675717c10eddd5cd44abd060b2b64026cae/docs/BUILD_FA.md) · [مجوز آفلاین](https://github.com/davidkordmir-source/AD/blob/e3933675717c10eddd5cd44abd060b2b64026cae/docs/LICENSE_FA.md) · [فهرست سورس و هش‌ها](https://github.com/davidkordmir-source/AD/blob/e3933675717c10eddd5cd44abd060b2b64026cae/MANIFEST.json)
-          
-          **SHA-256 برای 576272047 بایت**
-          
-          `2b8cadca9927282c3c361c3e148c0dcbbc78c2cebd3a3a22a3420fcd26778f5d`
-          RELEASE_NOTE
-          gh release create "$TAG" "verified/$KIT" --repo "$REPO" --target "$SOURCE" \
-            --latest --title 'Fast Viewshed Studio Ultra 3.7.2 · Windows x64' --notes-file release.md
-          gh release view "$TAG" --repo "$REPO" --json url,isDraft,isPrerelease,assets --jq '{url,isDraft,isPrerelease,files:[.assets[].name]}'
+          $ErrorActionPreference = 'Stop'
+          $env:PIP_NO_INDEX='1'
+          $env:PIP_DISABLE_PIP_VERSION_CHECK='1'
+          $env:PROJ_NETWORK='OFF'
+          & .\source\qa\windows\Run-Hosted.ps1 -Scenario $env:SCENARIO -KitZip (Resolve-Path '.\first\FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip').ProviderPath -Baseline (Resolve-Path '.\FVS-3.7.1-Offline').ProviderPath
+      - name: Keep synthetic interface images and non-identifying result flags
+        if: always() && runner.environment == 'github-hosted'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-${{ matrix.scenario }}-evidence
+          path: |
+            QA-*/Evidence.json
+            QA-clean/Views/Owner/*.png
+            QA-clean/Views/Wizard/*.png
+            QA-clean/Views/Opening/*.png
+            QA-clean/Views/Account-*/*.png
+            QA-clean/Views/Samples/*-100.png
+          if-no-files-found: warn
+          retention-days: 45

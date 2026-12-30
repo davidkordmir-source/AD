@@ -39,12 +39,15 @@ namespace Studio {
                 WorkingDirectory = app, UseShellExecute = false, CreateNoWindow = true
             };
             info.EnvironmentVariables["PYTHONNOUSERSITE"] = "1";
+            info.EnvironmentVariables["PYTHONUTF8"] = "1";
             info.EnvironmentVariables["PROJ_NETWORK"] = "OFF";
             info.EnvironmentVariables.Remove("PYTHONHOME");
             info.EnvironmentVariables.Remove("PYTHONPATH");
             using (var proc = Process.Start(info)) {
                 proc.WaitForExit();
-                Product.Check(proc.ExitCode == 0, "آماده‌سازی آفلاین کامل نشد. فضای آزاد و دسترسی پوشه را بررسی و از بستهٔ معتبر دوباره نصب کنید.");
+                Product.Check(proc.ExitCode == 0, command.Contains("Check_Package")
+                    ? "بررسی نهایی فایل‌های برنامه کامل نشد. نسخهٔ معتبر نصب‌کننده را دوباره اجرا کنید."
+                    : "آماده‌سازی آفلاین کامل نشد. فضای آزاد و دسترسی پوشه را بررسی و از بستهٔ معتبر دوباره نصب کنید.");
             }
         }
         public static void Initialize(string app) {

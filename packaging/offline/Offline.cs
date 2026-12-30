@@ -182,13 +182,15 @@ namespace Studio {
                 var setup=Path.Combine(customer,Product.SetupName);
                 Product.LocalOnly(setup);
                 Product.LocalOnly(setup+".sha256");
+                string tested=Product.Hash(setup);
                 Product.Check(Directory.GetFileSystemEntries(customer).Length==2 &&
-                    File.ReadAllText(setup+".sha256").Trim()==Product.Hash(setup)+"  "+Product.SetupName,
+                    File.ReadAllText(setup+".sha256").Trim()==tested+"  "+Product.SetupName,
                     "هش نصب‌کننده یکسان نیست. فایل قبلی حفظ شد.");
                 progress(97,"انتقال امن به پوشهٔ خروجی");
                 Directory.CreateDirectory(Out);
                 Product.LocalOnly(final);
-                Product.MoveFolder(customer,final);
+                progress(98,"کنترل نسخهٔ نهایی مشتری");
+                Product.DeliverSetup(setup,tested,work,final);
                 progress(99,"پایان ساخت و بستن فایل‌ها");
                 Product.CleanTemporary(work);
                 cleaned=true;

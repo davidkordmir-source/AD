@@ -70,6 +70,22 @@ namespace Studio {
         }
         static void Run(string root, string source) {
             TestRelease(root);
+            var input=Path.Combine(root,"Build-Number",Product.SetupName);
+            var verified=Product.Hash(input);
+            var destination=Path.Combine(root,"Build-Reserved");
+            string delivered=Path.Combine(destination,Product.SetupName);
+            var damaged=Directory.CreateDirectory(Path.Combine(root,"damaged-session")).FullName;
+            Assert(Throws(()=>Product.DeliverSetup(input,new string('0',64),damaged,destination)) &&
+                   !Directory.Exists(destination),"no output on bad copy");
+            var scratch=Directory.CreateDirectory(Path.Combine(root,"deliver-session")).FullName;
+            using(var reader=new FileStream(input,FileMode.Open,FileAccess.Read,FileShare.Read)) {
+                Product.DeliverSetup(input,verified,scratch,destination);
+                Assert(Product.Hash(delivered)==verified && Product.Hash(input)==verified &&
+                       File.ReadAllText(delivered+".sha256").Trim()==verified+"  "+Product.SetupName &&
+                       Directory.GetFileSystemEntries(destination).Length==2,"verified customer copy with source still in use");
+            }
+            Assert(Throws(()=>Product.DeliverSetup(input,verified,scratch,destination)) &&
+                   Product.Hash(delivered)==verified,"never replace delivered Setup");
             foreach (string unsafePath in new[]{"../bad","/tmp/bad","C:/bad","abc\\other","file:zone",
                      "file. ","con.txt","ok/../bad","a//b","dir./b","a/NUL","a\tb","x/COM1.log"}) {
                 Assert(Throws(()=>Product.Relative(unsafePath)), "reject invalid path "+unsafePath.Replace('\t',' '));

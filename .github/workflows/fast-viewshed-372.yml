@@ -1,4 +1,4 @@
-name: Studio 3.7.2 Windows verification 4
+name: Studio 3.7.2 Windows verification 5
 on:
   push:
     branches: ['qa/fast-viewshed-3.7.2']
@@ -7,7 +7,7 @@ jobs:
   test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == '4e996ae8bba115aedc24945937955449e4238899' &&
+      github.event.before == '32ae99ff094ae47f60dd979ed16fd0f5880c7619' &&
       github.event.forced == false
     strategy:
       fail-fast: false
@@ -30,7 +30,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
           & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
           if ($LASTEXITCODE -or (& git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong source commit.' }
-          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne 'aa7d5454b45dfa684a41fc015cc3baf85691cdb8543d7dd0c9059596fb9cb7e9') { throw 'Wrong manifest.' }
+          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne 'a700c7f044e60e67e4aa205212541e17d120a90b573e7d75e16a9e73c72cf71e') { throw 'Wrong manifest.' }
           $inputs = Get-Content -LiteralPath .\source\MANIFEST.json -Raw | ConvertFrom-Json
           foreach ($file in $inputs.files.PSObject.Properties) {
             if ((Get-FileHash -LiteralPath (Join-Path 'source' $file.Name)).Hash -ne $file.Value.sha256) { throw 'Source file mismatch.' }

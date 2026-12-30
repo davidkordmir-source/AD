@@ -1,5 +1,6 @@
 """Local display preferences. Never inspect licenses, projects or unrelated files."""
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -72,12 +73,17 @@ def read_profile(path):
             raise _invalid()
         def finite(value):
             raise ValueError('Non-finite preference')
+        def checked_float(text):
+            parsed = float(text)
+            if not math.isfinite(parsed):
+                return finite(text)
+            return parsed
         def unique(items):
             result = dict(items)
             if len(result) != len(items):
                 raise ValueError('Duplicate preference')
             return result
-        parsed = json.loads(data, parse_constant=finite, object_pairs_hook=unique)
+        parsed = json.loads(data, parse_constant=finite, parse_float=checked_float, object_pairs_hook=unique)
     except (ValueError, UnicodeError, RecursionError, OSError) as exc:
         raise _invalid() from exc
     if not isinstance(parsed, dict):

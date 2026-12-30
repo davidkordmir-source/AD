@@ -63,8 +63,13 @@ try {
         # A moved initialized runtime is repaired from the immutable archive.
         $tarPath = Join-Path $env:SystemRoot 'System32\tar.exe'
         if (Test-Path -LiteralPath $tarPath) {
-            & $tarPath -xf $archive -C $runtimePath
-            if ($LASTEXITCODE -ne 0) { throw 'Runtime extraction failed.' }
+            # Avoid round-tripping Unicode parent names through a native argv conversion.
+            Push-Location -LiteralPath $appRoot
+            try {
+                if ($manifest.runtime_archive -ne 'runtime_win64.zip') { throw 'Wrong runtime name.' }
+                & $tarPath -xf 'runtime_win64.zip' -C 'runtime_offline'
+                if ($LASTEXITCODE -ne 0) { throw 'Runtime extraction failed.' }
+            } finally { Pop-Location }
         } else {
             Expand-Archive -LiteralPath $archive -DestinationPath $runtimePath -Force
         }

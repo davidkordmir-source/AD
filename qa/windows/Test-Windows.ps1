@@ -88,9 +88,17 @@ function Invoke-FvsProcess([string]$File, [string[]]$Arguments, [int]$ExpectedCo
     $startInfo.Arguments = $Arguments -join ' '
     $startInfo.UseShellExecute = $false
     $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardOutput = [bool]($UiDriver -and $File -eq $UiDriver)
     $proc = [Diagnostics.Process]::Start($startInfo)
     try {
         if (-not $proc.WaitForExit(1800000)) { throw 'A Windows process did not finish in 30 minutes. Inspect the test VM before proceeding.' }
+        if ($startInfo.RedirectStandardOutput) {
+            foreach ($line in ($proc.StandardOutput.ReadToEnd() -split '[\r\n]+')) {
+                if ($line -cmatch '^(SETUP progress [0-9]+|FVS-UI-[A-Za-z0-9 -]{1,72}|PASS (real|actual) [A-Za-z ,]+)$') {
+                    Write-Output $line
+                }
+            }
+        }
         if ($proc.ExitCode -ne $ExpectedCode) { throw ('Unexpected exit code ' + $proc.ExitCode) }
     } finally { $proc.Dispose() }
 }
@@ -393,6 +401,19 @@ try {
 } catch {
     $checks.status = 'failed'
     $checks.failure_stage = $stage
+    if ($stage -eq 'actual-install' -and $env:HOSTED -eq 'github-hosted' -and
+        $env:RUNNER_OS -eq 'Windows' -and $env:GITHUB_ACTIONS -eq 'true') {
+        # Classify setup in this throwaway directory. Never copy raw logs or paths.
+        foreach ($log in @(Get-ChildItem -Path (Join-Path $backup 'Failed-*\OFFLINE_INSTALL.log') -ErrorAction SilentlyContinue)) {
+            $text = [IO.File]::ReadAllText($log.FullName)
+            foreach ($hint in @('Verifying bundled packages','Extracting the private','Activating private runtime',
+                     'Updating local runtime paths','Checking native GIS','Runtime extraction failed',
+                     'Runtime SHA','Offline installation verified','UnicodeEncodeError','FileNotFoundError','PermissionError',
+                     'ImportError','RuntimeError','DLL load failed','UnicodeDecodeError','database is unavailable')) {
+                if ($text.Contains($hint)) { Write-Output ('FVS-UI-CHECK ' + $hint) }
+            }
+        }
+    }
     throw
 } finally {
     # Never include paths, device information, license files, registry values or application logs.

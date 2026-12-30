@@ -158,6 +158,51 @@ namespace Studio {
                 Directory.Move(source,target);
             });
         }
+        // Never rename a directory that Windows has just used to execute Setup.
+        // Hold the new image exclusively until it has been read back and hashed.
+        // Reserve a new destination, then commit the EXE with one same-volume
+        // file rename. A failed check can never expose a partial EXE in Output.
+        public static void DeliverSetup(string input,string hash,string session,string final) {
+            LocalOnly(input);
+            LocalOnly(session);
+            LocalOnly(final);
+            Check(Regex.IsMatch(hash,"^[0-9a-f]{64}$"),"Invalid Setup digest.");
+            string delivery=Path.Combine(session,"Delivery");
+            string reservation=Path.Combine(session,"Reservation");
+            Check(!Directory.Exists(delivery) && !Directory.Exists(reservation) &&
+                  !Directory.Exists(final) && !File.Exists(final),"A build destination already exists.");
+            Directory.CreateDirectory(delivery);
+            string ready=Path.Combine(delivery,SetupName);
+            string output=Path.Combine(final,SetupName);
+            using(var src=File.OpenRead(input))
+            using(var copy=new FileStream(ready,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None)) {
+                src.CopyTo(copy,1048576);
+                copy.Flush(true);
+                copy.Position=0;
+                Check(copy.Length==src.Length && copy.Length>0 && Hash(copy)==hash,
+                      "کپی مشتری با نسخهٔ بررسی‌شده یکسان نیست. خروجی منتشر نشد.");
+            }
+            byte[] stamp=Utf8.GetBytes(hash+"  "+SetupName+"\r\n");
+            Directory.CreateDirectory(reservation);
+            WriteNew(Path.Combine(reservation,SetupName+".sha256"),stamp);
+            MoveFolder(reservation,final);
+            try {
+                WaitForRelease(delegate {
+                    LocalOnly(ready);
+                    LocalOnly(output);
+                    File.Move(ready,output);
+                });
+            } catch {
+                // The only artifact we may remove is this invocation's unchanged receipt.
+                string receipt=output+".sha256";
+                LocalOnly(receipt);
+                if(!File.Exists(output) && File.Exists(receipt) && Hash(receipt)==Hash(stamp)) {
+                    File.Delete(receipt);
+                    if(Directory.GetFileSystemEntries(final).Length==0)Directory.Delete(final,false);
+                }
+                throw;
+            }
+        }
         public static void CleanTemporary(string path) {
             WaitForRelease(delegate {
                 if (Directory.Exists(path)) {

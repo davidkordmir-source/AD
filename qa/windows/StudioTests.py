@@ -105,7 +105,7 @@ def preferences(root):
     with patch.object(studio_profile.os, 'replace', side_effect=PermissionError()):
         reject(lambda: prefs.set_password(secrets.token_urlsafe(24)), PermissionError)
     assert prefs.verify(password) and original == prefs.path.read_bytes() and not list(current.glob('*.tmp'))
-    for broken in (b'{', b'[]', b'\xff', b'{"ui":NaN}', b'{"admin":null,"admin":{}}', b'{"admin":null}', b'{"admin":{"iterations":0}}',
+    for broken in (b'{', b'[]', b'\xff', b'{"ui":NaN}', b'{"scale":1e900}', b'{"admin":null,"admin":{}}', b'{"admin":null}', b'{"admin":{"iterations":0}}',
                    b'[' * 1500 + b']' * 1500, b' ' * (1024 * 1024 + 1)):
         prefs.path.write_bytes(broken)
         reject(lambda: Preferences(embedded_logo=image.read_bytes()), ProfileError)
@@ -126,9 +126,35 @@ def preferences(root):
     preview(dialog, 'Preferences-small')
     assert dialog.rect().contains(group.geometry()) and group.isVisible()
     assert dialog.findChild(W.QScrollArea).verticalScrollBar().maximum() > 0
+    before = json.dumps(prefs.data, sort_keys=True)
+    dialog.confirm_password.setText(secrets.token_urlsafe(14))
+    with patch.object(W.QMessageBox, 'warning', return_value=W.QMessageBox.Ok) as alert:
+        group.button(W.QDialogButtonBox.Save).click()
+        assert alert.called and dialog.isVisible()
+    dialog.confirm_password.clear()
+    for change_password in (False, True):
+        if change_password:
+            dialog.new_password.setText(secrets.token_urlsafe(20))
+            dialog.confirm_password.setText(dialog.new_password.text())
+        with patch.object(studio_profile.os, 'replace', side_effect=PermissionError()), \
+                patch.object(W.QMessageBox, 'warning', return_value=W.QMessageBox.Ok) as alert:
+            group.button(W.QDialogButtonBox.Save).click()
+            assert alert.called and dialog.isVisible()
+        assert json.dumps(prefs.data, sort_keys=True) == before
+        assert prefs.verify(password) and prefs.path.read_bytes() == original
     group.button(W.QDialogButtonBox.Cancel).click()
-    assert not dialog.isVisible()
-    assert prefs.path.read_bytes() == original
+    assert not dialog.isVisible() and prefs.path.read_bytes() == original
+    accepted = PersonalizationDialog(prefs)
+    accepted.show()
+    app.processEvents()
+    accepted.title.setText('Fast Viewshed')
+    accepted.font_size.setValue(13)
+    accepted.findChild(W.QDialogButtonBox).button(W.QDialogButtonBox.Save).click()
+    assert not accepted.isVisible() and accepted.result() == W.QDialog.Accepted
+    reloaded = Preferences(embedded_logo=image.read_bytes())
+    assert reloaded.ui['font_size'] == 13 and reloaded.verify(password)
+    assert reloaded.ui['accent'] != '#1277ae' and stale.read_bytes() == old
+    print('PASS display dialog rejects mismatched confirmation, restores memory and disk on denial and saves the next change')
     from studio_splash import Opening
     sample = create_splash(prefs)
     assert isinstance(sample, Opening)

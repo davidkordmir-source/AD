@@ -487,19 +487,24 @@ class PersonalizationDialog(QtWidgets.QDialog):
 
     def accept(self):
         password = self.new_password.text()
-        if password and (len(password) < 5 or password != self.confirm_password.text()):
+        if (password or self.confirm_password.text()) and (len(password) < 5 or password != self.confirm_password.text()):
             QtWidgets.QMessageBox.warning(self, 'رمز مدیر', 'رمز حداقل ۵ نویسه باشد و تکرار آن یکسان باشد.')
             return
+        previous = self.preferences.data
         try:
             logo = self.preferences.install_brand_logo(self.new_logo) if self.new_logo else self.logo_path
-            self.preferences.data['ui'] = dict(title=self.title.text().strip() or DEFAULTS['title'],
+            selected = dict(title=self.title.text().strip() or DEFAULTS['title'],
                 font_size=self.font_size.value(), logo=logo, **{k: b.text() for k, b in self.colors.items()})
+            self.preferences.data = dict(previous, ui=selected)
             if password:
                 self.preferences.set_password(password)
             else:
                 self.preferences.save()
-        except (OSError, ValueError) as exc:
-            QtWidgets.QMessageBox.warning(self, 'ذخیرهٔ تنظیمات', str(exc))
+        except (OSError, ValueError, RecursionError):
+            # A later successful save must not include changes from a failed attempt.
+            self.preferences.data = previous
+            QtWidgets.QMessageBox.warning(self, 'ذخیرهٔ تنظیمات',
+                'تنظیمات قبلی حفظ شد. فضای خالی و اجازهٔ نوشتن در پوشهٔ تنظیمات را بررسی کنید.')
             return
         super().accept()
 

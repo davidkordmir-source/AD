@@ -56,10 +56,10 @@ namespace Studio {
             Product.NoLinks(store.App);
             var known = Read(store.App);
             var hold = store.BackupPath("Removed-");
-            Directory.Move(store.App, hold);
+            Product.MoveFolder(store.App, hold);
             try { unregister(store.App); }
             catch {
-                Directory.Move(hold, store.App);
+                Product.MoveFolder(hold, store.App);
                 reregister(store.App);
                 throw;
             }

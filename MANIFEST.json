@@ -38,8 +38,8 @@
       "size": 25947
     },
     "app/FastViewshed_GUI.py": {
-      "sha256": "b81bb36aa32bcba42d39f1963b966f565b2523034e5a21791d651bc95e9fe925",
-      "size": 188236
+      "sha256": "1395f0aed0edd640fed5fa09d20ef9038dbfc93927cfbfc1c5a999b11aa67734",
+      "size": 188700
     },
     "app/Install_Fast_Viewshed.bat": {
       "sha256": "abaa0731986d328116279169f1322a5abda67e5c036dfc79b4dd98f79482abd9",
@@ -70,8 +70,8 @@
       "size": 1705
     },
     "app/desktop_customization.py": {
-      "sha256": "6c7ea60c7555ca6208c23498acc1311c62ceebde36fb4528b9645c967fb2e82b",
-      "size": 24285
+      "sha256": "c433c0db218c175bef246ba5d7fa49d785b709608148cb7048cdac624c8a319d",
+      "size": 25841
     },
     "app/desktop_workflow.py": {
       "sha256": "18bae45c3845b6eed5e0de9439c92f461f8013b73b0f4b6e491ae4955be7778d",
@@ -86,8 +86,8 @@
       "size": 1503
     },
     "app/license_dialog.py": {
-      "sha256": "37e9ad1eff3faf62fd7c624cbea5a9e995af20d50a7e158523ff8d00b9ed8ec8",
-      "size": 14035
+      "sha256": "50157e1f7bfed686949fd9668920131201cae60b866917fa2ff2557db90f7d8b",
+      "size": 15720
     },
     "app/licensing.py": {
       "sha256": "dd0f44cab9d6024f3173557b88b764a0ce132eea49cd15131efec07652847abf",
@@ -142,16 +142,16 @@
       "size": 2706
     },
     "docs/TESTS_FA.md": {
-      "sha256": "37abb2bb909ab2442ba1dec22cdc7a8fc4d8ddc1a777e3c6436cff314edc1825",
-      "size": 4578
+      "sha256": "95e62b27df481a5d188442d4d86f7f48abf016bea166d0d6054a5b281a709f32",
+      "size": 5124
     },
     "packaging/offline/Build_Offline.bat": {
       "sha256": "8cfb5645bdb02c44ef59835ed84c4a3227d6f15cd4993a10704e6782a49f7962",
       "size": 489
     },
     "packaging/offline/Offline.cs": {
-      "sha256": "963e9af70a58f1a52a9417c1d26dc3564c90f7819915a8670fccc1838c2649e0",
-      "size": 15267
+      "sha256": "212b378429b54c890cb737f79708beb3875caab6e934f7a95c4894c47ebdc30a",
+      "size": 15550
     },
     "packaging/offline/OwnerWindow.cs": {
       "sha256": "fd4629931423d4ec86d6e1561b6813d859c87b56894ac398f3007005804466c6",
@@ -166,20 +166,20 @@
       "size": 11559
     },
     "packaging/windows/Common.cs": {
-      "sha256": "1a315c09cd5f15ecefbcde9ec17c1c45ad47f0681e82d85d13e3eccf33c10f21",
-      "size": 13530
+      "sha256": "0063523e2a02af539fd4bf5977c9cc1640fce481635194f8f7aff8fcc7d3deed",
+      "size": 15002
     },
     "packaging/windows/ExportResources.cs": {
       "sha256": "11bee57493166c09796d6961a752be508747d2159abb167d4fc27611aefbb16f",
       "size": 2809
     },
     "packaging/windows/FastViewshedLauncher.cs": {
-      "sha256": "2b44d02ab988529e47526570f2ce3374f768c40580e559fcf60271a4e0104b57",
+      "sha256": "8f50a6aeb055b1083407eacb9d3042ecad357552e1cdf515fac8291477621024",
       "size": 12972
     },
     "packaging/windows/Inventory.cs": {
-      "sha256": "9f856daec1255dc19051dd4a9f22d1ee5508eb73603d183203626e8c5a4b69fa",
-      "size": 4864
+      "sha256": "c7468bcaae42113865de2379c4d001a8f1d71e38024ba7c1ff6d42e6ae6a91b5",
+      "size": 4872
     },
     "packaging/windows/Maintenance.cs": {
       "sha256": "76ae8f647f2f3bf52e331d33cbc3a5fb141eb7508cbed8dab98af51560233cf6",
@@ -202,8 +202,8 @@
       "size": 2365
     },
     "packaging/windows/Upgrade.cs": {
-      "sha256": "1537e42a6c7422cac909d65066a1790a3ac19b1e29fceb5b9c8ca0466c40abe8",
-      "size": 19385
+      "sha256": "e3a4c9db00decd8b2832c62f581c7586e0e6145902b88726f0710568173f6757",
+      "size": 19651
     },
     "packaging/windows/Wizard.cs": {
       "sha256": "9160bc77629f3f8d249629254a412de25bb5b700078ffa80bfe02ebf33ad0d2b",
@@ -230,8 +230,8 @@
       "size": 910
     },
     "qa/scope.py": {
-      "sha256": "3ae721f73a604856d8ea5261f81d25942340e703e97728ea0c8190385f5c2c16",
-      "size": 3480
+      "sha256": "042f9c8f8229fa7d34642950bf6888d9afa42e6f666ff9fe16efcb2074a10ce3",
+      "size": 3568
     },
     "qa/windows/DesktopTests.cs": {
       "sha256": "fcddfb791c8a669bd9a4f54ca8d59aeaf8ea0da9320678603115acd0c11e14b2",
@@ -242,8 +242,8 @@
       "size": 1889
     },
     "qa/windows/FileTests.cs": {
-      "sha256": "c24a1500cd7f1a2b4b3d49bc4a44b693e62dc63c2fed92f45d6742c14f3a34c8",
-      "size": 10336
+      "sha256": "243c0da291af4af71861e45605d60c7b9af4243579244e46189b29d141b5e46b",
+      "size": 12623
     },
     "qa/windows/FullPayload.cs": {
       "sha256": "72f8692f0790a78556655a0337dbc5c0a31d8c1830fa95140130cecedf585623",
@@ -254,24 +254,24 @@
       "size": 6835
     },
     "qa/windows/Run-Hosted.ps1": {
-      "sha256": "ae2320fd74bdae88b0b20ab8c51e3891b0a8c43a2a6f8d7e4584f92297cff2d5",
-      "size": 10685
+      "sha256": "7ea498dc658fa4b54a5474371249ba890c9b0d600e47c8e24e4ac641524ad0e8",
+      "size": 12011
     },
     "qa/windows/SetupUiTests.cs": {
-      "sha256": "76ffb75907255eb850cfe82d0131db952e58a478ad6c9435fb7523c833994619",
-      "size": 3461
+      "sha256": "6f4264649c0d72e867c4892db947d39670a2f3589b1a1bc0f85861a400afa12b",
+      "size": 4287
     },
     "qa/windows/SplashTest.py": {
       "sha256": "8339bb8cde6d3376ee2385ec11eb828506d0b10bb5c8c853e5342aa3fa66942f",
       "size": 6734
     },
     "qa/windows/StudioTests.py": {
-      "sha256": "728b3e7cddda6028e4b1860f903627af06fa699abeceae0845238474da3660c5",
-      "size": 12451
+      "sha256": "338d087f7814f63da40c35c2127e32ce304749d3b8a1f8fe6361dca8a0d52672",
+      "size": 15345
     },
     "qa/windows/Test-Windows.ps1": {
-      "sha256": "5b57cf95571e111fd93f9e06f9d8f4dfe8359dae37a4f3f42baee0d719d1229d",
-      "size": 18948
+      "sha256": "9916e5d0aa0c41ff09ac811c48920dffe67fd8fc9d8ec6c1484a54b55fe26d53",
+      "size": 25387
     },
     "qa/windows/WizardTests.cs": {
       "sha256": "4089a1c84b5128c4129ace1628eed9ced46e77af41f612e7bb3db31f4bba3c84",

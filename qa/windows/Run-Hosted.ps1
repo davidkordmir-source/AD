@@ -1,7 +1,7 @@
 # Entirely synthetic. Only for GitHub-hosted, disposable Windows x64.
 [CmdletBinding()]
 param(
-    [ValidateSet('clean','370','371')][string]$Scenario,
+    [ValidateSet('clean','370','371','pair','custom')][string]$Scenario,
     [Parameter(Mandatory=$true)][string]$KitZip,
     [Parameter(Mandatory=$true)][string]$Baseline
 )
@@ -100,6 +100,11 @@ if ($Scenario -eq 'clean') {
     Invoke-Builder ('--setup "'+$bad+'" "'+$square+'"') 1
     Invoke-Builder ('--setup "'+$public+'" "'+$empty+'"') 1
     Invoke-Builder '--invalid' 2
+    $busy = [Threading.Mutex]::new($false,'FastViewshed.StudioUltra.OwnerBuild')
+    try { Invoke-Builder '--prepare' 1 } finally { $busy.Dispose() }
+    Assert-Test (-not (Test-Path -LiteralPath (Join-Path $kit 'Output'))) 'Rejected operation wrote customer files.'
+    Assert-Test (@(Get-ChildItem -LiteralPath $kit -Filter '.session-*' -Force).Count -eq 0) 'Rejected operation left files.'
+    Write-Output 'PASS concurrent owner build blocked, no incomplete customer output'
     Write-Output 'PASS released CLI preparation and changed source, malformed verifier, invisible PNG, argument rejection'
     Invoke-Tool @((Join-Path $source 'qa\owner.py'),$builder,$public,$square,(Join-Path $views 'Owner'))
 } else {
@@ -130,19 +135,16 @@ if ($Scenario -eq 'clean') {
     $arguments.Views = $views
     $arguments.Art = $art
     $arguments.Entry = $builder
-    $arguments.UiDriver = Join-Path $root 'SetupUiTests.exe'
-    $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-    & $csc /nologo /optimize+ /warnaserror+ /codepage:65001 /target:exe /platform:x64 /reference:System.Windows.Forms.dll ("/out:" + $arguments.UiDriver) (Join-Path $source 'qa\windows\SetupUiTests.cs')
-    if ($LASTEXITCODE) { throw 'Failed to compile the test driver.' }
     Invoke-Tool @((Join-Path $source 'qa\desktop.py'),'--setup',$setup,'--sha256',$hash,'--other-setup',$variant,'--other-sha256',$variantHash,'--scratch',$root)
     Invoke-Tool @((Join-Path $source 'qa\check.py'),'--windows','--baseline',(Join-Path $Baseline 'Source'),'--setup',$setup,'--sha256',$hash,'--scratch',$root)
-} elseif ($Scenario -eq '371') {
+} elseif ($Scenario -in @('371','pair')) {
     & (Join-Path $Baseline 'Build_Offline.bat') --setup $public $square
     if ($LASTEXITCODE) { throw 'Previous offline BAT failed.' }
     $previous = @(Get-ChildItem -Path (Join-Path $Baseline 'Builds\Build-*\Customer\*Setup.exe'))
     Assert-Test ($previous.Count -eq 1) 'Missing synthetic 3.7.1 predecessor.'
     $arguments.Legacy = $previous[0].FullName
-} else {
+}
+if ($Scenario -in @('370','pair')) {
     $old = Join-Path $root 'Archive'
     $commit = 'aa94f803fd2932bc19485198f922dc7c3cef0407'
     & git -c core.autocrlf=false clone --quiet --no-tags --single-branch --depth=1 --branch source/fast-viewshed-3.7.0 https://github.com/davidkordmir-source/AD.git $old
@@ -166,7 +168,19 @@ if ($Scenario -eq 'clean') {
     }
     $work = Join-Path $root $scenarioName
     Invoke-Tool @((Join-Path $old 'tools\build.py'),'setup','--dependencies',$legacyDeps,'--public-key',$public,'--logo',$square,'--out',$work)
-    $arguments.Legacy = Join-Path $work 'Customer\FastViewshed-Studio-Ultra-3.7.0-Windows-x64-Setup.exe'
+    $oldSetup = Join-Path $work 'Customer\FastViewshed-Studio-Ultra-3.7.0-Windows-x64-Setup.exe'
+    if ($Scenario -eq 'pair') { $arguments.FirstLegacy = $oldSetup } else { $arguments.Legacy = $oldSetup }
+}
+if ($Scenario -in @('clean','custom')) {
+    $arguments.UiDriver = Join-Path $root 'SetupUiTests.exe'
+    $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+    & $csc /nologo /optimize+ /warnaserror+ /codepage:65001 /target:exe /platform:x64 /reference:System.Windows.Forms.dll ("/out:" + $arguments.UiDriver) (Join-Path $source 'qa\windows\SetupUiTests.cs')
+    if ($LASTEXITCODE) { throw 'Failed to compile the test driver.' }
+    if ($Scenario -eq 'custom') {
+        $letters = -join ([char[]](0x622,0x632,0x645,0x648,0x646))
+        $arguments.CustomParent = Join-Path $root ($letters + ' Studio')
+        [void][IO.Directory]::CreateDirectory($arguments.CustomParent)
+    }
 }
 try {
     & $test @arguments
@@ -177,7 +191,13 @@ try {
     }
 }
 if ($result.status -ne 'passed') { throw 'Clean Windows verification did not complete.' }
+if ($Scenario -in @('clean','custom')) { Assert-Test $result.live_activation_window 'Desktop launch did not run.' }
 if ($Scenario -eq 'clean') {
     Assert-Test ($result.settings_and_account_ui -and $result.same_issuer_only -and $result.repaired_and_backed_up -and $result.restored) 'Required clean-machine checks did not run.'
-} else { Assert-Test $result.upgrade_and_return 'Previous-version restore not verified.' }
+} elseif ($Scenario -eq 'custom') {
+    Assert-Test ($result.non_latin_path -and $result.repaired_and_backed_up -and $result.restored) 'Path round trip failed.'
+} else {
+    Assert-Test $result.upgrade_and_return 'Previous-version restore not verified.'
+    if ($Scenario -eq 'pair') { Assert-Test $result.consolidated_two_versions 'Multiple predecessor test failed.' }
+}
 Write-Output ('PASS scenario ' + $Scenario)

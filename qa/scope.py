@@ -11,7 +11,8 @@ UI = {
     'FastViewshed_GUI.py': {'FastWindow.__init__', 'FastWindow.apply_personalization',
                             'FastWindow.build_ui', 'enable_fast_logging', 'fast_main', 'fast_startup_error'},
     'desktop_customization.py': {'PersonalizationDialog.__init__', 'Preferences.__init__', 'Preferences.save',
-                                 'Preferences.set_password', 'Preferences.ui'},
+                                 'Preferences.set_password', 'Preferences.ui', 'create_splash',
+                                 'PersonalizationDialog.choose_color'},
     'professional_ui.py': {'UltraStudio.__init__'},
 }
 IMMUTABLE = ('desktop_workflow.py', 'sample_spacing.py', 'device_identity.py', 'license_clock.py',

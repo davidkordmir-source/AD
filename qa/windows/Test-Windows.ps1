@@ -5,6 +5,8 @@ param(
     [Parameter(Mandatory=$true)][string]$Setup,
     [switch]$DisposableProfile,
     [string]$Legacy,
+    [string]$FirstLegacy,
+    [string]$CustomParent,
     [string]$WrongIssuer,
     [string]$NextSetup,
     [string]$UiDriver,
@@ -26,6 +28,14 @@ $actual = (Get-FileHash -LiteralPath $Setup -Algorithm SHA256).Hash.ToLowerInvar
 if ($expected -notmatch '^[a-f0-9]{64}$' -or $actual -cne $expected) { throw 'Setup SHA256 mismatch.' }
 $folder = Join-Path $env:LOCALAPPDATA 'Programs\FVSStudio'
 if ($folder.Length -gt 54) { $folder = Join-Path $env:LOCALAPPDATA 'FVSStudio' }
+if ($CustomParent) {
+    $CustomParent = (Resolve-Path -LiteralPath $CustomParent).ProviderPath
+    if (-not $UiDriver -or $env:HOSTED -ne 'github-hosted' -or
+        (Split-Path $CustomParent) -ne (Join-Path $env:GITHUB_WORKSPACE 'QA-custom') -or
+        $CustomParent -notmatch '[\u0600-\u06ff]' -or $CustomParent -notmatch ' ' -or
+        (Test-Path -LiteralPath $folder)) { throw 'Expected a new synthetic path.' }
+    $folder = Join-Path $CustomParent 'FVSStudio'
+}
 $app = Join-Path $folder 'App'
 $program = Join-Path $app 'FastViewshed.exe'
 $backup = Join-Path $folder 'Backups'
@@ -56,6 +66,7 @@ $checks = [ordered]@{
     desktop_executable = $false
     no_desktop_shortcut = $false
     license_gate = $false
+    live_activation_window = $false
     repaired_and_backed_up = $false
     restored = $false
     uninstall = $false
@@ -63,6 +74,8 @@ $checks = [ordered]@{
     source_version = 'fresh'
     upgrade_and_return = $false
     same_issuer_only = $false
+    consolidated_two_versions = $false
+    non_latin_path = $false
     single_identity = $false
     damaged_startup_refused = $false
     settings_and_account_ui = $false
@@ -101,6 +114,29 @@ try {
         if ((Test-Path -LiteralPath ($reg + $suffix)) -or (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA ('Programs\FVS' + $suffix))) -or
             (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA ('FVS' + $suffix)))) { throw 'Existing legacy software. Fresh disposable account required.' }
     }
+    if ($FirstLegacy) {
+        $stage = 'install-earliest-predecessor'
+        Assert-Fvs ($Legacy -and [Diagnostics.FileVersionInfo]::GetVersionInfo($Legacy).FileVersion -eq '3.7.1.0' -and
+                    [Diagnostics.FileVersionInfo]::GetVersionInfo($FirstLegacy).FileVersion -eq '3.7.0.0') 'Expected both prior versions.'
+        Assert-Fvs ((Get-Content -LiteralPath ($FirstLegacy + '.sha256') -Raw).Split(' ')[0] -eq (Get-FileHash -LiteralPath $FirstLegacy).Hash) 'Wrong first legacy fixture hash.'
+        $earlierName = $name + ' 3.7.0'
+        $earlierSettings = Join-Path $env:APPDATA 'FastViewshedStudio\3.7.0'
+        $earlierDesktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) ($earlierName + '.exe')
+        $entries = @(($reg+'370'),$earlierDesktop,
+                     (Join-Path ([Environment]::GetFolderPath('Programs')) ($earlierName + '.lnk')),
+                     (Join-Path ([Environment]::GetFolderPath('Programs')) ($earlierName + ' - Restore.lnk')))
+        foreach ($path in ($entries + @($earlierSettings))) {
+            Assert-Fvs (-not (Test-Path -LiteralPath $path)) 'Older program data exists.'
+        }
+        Invoke-FvsProcess $FirstLegacy @('--verify')
+        Invoke-FvsProcess $FirstLegacy @('--quiet')
+        $firstApp = (Get-ItemProperty -LiteralPath ($reg+'370')).InstallLocation
+        $entries += $firstApp
+        $firstHash = (Get-FileHash -LiteralPath $earlierDesktop).Hash
+        [void][IO.Directory]::CreateDirectory($earlierSettings)
+        [IO.File]::WriteAllText((Join-Path $earlierSettings 'keep.txt'),'first settings')
+        [IO.File]::WriteAllText((Join-Path $firstApp 'keep.txt'),'first contents')
+    }
     if ($Legacy) {
         $stage = 'legacy-install'
         $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($Legacy).FileVersion
@@ -130,6 +166,11 @@ try {
             Assert-Fvs (Test-Path -LiteralPath $old) 'Incomplete predecessor.'
         }
         $checks.source_version = $version
+        if ($FirstLegacy) {
+            foreach ($path in $entries) { Assert-Fvs (Test-Path -LiteralPath $path) 'Earlier product not present.' }
+            $checks.source_version = '3.7.0+3.7.1'
+            Write-Output 'PASS both old installations, both launchers and both shell registrations exist'
+        }
         Write-Output ('PASS previously distributed version installed for migration: ' + $version)
     }
     $stage = 'foreign-file-collision'
@@ -141,7 +182,9 @@ try {
     Write-Output 'PASS desktop collision stops without creating a second application'
     $stage = 'actual-install'
     if ($UiDriver) {
-        Invoke-FvsProcess $UiDriver @(('"' + $Setup + '"'),$actual,'--disposable-profile')
+        $uiArgs = @(('"' + $Setup + '"'),$actual,'--disposable-profile')
+        if ($CustomParent) { $uiArgs += ('"' + $CustomParent + '"') }
+        Invoke-FvsProcess $UiDriver $uiArgs
     } else { Invoke-FvsProcess $Setup @('--quiet') }
     if ($Legacy) {
         $stage = 'check-legacy-retirement'
@@ -149,6 +192,14 @@ try {
             Assert-Fvs (-not (Test-Path -LiteralPath $old)) 'Retired entry still active.'
         }
         Assert-Fvs ((Get-FileHash -LiteralPath $oldPrefs).Hash -eq $priorHash) 'Previous preferences overwritten.'
+        if ($FirstLegacy) {
+            foreach ($path in $entries) { Assert-Fvs (-not (Test-Path -LiteralPath $path)) 'Additional old product still active.' }
+            $history = @(Get-ChildItem -Path (Join-Path (Split-Path $firstApp) 'Backups\U370-*') -Directory)
+            Assert-Fvs ($history.Count -eq 1) 'Earliest backup missing.'
+            $held = $history[0].FullName
+            Assert-Fvs ((Get-FileHash -LiteralPath (Join-Path $held 'FastViewshed.exe')).Hash -eq $firstHash) 'First launcher not backed up.'
+            Assert-Fvs ([IO.File]::ReadAllText((Join-Path $held 'keep.txt')) -ceq 'first contents') 'First user file lost.'
+        }
         $stage = 'restore-predecessor'
         Invoke-FvsManagement 'Restore'
         foreach ($old in @($oldStart,$oldRestore,$oldFile,$oldDesktop,$oldKey)) {
@@ -157,6 +208,9 @@ try {
         Assert-Fvs ((Get-FileHash -LiteralPath $oldDesktop).Hash -eq $oldDigest -and [IO.File]::ReadAllText($oldFile) -ceq 'synthetic predecessor') 'Restore mismatch.'
         foreach ($retired in @($reg,$desktop,$program,$start)) {
             Assert-Fvs (-not (Test-Path -LiteralPath $retired)) 'Restore left a second program.'
+        }
+        if ($FirstLegacy) {
+            foreach ($path in $entries) { Assert-Fvs (-not (Test-Path -LiteralPath $path)) 'Rollback revived two products.' }
         }
         $stage = 'upgrade-again'
         Invoke-FvsProcess $Setup @('--quiet')
@@ -193,13 +247,44 @@ try {
     $smoke = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
     Assert-Fvs ($smoke.status -eq 'license_required' -and -not $smoke.gui_visible -and $smoke.activation_required) 'Expected a blocked main UI before activation.'
     $checks.license_gate = $true
+    if ($UiDriver -and $env:HOSTED -eq 'github-hosted' -and $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_OS -eq 'Windows') {
+        # Also start it the way the end user does, with no flags and no test report.
+        # Do not read window contents, account IDs, activation requests or profiles.
+        $stage = 'desktop-interactive'
+        $runtime = Join-Path $app 'runtime_offline\pythonw.exe'
+        $title = -join ([char[]](0x641,0x639,0x627,0x644,0x200c,0x633,0x627,0x632,0x6cc))
+        $exactTitle = $title + '  ' + [char]0x2022 + '  ' + $name
+        $active = Start-Process -FilePath $desktop -WorkingDirectory (Split-Path $desktop) -PassThru
+        try {
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            $seen = $false
+            while ($watch.Elapsed.TotalSeconds -lt 90 -and -not $active.HasExited) {
+                Start-Sleep -Milliseconds 250
+                $ui = @(Get-Process -Name pythonw -ErrorAction SilentlyContinue | Where-Object {
+                    $_.Path -eq $runtime -and $_.MainWindowHandle -ne [IntPtr]::Zero -and
+                    $_.MainWindowTitle -ceq $exactTitle -and $_.Responding
+                })
+                if ($ui.Count -eq 1) {
+                    Invoke-FvsProcess $desktop @('--smoke-test',('"' + (Join-Path $work 'duplicate.json') + '"')) 3
+                    Assert-Fvs (-not (Test-Path -LiteralPath (Join-Path $work 'duplicate.json'))) 'An extra process started.'
+                    $seen = $ui[0].CloseMainWindow()
+                    break
+                }
+            }
+            Assert-Fvs ($seen -and $active.WaitForExit(45000) -and $active.ExitCode -eq 0) 'Unable to close a responsive unlicensed application normally.'
+            $checks.live_activation_window = $true
+            Write-Output 'PASS normal desktop launch, native activation window responds, duplicate blocked, cancel exits'
+        } finally { $active.Dispose() }
+    }
     $stage = 'bad-startup-file'
     foreach ($suspect in @('VERSION.txt','RUNTIME_READY.json','runtime_offline\.offline-ready.json')) {
         $file = Join-Path $app $suspect
         $bytes = [IO.File]::ReadAllBytes($file)
         try {
             [IO.File]::WriteAllText($file,'damage')
-            Invoke-FvsProcess $desktop @('--smoke-test',('"' + $report + '"')) 1
+            $rejectedReport = Join-Path $work ([guid]::NewGuid().ToString('N') + '.json')
+            Invoke-FvsProcess $desktop @('--smoke-test',('"' + $rejectedReport + '"')) 1
+            Assert-Fvs (-not (Test-Path -LiteralPath $rejectedReport)) 'Damaged startup accepted.'
         } finally { [IO.File]::WriteAllBytes($file,$bytes) }
     }
     $running = [Threading.Mutex]::new($false,'FastViewshed.StudioUltra.Running')
@@ -292,6 +377,17 @@ try {
         Assert-Fvs ((Get-FileHash -LiteralPath $oldPrefs).Hash -eq $priorHash) 'Historical preferences altered.'
     }
     Assert-Fvs ([IO.File]::ReadAllText((Join-Path ([IO.Path]::GetDirectoryName($desktop)) 'QA-kept-sentinel.txt')) -ceq 'existing test sentinel') 'Foreign file lost.'
+    if ($FirstLegacy) {
+        foreach ($path in $entries) { Assert-Fvs (-not (Test-Path -LiteralPath $path)) 'Old product restored after uninstall.' }
+        Assert-Fvs ([IO.File]::ReadAllText((Join-Path $earlierSettings 'keep.txt')) -ceq 'first settings') 'Earlier settings changed.'
+        Assert-Fvs ((Get-FileHash -LiteralPath (Join-Path $held 'FastViewshed.exe')).Hash -eq $firstHash) 'Backup modified.'
+        $checks.consolidated_two_versions = $true
+        Write-Output 'PASS merged two installed predecessors, restored only the newer one and retained both backups'
+    }
+    if ($CustomParent) {
+        $checks.non_latin_path = $true
+        Write-Output 'PASS custom folder, installed app, desktop entry, repair, restore and uninstall'
+    }
     $checks.user_data_preserved = $true
     $checks.status = 'passed'
 } catch {

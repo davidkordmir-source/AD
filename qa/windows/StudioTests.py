@@ -19,21 +19,41 @@ if not __debug__:
 program = (args.program or Path(__file__).resolve().parents[2] / 'app').resolve()
 out = args.evidence.resolve()
 out.mkdir(parents=True, exist_ok=False)
-os.environ.update(QT_QPA_PLATFORM='offscreen', PROJ_NETWORK='OFF', FAST_VIEWSHED_REDUCE_MOTION='1')
+native = (os.name == 'nt' and os.getenv('HOSTED') == 'github-hosted'
+          and os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('RUNNER_OS') == 'Windows')
+backend = 'windows' if native else 'offscreen'
+os.environ.update(QT_QPA_PLATFORM=backend, PROJ_NETWORK='OFF', FAST_VIEWSHED_REDUCE_MOTION='1')
 sys.path.insert(0, str(program))
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 from licensing import LicenseGuard, LicenseError, LICENSING_REQUIRED
 from license_dialog import ActivationDialog, enforce_runtime_license
-from desktop_customization import Preferences, REQUIRE_EMBEDDED_LOGO
+from desktop_customization import Preferences, REQUIRE_EMBEDDED_LOGO, PersonalizationDialog, create_splash
 from studio_profile import ProfileError, read_profile, save_profile, previous_document, location, NAME
 import studio_profile
 
 app = W.QApplication([])
+app.setApplicationName('Fast Viewshed Studio Ultra')
+app.setApplicationVersion('3.7.2')
+app.setFont(G.QFont('Segoe UI', 10))
 app.setQuitOnLastWindowClosed(False)
+if os.name == 'nt' and not native:
+    for font in ('segoeui.ttf', 'segoeuib.ttf', 'tahoma.ttf', 'tahomabd.ttf'):
+        face = Path(os.environ['SystemRoot']) / 'Fonts' / font
+        if face.is_file():
+            G.QFontDatabase.addApplicationFont(str(face))
+for label in ('Fast Viewshed', 'مدیریت مجوز'):
+    line = G.QTextLayout(label, app.font())
+    line.beginLayout()
+    span = line.createLine()
+    span.setLineWidth(440)
+    line.endLayout()
+    runs = line.glyphRuns()
+    assert runs and all(all(i != 0 for i in r.glyphIndexes()) for r in runs), 'Missing Persian/Latin characters'
+print('PASS text shaping in Latin and Persian, backend:', backend)
 if args.program:
     app.setWindowIcon(G.QIcon(str(program / 'assets/aircraft.ico')))
     assert not app.windowIcon().isNull()
-assert LICENSING_REQUIRED and REQUIRE_EMBEDDED_LOGO and app.platformName() == 'offscreen'
+assert LICENSING_REQUIRED and REQUIRE_EMBEDDED_LOGO and app.platformName() == backend
 
 
 def synthetic_claims():
@@ -91,11 +111,36 @@ def preferences(root):
         reject(lambda: Preferences(embedded_logo=image.read_bytes()), ProfileError)
         assert prefs.path.read_bytes() == broken and stale.read_bytes() == old
     prefs.path.write_bytes(original)
+    dialog = PersonalizationDialog(prefs)
+    dialog.show()
+    preview(dialog, 'Preferences')
+    assert dialog.logo_button.isHidden() and not dialog.logo_button.isEnabled()
+    assert dialog.logo_label.text() == 'تصویر انتخابی مالک'
+    group = dialog.findChild(W.QDialogButtonBox)
+    assert {b.text() for b in group.buttons()} == {'ذخیره', 'انصراف'}
+    assert all(not button.icon().isNull() for button in dialog.colors.values())
+    with patch.object(W.QColorDialog, 'getColor', return_value=G.QColor('#1277ae')):
+        dialog.colors['accent'].click()
+    assert dialog.colors['accent'].text() == '#1277ae'
+    dialog.resize(454, 318)
+    preview(dialog, 'Preferences-small')
+    assert dialog.rect().contains(group.geometry()) and group.isVisible()
+    assert dialog.findChild(W.QScrollArea).verticalScrollBar().maximum() > 0
+    group.button(W.QDialogButtonBox.Cancel).click()
+    assert not dialog.isVisible()
+    assert prefs.path.read_bytes() == original
+    from studio_splash import Opening
+    sample = create_splash(prefs)
+    assert isinstance(sample, Opening)
+    sample.close()
     print('PASS inherited preferences, no reset, corrupt and oversized input, invalid optional settings, atomic write failure')
     return prefs
 
 
 def preview(widget, name):
+    # Let the queued resize pass finish before measuring the new layout.
+    app.processEvents()
+    C.QCoreApplication.sendPostedEvents(None, C.QEvent.LayoutRequest)
     app.processEvents()
     assert widget.isVisible()
     image = widget.grab().toImage()
@@ -220,9 +265,17 @@ def account(root, prefs):
             assert window.license_management.isVisible() and window.header.isVisible()
             assert window.header.rect().contains(window.license_management.geometry())
             assert window.license_management.width() >= window.license_management.sizeHint().width()
+            for button in window.workspace_buttons:
+                assert button.isVisible() and window.header.rect().contains(button.geometry())
+                assert button.width() >= button.fontMetrics().horizontalAdvance(button.text()) + 14
+            assert window.license_label.isVisible() and '●' in window.license_label.text()
+            assert window.license_label.width() >= window.license_label.fontMetrics().horizontalAdvance(window.license_label.text())
+            assert window.header.rect().contains(window.license_label.geometry())
+            assert not window.license_management.geometry().intersects(window.license_label.geometry())
             if width >= 1200:
-                assert window.license_label.isVisible() and '●' in window.license_label.text()
-                assert window.license_label.width() >= window.license_label.fontMetrics().horizontalAdvance(window.license_label.text())
+                assert '2020' in window.license_label.text()
+            if width == 940:
+                preview(window.header, 'Header-940')
             assert window.thread is None and window.map_thread is None and window.detail_thread is None
             assert not window.workflow.active
     assert window.license_management.menu().actions()[0] == window.license_deactivate_action

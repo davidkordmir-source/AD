@@ -18,7 +18,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from professional_ui import MAP_DEFAULTS
 from studio_profile import display_settings, location, read_profile, save_profile, validate_admin
 
-DEFAULTS = dict(title='دیدپذیری قطاعی — ورودی و خروجی Shapefile', font_size=12,
+DEFAULTS = dict(title='Fast Viewshed', font_size=12,
                 **MAP_DEFAULTS, logo='')
 REQUIRE_EMBEDDED_LOGO = True  # Enabled in locally built private distributions.
 
@@ -373,21 +373,66 @@ class PersonalizationDialog(QtWidgets.QDialog):
     def __init__(self, preferences, parent=None):
         super().__init__(parent)
         self.preferences = preferences
-        self.setWindowTitle('شخصی‌سازی رابط — مدیر')
+        from professional_ui import STYLE
+        self.setWindowTitle('ظاهر برنامه  •  Fast Viewshed Studio Ultra')
         self.setLayoutDirection(QtCore.Qt.RightToLeft)
-        self.resize(500, 400)
-        form = QtWidgets.QFormLayout(self)
+        self.setStyleSheet(STYLE + '''
+            QDialog {background:#0b1929}
+            QDialog QLabel {color:#dbecf4}
+            QDialog QLineEdit, QDialog QSpinBox, QDialog QPushButton {padding:4px 9px;min-height:23px}
+            QScrollArea, QWidget#appearanceFields {background:#0b1929; border:0}
+            QDialog QPushButton#apply {background:#83e0cf;color:#092133;border:1px solid #94ebdc;font-weight:600}
+            QDialog QPushButton#apply:hover {background:#abf6e7}
+            QDialog QPushButton:focus {border:2px solid #f6be67}
+        ''')
+        screen = self.screen().availableGeometry()
+        self.resize(min(568, screen.width()-28), min(540, screen.height()-72))
+        panel = QtWidgets.QVBoxLayout(self)
+        panel.setContentsMargins(18, 14, 18, 14)
+        panel.setSpacing(12)
+        scroll = QtWidgets.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+        fields = QtWidgets.QWidget()
+        fields.setObjectName('appearanceFields')
+        form = QtWidgets.QFormLayout(fields)
+        form.setRowWrapPolicy(QtWidgets.QFormLayout.WrapLongRows)
+        form.setContentsMargins(4, 1, 4, 2)
+        scroll.setWidget(fields)
+        panel.addWidget(scroll, 1)
+        form.setVerticalSpacing(8)
+        form.setHorizontalSpacing(20)
+        header = QtWidgets.QLabel('ظاهر محیط کار')
+        header.setStyleSheet('font-size:17px; font-weight:600; color:#83e0cf;')
+        panel.insertWidget(0, header)
         ui = preferences.ui
         self.title = QtWidgets.QLineEdit(ui['title'])
+        self.title.setMaxLength(160)
         self.font_size = QtWidgets.QSpinBox()
         self.font_size.setRange(11, 20)
         self.font_size.setValue(ui['font_size'])
-        form.addRow('عنوان برنامه', self.title)
+        form.addRow('عنوان نوار بالا', self.title)
         form.addRow('اندازهٔ متن', self.font_size)
+        def swatch(button):
+            image = QtGui.QPixmap(44, 28)
+            image.fill(QtCore.Qt.transparent)
+            brush = QtGui.QPainter(image)
+            brush.setRenderHint(QtGui.QPainter.Antialiasing)
+            brush.setPen(QtGui.QPen(QtGui.QColor('#8fa9b7'), 2))
+            brush.setBrush(QtGui.QColor(button.text()))
+            brush.drawRoundedRect(1, 1, 42, 26, 6, 6)
+            brush.end()
+            button.setIcon(QtGui.QIcon(image))
+            button.setIconSize(QtCore.QSize(22, 14))
+
+        self.swatch = swatch
         self.colors = {}
         for key, label in [('accent', 'رنگ اصلی'), ('map_line', 'رنگ خطوط نقشه'),
                            ('map_fill', 'رنگ داخل محدوده‌ها'), ('map_background', 'رنگ پس‌زمینهٔ نقشه')]:
             button = QtWidgets.QPushButton(ui[key])
+            button.setAccessibleName(label)
+            swatch(button)
+            button.setLayoutDirection(QtCore.Qt.LeftToRight)
             button.clicked.connect(lambda checked=False, k=key: self.choose_color(k))
             self.colors[key] = button
             form.addRow(label, button)
@@ -399,10 +444,12 @@ class PersonalizationDialog(QtWidgets.QDialog):
         self.logo_button = logo
         if preferences.logo_locked:
             self.logo_label.setText('تصویر انتخابی مالک')
-            logo.setText('فقط هنگام ساخت بسته')
+            logo.setParent(self)
             logo.setEnabled(False)
-        logo.clicked.connect(self.choose_logo)
-        form.addRow(logo)
+            logo.hide()
+        else:
+            logo.clicked.connect(self.choose_logo)
+            form.addRow(logo)
         self.new_password = QtWidgets.QLineEdit()
         self.new_password.setEchoMode(QtWidgets.QLineEdit.Password)
         self.new_password.setPlaceholderText('برای حفظ رمز فعلی خالی بگذارید')
@@ -414,14 +461,18 @@ class PersonalizationDialog(QtWidgets.QDialog):
         note.setWordWrap(True)
         form.addRow(note)
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel)
+        buttons.button(QtWidgets.QDialogButtonBox.Save).setText('ذخیره')
+        buttons.button(QtWidgets.QDialogButtonBox.Save).setObjectName('apply')
+        buttons.button(QtWidgets.QDialogButtonBox.Cancel).setText('انصراف')
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        form.addRow(buttons)
+        panel.addWidget(buttons)
 
     def choose_color(self, key):
         color = QtWidgets.QColorDialog.getColor(QtGui.QColor(self.colors[key].text()), self)
         if color.isValid():
             self.colors[key].setText(color.name())
+            self.swatch(self.colors[key])
 
     def choose_logo(self):
         if self.preferences.logo_locked:
@@ -454,25 +505,6 @@ class PersonalizationDialog(QtWidgets.QDialog):
 
 
 def create_splash(preferences, default_logo=None):
-    image = QtGui.QPixmap(620, 370)
-    image.fill(QtGui.QColor('#102b40'))
-    painter = QtGui.QPainter(image)
-    painter.setRenderHint(QtGui.QPainter.Antialiasing)
-    logo = preferences.ui['logo'] or default_logo
-    pixmap = QtGui.QPixmap()
-    if preferences.logo_locked:
-        pixmap.loadFromData(preferences.embedded_logo)
-    elif logo and Path(logo).is_file():
-        pixmap.load(str(logo))
-    if not pixmap.isNull():
-        pixmap = pixmap.scaled(250, 230, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
-        painter.drawPixmap((620 - pixmap.width()) // 2, 18 + (230 - pixmap.height()) // 2, pixmap)
-    painter.setPen(QtGui.QColor('white'))
-    painter.setFont(QtGui.QFont('Segoe UI', 21, QtGui.QFont.Bold))
-    painter.drawText(QtCore.QRect(15, 245, 590, 45), QtCore.Qt.AlignCenter, 'Fast Viewshed 3.5')
-    painter.setFont(QtGui.QFont('Tahoma', 11))
-    painter.drawText(QtCore.QRect(15, 300, 590, 40), QtCore.Qt.AlignCenter, 'در حال آماده‌سازی برنامه…')
-    painter.end()
-    splash = QtWidgets.QSplashScreen(image)
-    splash.setWindowFlag(QtCore.Qt.WindowStaysOnTopHint)
-    return splash
+    """Compatibility entry point. Use the same opening as the installed program."""
+    from studio_splash import create_splash as opening
+    return opening(preferences, default_logo, QtWidgets.QApplication.applicationVersion() or '3.7.2')

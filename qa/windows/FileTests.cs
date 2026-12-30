@@ -9,6 +9,38 @@ using System.Collections.Generic;
 namespace Studio {
     internal static class FileTests {
         static int passed;
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode,
+                                                SetLastError=true)]
+        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(
+            string path, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+        static void TestRelease(string root) {
+            var folder=Path.Combine(root,"Customer");
+            var dest=Path.Combine(root,"Result");
+            Directory.CreateDirectory(folder);
+            Directory.CreateDirectory(dest);
+            File.WriteAllText(Path.Combine(folder,Product.SetupName),"probe");
+            File.WriteAllText(Path.Combine(dest,"unrelated"),"keep");
+            Assert(Throws(()=>Product.MoveFolder(folder,dest)) &&
+                File.ReadAllText(Path.Combine(dest,"unrelated"))=="keep" &&
+                File.ReadAllText(Path.Combine(folder,Product.SetupName))=="probe","do not overwrite adjacent folders");
+            var result=Path.Combine(root,"Build-Number");
+            if(Product.Windows) {
+                // A real Windows handle denying FILE_SHARE_DELETE until it is closed.
+                using(var h=CreateFile(folder,0x80,3,IntPtr.Zero,3,0x02000000,IntPtr.Zero)) {
+                    Assert(!h.IsInvalid,"hold temporary directory");
+                    int blocked=0;
+                    try { Directory.Move(folder,result); }
+                    catch(IOException ex) { blocked=ex.HResult & 0xffff; }
+                    catch(UnauthorizedAccessException ex) { blocked=ex.HResult & 0xffff; }
+                    Assert(blocked==5 || blocked==32 || blocked==33,"Windows denies the first rename");
+                    var unlock=new System.Threading.Thread(delegate() { System.Threading.Thread.Sleep(460);h.Close(); });
+                    unlock.Start();
+                    try { Product.MoveFolder(folder,result); } finally { unlock.Join(); }
+                }
+            } else Product.MoveFolder(folder,result);
+            Assert(!Directory.Exists(folder) && File.ReadAllText(Path.Combine(result,Product.SetupName))=="probe",
+                   "atomic publication survives temporary file locks");
+        }
         static void Assert(bool condition,string test) {
             if (!condition) throw new Exception("FAILED: "+test);
             Console.WriteLine("PASS  "+test); ++passed;
@@ -37,6 +69,7 @@ namespace Studio {
             }
         }
         static void Run(string root, string source) {
+            TestRelease(root);
             foreach (string unsafePath in new[]{"../bad","/tmp/bad","C:/bad","abc\\other","file:zone",
                      "file. ","con.txt","ok/../bad","a//b","dir./b","a/NUL","a\tb","x/COM1.log"}) {
                 Assert(Throws(()=>Product.Relative(unsafePath)), "reject invalid path "+unsafePath.Replace('\t',' '));

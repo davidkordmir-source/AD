@@ -142,12 +142,39 @@ def enforce_runtime_license(window, guard):
                 return
             # Keep the action reachable on smaller windows and show the
             # complete date in its tooltip even if only a short badge fits.
-            available = header.width() - header.layout().sizeHint().width()
-            if not badge.isHidden():
-                available += badge.sizeHint().width() + header.layout().spacing()
+            actions = getattr(window, 'header_actions', header.layout())
+            if hasattr(window, 'header_brand'):
+                for button in window.workspace_buttons:
+                    # The translated text can be wider than Qt's initial minimum
+                    # before the inherited style and font have been polished.
+                    natural = max(button.sizeHint().width(),
+                                  button.fontMetrics().horizontalAdvance(button.text()) + 20)
+                    if button.minimumWidth() != natural:
+                        button.setMinimumWidth(natural)
+                title = window.header_brand.sizeHint().width()
+                needed = sum(max(item.minimumSize().width(), item.sizeHint().width())
+                             for i in range(actions.count()) for item in [actions.itemAt(i)]
+                             if item.widget() is not badge)
+                needed += 40 + actions.spacing() * (actions.count() - 1)
+                available = header.width() - needed
+                layout = header.layout()
+                stacked = available - title < max(128, badge.fontMetrics().horizontalAdvance(wide) + 20)
+                direction = (QtWidgets.QBoxLayout.TopToBottom if stacked else QtWidgets.QBoxLayout.LeftToRight)
+                if layout.direction() != direction:
+                    layout.setDirection(direction)
+                    header.updateGeometry()
+                if not stacked:
+                    available -= title
+            else:
+                available = header.width() - actions.sizeHint().width()
+                if not badge.isHidden():
+                    available += badge.sizeHint().width() + actions.spacing()
             text = wide if available >= badge.fontMetrics().horizontalAdvance(wide) + 22 else '●  فعال'
             badge.setText(text)
-            badge.setVisible(available >= badge.fontMetrics().horizontalAdvance(text) + 18)
+            minimum = badge.fontMetrics().horizontalAdvance(text) + 14
+            if badge.minimumWidth() != minimum:
+                badge.setMinimumWidth(minimum)
+            badge.setVisible(available >= minimum + 4)
 
         def eventFilter(self, sender, event):
             if event.type() in (QtCore.QEvent.Resize, QtCore.QEvent.Show, QtCore.QEvent.FontChange):
@@ -268,7 +295,7 @@ def enforce_runtime_license(window, guard):
     shortcut.activated.connect(deactivate)
     manage.setToolTip(manage.toolTip() + '  (Ctrl+Shift+L)')
     window.license_shortcut = shortcut
-    layout = window.header.layout()
+    layout = getattr(window, 'header_actions', window.header.layout())
     layout.insertWidget(layout.indexOf(window.license_label) + 1, manage)
     window.license_management = manage
     window.license_deactivate_action = retire_action

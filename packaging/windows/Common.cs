@@ -132,11 +132,40 @@ namespace Studio {
                 }
             }
         }
-        public static void CleanTemporary(string path) {
-            if (Directory.Exists(path)) {
-                NoLinks(path);
-                Directory.Delete(path, true);
+        // The last read of an EXE does not guarantee that Windows has released
+        // every handle. Retry only transient local access/sharing errors. Never
+        // change ACLs, delete the destination or fall back to a partial copy.
+        static void WaitForRelease(Action action) {
+            int delay=75;
+            for(int attempt=0;;++attempt) {
+                try { action(); return; }
+                catch(Exception problem) {
+                    int code=problem.HResult & 0xffff;
+                    if(!Windows || attempt>=13 ||
+                       !(problem is IOException || problem is UnauthorizedAccessException) ||
+                       !(code==5 || code==32 || code==33 || code==145))throw;
+                }
+                Thread.Sleep(delay);
+                delay=Math.Min(delay*2,750);
             }
+        }
+        public static void MoveFolder(string source,string target) {
+            WaitForRelease(delegate {
+                LocalOnly(source);
+                LocalOnly(target);
+                Check(Directory.Exists(source) && !Directory.Exists(target) && !File.Exists(target),
+                      "پوشهٔ مبدأ در دسترس نیست یا مقصد از قبل وجود دارد. فایلی جایگزین نشد.");
+                Directory.Move(source,target);
+            });
+        }
+        public static void CleanTemporary(string path) {
+            WaitForRelease(delegate {
+                if (Directory.Exists(path)) {
+                    LocalOnly(path);
+                    NoLinks(path);
+                    Directory.Delete(path, true);
+                }
+            });
         }
         public static void FreeSpace(string path, long required) {
             long available;
@@ -221,9 +250,9 @@ namespace Studio {
                 if (key != "new") Validate(old);
                 if (Directory.Exists(App)) {
                     Validate(App);
-                    Directory.Move(App, BackupPath("Failed-"));
+                    Product.MoveFolder(App, BackupPath("Failed-"));
                 }
-                if (key != "new") Directory.Move(old, App);
+                if (key != "new") Product.MoveFolder(old, App);
             } else {
                 Validate(App);
             }
@@ -237,8 +266,8 @@ namespace Studio {
             string backup = existing ? BackupPath(Product.Prefix) : null;
             Product.WriteNew(Journal, Product.Utf8.GetBytes(existing ? Path.GetFileName(backup) : "new"));
             try {
-                if (existing) Directory.Move(App, backup);
-                Directory.Move(replacement, App);
+                if (existing) Product.MoveFolder(App, backup);
+                Product.MoveFolder(replacement, App);
                 initialize(App);
                 register(App);
                 File.Delete(Journal);

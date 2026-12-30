@@ -120,6 +120,7 @@ namespace Studio {
                           "برای ساخت حداقل ۶ گیگابایت فضای خالی لازم است.");
             Product.Check(!Directory.Exists(work) && !File.Exists(work),"این مسیر موقت قبلاً استفاده شده است. دوباره تلاش کنید.");
             Directory.CreateDirectory(python);
+            bool cleaned=false;
             try {
                 progress(9,"کنترل محیط اجرای آفلاین");
                 Interpreter(runtime,python);
@@ -184,14 +185,18 @@ namespace Studio {
                 Product.Check(Directory.GetFileSystemEntries(customer).Length==2 &&
                     File.ReadAllText(setup+".sha256").Trim()==Product.Hash(setup)+"  "+Product.SetupName,
                     "هش نصب‌کننده یکسان نیست. فایل قبلی حفظ شد.");
+                progress(97,"انتقال امن به پوشهٔ خروجی");
                 Directory.CreateDirectory(Out);
                 Product.LocalOnly(final);
-                Directory.Move(customer,final);
+                Product.MoveFolder(customer,final);
+                progress(99,"پایان ساخت و بستن فایل‌ها");
+                Product.CleanTemporary(work);
+                cleaned=true;
                 progress(100,"فایل مشتری آماده است");
                 return final;
             } finally {
                 // Only this invocation's new workspace, never Output or the selected files.
-                Product.CleanTemporary(work);
+                if(!cleaned)Product.CleanTemporary(work);
             }
         }
         [STAThread] public static int Main(string[] args) {

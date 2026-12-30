@@ -15,7 +15,7 @@ internal static class SetupUiTests {
         if(!ok)throw new InvalidOperationException(message);
     }
     [STAThread] static int Main(string[] args) {
-        Check(args.Length==3 && args[2]=="--disposable-profile" &&
+        Check((args.Length==3 || args.Length==4) && args[2]=="--disposable-profile" &&
               Environment.GetEnvironmentVariable("HOSTED")=="github-hosted" &&
               Environment.GetEnvironmentVariable("RUNNER_OS")=="Windows" &&
               Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true","Use a hosted disposable runner");
@@ -36,7 +36,16 @@ internal static class SetupUiTests {
                 var form=Application.OpenForms[0];
                 Check(form.GetType().FullName=="Studio.Wizard" && Read<int>(form,"page")==0,"Wizard not ready");
                 Application.Idle-=ready;
-                Console.WriteLine("PASS real installer entry, visible form and automatic path");
+                if(args.Length==4) {
+                    string parent=Path.GetFullPath(args[3]);
+                    string home=Path.Combine(parent,"FVSStudio");
+                    Check(home.StartsWith(Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")+"\\QA-custom\\",
+                          StringComparison.OrdinalIgnoreCase) && !Directory.Exists(home),"Expected an empty QA destination");
+                    form.GetType().GetMethod("SelectParent",Member).Invoke(form,new object[]{parent});
+                    Check(Read<string>(form,"selected")==home && Read<TextBox>(form,"path").Text.Contains(home),
+                          "Selected path or displayed location does not match");
+                    Console.WriteLine("PASS real setup location, Persian characters and spaces");
+                } else Console.WriteLine("PASS real installer entry, visible form and automatic path");
                 timer.Interval=150;
                 timer.Tick+=delegate {
                     var page=Read<int>(form,"page");

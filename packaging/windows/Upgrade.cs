@@ -125,11 +125,11 @@ namespace Studio {
                 Product.Check(expected.Count==0 && File.ReadAllText(Path.Combine(dir,"VERSION.txt")).Trim()==version,LegacyError);
                 Product.Check(Issuer(dir)==issuer,DifferentIssuer);
             }
-            public static Previous Examine(Store store,string number,string issuer) {
+            public static Previous Examine(Store store,string number,string issuer,string transaction) {
                 var old=Original(number);
                 if(old==null)return null;
                 var root=Path.GetDirectoryName(Lookup(old,"InstallLocation"));
-                var batch=new Previous(number,root,Path.Combine(store.Backups,"From-"+Product.Token()+"-"+number),
+                var batch=new Previous(number,root,Path.Combine(store.Backups,"From-"+transaction+"-"+number),
                       Lookup(old,"DesktopFileSHA256"),Convert.ToInt32(old["DesktopFileSlot"]),
                       Lookup(old,"ManagedStart0")=="1",Lookup(old,"ManagedStart1")=="1");
                 batch.Matches(old);
@@ -169,7 +169,7 @@ namespace Studio {
                 if(first)RetireEntry(link,"start",0);
                 if(second)RetireEntry(restore,"restore",1);
                 Directory.CreateDirectory(Path.GetDirectoryName(held));
-                Directory.Move(app,held);
+                Product.MoveFolder(app,held);
                 Matches(Original(suffix));
                 Registry.CurrentUser.DeleteSubKey(Uninstall+suffix,true);
             }
@@ -208,7 +208,7 @@ namespace Studio {
                 bool moved=false,created=false;
                 var undo=new Stack<Action>();
                 try {
-                    if(Directory.Exists(held)) { Directory.Move(held,app);moved=true; }
+                    if(Directory.Exists(held)) { Product.MoveFolder(held,app);moved=true; }
                     Action<string,string> recover=delegate(string path,string id) {
                         if(!File.Exists(Meta(id+".saved")))return;
                         var hash=EntryHash(id);
@@ -240,7 +240,7 @@ namespace Studio {
                         Registry.CurrentUser.DeleteSubKey(Uninstall+suffix,true);
                     }
                     while(undo.Count!=0)undo.Pop()();
-                    if(moved)Directory.Move(app,held);
+                    if(moved)Product.MoveFolder(app,held);
                     throw;
                 }
             }
@@ -257,8 +257,11 @@ namespace Studio {
             }
             ShellFolders(Programs,Desktop);
             var rows=new List<Previous>();
+            // All members of a single upgrade share a token. Reverse receipt order
+            // restores the latest previous version first, even within one clock tick.
+            string transaction=Product.Token();
             foreach(var version in new[]{"370","371"}) {
-                var row=Previous.Examine(store,version,issuer);
+                var row=Previous.Examine(store,version,issuer,transaction);
                 if(row!=null)rows.Add(row);
             }
             return rows;
@@ -323,12 +326,12 @@ namespace Studio {
             prior.ValidateReturn(issuer);
             Product.Check(Store.Owned(store.App),LegacyError);
             var saved=store.BackupPath("Return-");
-            Directory.Move(store.App,saved);
+            Product.MoveFolder(store.App,saved);
             try {
                 Unregister(store.App);
                 prior.Restore(issuer);
             } catch {
-                Directory.Move(saved,store.App);
+                Product.MoveFolder(saved,store.App);
                 Register(store.App);
                 throw;
             }

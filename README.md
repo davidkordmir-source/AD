@@ -1,28 +1,38 @@
 # Fast Viewshed Studio Ultra
 
-**آخرین نامزد سورس و ساخت خصوصی، ۳٫۷٫۰ برای Windows x64**
+**پیش‌انتشار ۳٫۷٫۱، کیت ساخت آفلاین برای Windows x64**
 
-سورس ۳٫۷٫۰ و مستندات ساخت نصب‌کنندهٔ مستقل در شاخهٔ اختصاصی نسخه قرار دارند. برای ساخت این نسخه نیازی به نصب ۳٫۶٫۱۴ یا اجرای زنجیرهٔ ارتقاها نیست. نصب‌کنندهٔ خصوصی ساخته و صحت داخلی آن بررسی شده است. نصب ثبت‌شده روی ویندوز پاک و فعال‌سازی واقعی مشتری هنوز تأیید نشده‌اند. برای ۳٫۷٫۰ نصب‌کنندهٔ عمومی، تگ یا Release رسمی ایجاد نشده است.
+**[دانلود مستقیم کیت کامل آفلاین](https://github.com/davidkordmir-source/AD/releases/download/v3.7.1-rc.1/FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip)** · [فایل SHA-256](https://github.com/davidkordmir-source/AD/releases/download/v3.7.1-rc.1/FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip.sha256) · [صفحهٔ پیش‌انتشار](https://github.com/davidkordmir-source/AD/releases/tag/v3.7.1-rc.1)
 
-[شاخهٔ سورس 3.7.0](https://github.com/davidkordmir-source/AD/tree/source/fast-viewshed-3.7.0) · [ثبت دقیق تغییرات](https://github.com/davidkordmir-source/AD/commit/aa94f803fd2932bc19485198f922dc7c3cef0407) · [سورس همین ثبت](https://github.com/davidkordmir-source/AD/tree/aa94f803fd2932bc19485198f922dc7c3cef0407)
+هش ZIP برابر است با `0c1457f375b2793383ffff70f9708fabee79a855e1acaa4341b75ae3c83ec997`
 
-- [راهنمای نسخه](https://github.com/davidkordmir-source/AD/blob/aa94f803fd2932bc19485198f922dc7c3cef0407/README.md) و [ساخت به فارسی](https://github.com/davidkordmir-source/AD/blob/aa94f803fd2932bc19485198f922dc7c3cef0407/docs/BUILD_FA.md)
-- [فهرست و هش فایل‌ها](https://github.com/davidkordmir-source/AD/blob/aa94f803fd2932bc19485198f922dc7c3cef0407/MANIFEST.json) و [وابستگی‌های مشخص‌شده](https://github.com/davidkordmir-source/AD/blob/aa94f803fd2932bc19485198f922dc7c3cef0407/dependencies/windows-x64.json)
-- [گزارش آزمون‌ها و محدودیت‌ها](https://github.com/davidkordmir-source/AD/blob/aa94f803fd2932bc19485198f922dc7c3cef0407/docs/TESTS_FA.md) و [تاریخچهٔ تغییرات](https://github.com/davidkordmir-source/AD/blob/aa94f803fd2932bc19485198f922dc7c3cef0407/CHANGELOG.md)
-- [مشخصات نسخه برای ابزارهای خودکار](CURRENT_VERSION.json)
+کل ZIP را باز کنید و از ریشهٔ آن `Build_Offline.bat` را اجرا کنید. فایل‌های اجرایی محیط آفلاین، سورس و فهرست وابستگی‌ها همراه این کیت هستند. آرشیو خودکار Source code گیت‌هاب فقط سورس را دارد. برای بررسی کیت بدون ساخت نصب‌کننده و بدون ورودی صادرکننده، از `Build_Offline.bat --prepare` استفاده کنید.
 
-## آخرین بستهٔ توزیع‌شده، 3.6.15
+- آیکون ثابت توپوگرافی در Start، برنامه و فایل اجرایی واقعی دسکتاپ. لوگوی PNG با حفظ تناسب فقط در صفحهٔ آغاز به کار می‌رود.
+- نصب‌کنندهٔ فارسی با انتخاب پوشه، پیشرفت، رسیدگی به خطا و پشتیبان. نصب نسخه‌های پیشین برای ساخت یا نصب لازم نیست.
+- در «مدیریت لایسنس» غیرفعال‌سازی محلی با تأیید صریح و وارد کردن مجوز معتبر جدید در دسترس است. سابقهٔ مصرف حفظ می‌شود.
+
+برای ساخت نصب‌کنندهٔ مشتری به ورودی عمومی معتبر صادرکنندهٔ اصلی و PNG مجاز نیاز است. هویت اختصاصی، ابزار امضای مالک و فایل نصب شخصی منتشر نمی‌شوند.
+
+در [آزمون پس از انتشار](https://github.com/davidkordmir-source/AD/actions/runs/52748401248/job/163258877491)، بستهٔ عمومی روی Windows Server 2022 x64 در یک ماشین موقت GitHub دانلود و با SHA-256 بررسی شد. ساخت از فایل BAT با تصویر و ورودی عمومی آزمایشی، نصب در حساب تازه، ثبت برای حذف در ویندوز، ورودی Start، اجرای فایل واقعی دسکتاپ تا کنترل مجوز، نصب مجدد، تهیهٔ پشتیبان، بازگردانی و حذف با حفظ دادهٔ نمونه موفق بودند.
+
+نصب تعاملی در Windows 10 و 11، نمایش در Settings و فعال‌سازی با مجوز واقعی مشتری هنوز تأیید نشده‌اند. فایل‌های اجرایی آزمایش‌شده امضای Authenticode ندارند. [گزارش ساخت و انتشار](https://github.com/davidkordmir-source/AD/actions/runs/52747726072)
+
+[شاخهٔ 3.7.1](https://github.com/davidkordmir-source/AD/tree/source/fast-viewshed-3.7.1) · [ثبت دقیق](https://github.com/davidkordmir-source/AD/commit/3cd9a4cfa0c18364414fd6d96167f63879d97e39) · [سورس همان ثبت](https://github.com/davidkordmir-source/AD/tree/3cd9a4cfa0c18364414fd6d96167f63879d97e39) · [راهنمای ساخت فارسی](https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/docs/BUILD_FA.md) · [مدیریت مجوز](https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/docs/LICENSE_FA.md) · [فهرست هش‌ها](https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/MANIFEST.json) · [گزارش آزمون](https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/docs/TESTS_FA.md) · [تغییرات](https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/CHANGELOG.md) · [اطلاعات نسخه](CURRENT_VERSION.json)
+
+## آخرین بستهٔ ارتقا در شاخه‌های قبلی، 3.6.15
 
 [بستهٔ ارتقای ۳٫۶٫۱۵](https://github.com/davidkordmir-source/AD/tree/codex/fast-viewshed-v3.6.15-download) به نصب یا نسخهٔ پرتابل ۳٫۶٫۱۴ نیاز دارد. [راهنمای ارتقا و هش بسته](https://github.com/davidkordmir-source/AD/blob/0ce945a1572c68a8754b53efa1bc1b941e0d28cb/README.md) و [ثبت دقیق نسخه](https://github.com/davidkordmir-source/AD/commit/0ce945a1572c68a8754b53efa1bc1b941e0d28cb) در شاخهٔ قدیمی حفظ شده‌اند. آن شاخه شامل بستهٔ ارتقاست و به‌تنهایی سورس مستقل قابل ساخت ۳٫۶٫۱۵ را تأیید نمی‌کند.
 
-آخرین انتشار رسمی قابل مشاهده در [GitHub Releases](https://github.com/davidkordmir-source/AD/releases/tag/v3.6.2-private-kit) مربوط به ۳٫۶٫۲ است.
+آخرین انتشار رسمی پیش از ۳٫۷٫۱ در [GitHub Releases](https://github.com/davidkordmir-source/AD/releases/tag/v3.6.2-private-kit) مربوط به ۳٫۶٫۲ است.
 
 ## آرشیو نسخه‌ها
 
-نسخه‌های موجود از جدید به قدیم:
+فهرست نسخه‌ها از جدید به قدیم
 
 | نسخه / شاخه | محل مستندات | وضعیت |
 | --- | --- | --- |
+| 3.7.1 | [سورس و راهنمای ساخت](https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/README.md) | پیش‌انتشار کیت آفلاین |
 | 3.7.0 | [سورس و راهنما](https://github.com/davidkordmir-source/AD/blob/aa94f803fd2932bc19485198f922dc7c3cef0407/README.md) | نامزد سورس و ساخت خصوصی |
 | 3.6.15 | [README نسخه](https://github.com/davidkordmir-source/AD/blob/0ce945a1572c68a8754b53efa1bc1b941e0d28cb/README.md) | آخرین ارتقای توزیع‌شده |
 | 3.6.14 | [README نسخه](https://github.com/davidkordmir-source/AD/blob/3619b81dffa988b339e5aab82a5ecef348bff543/README.md) | پیشین |

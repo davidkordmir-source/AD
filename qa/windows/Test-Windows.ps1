@@ -235,9 +235,18 @@ try {
     Assert-Fvs ((Get-Content -LiteralPath (Join-Path $app 'licensing.py') -Raw) -match '(?m)^LICENSING_REQUIRED = True') 'Unlicensed output rejected.'
     $checks.installation = $true
     $stage = 'shortcuts'
-    $shell = New-Object -ComObject WScript.Shell
     Assert-Fvs (Test-Path -LiteralPath $start) 'Missing Start entry.'
-    Assert-Fvs ($shell.CreateShortcut($start).TargetPath -eq $program) 'Incorrect Start target.'
+    # Ask the Windows shell itself for a Unicode path. No target is executed.
+    $shell = New-Object -ComObject Shell.Application
+    $menuFolder = $shell.Namespace([IO.Path]::GetDirectoryName($start))
+    $menuItem = $menuFolder.ParseName([IO.Path]::GetFileName($start))
+    $shellLink = $menuItem.GetLink
+    Assert-Fvs ($shellLink.Path -eq $program -and -not $shellLink.Arguments) 'Incorrect Start target.'
+    if (-not $CustomParent) {
+        $legacyShell = New-Object -ComObject WScript.Shell
+        Assert-Fvs ($legacyShell.CreateShortcut($start).TargetPath -eq $program) 'Incorrect default target.'
+    }
+    Write-Output 'PASS Start target and arguments verified through Windows Shell.Application'
     Assert-Fvs ((Get-FileHash -LiteralPath $desktop).Hash -eq (Get-FileHash -LiteralPath $program).Hash) 'Wrong desktop application.'
     Assert-Fvs (-not (Test-Path -LiteralPath $desktopLink)) 'Unexpected desktop shortcut.'
     Assert-Fvs (-not (Test-Path -LiteralPath $restore)) 'Duplicate Start entry.'

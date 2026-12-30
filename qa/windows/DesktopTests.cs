@@ -74,6 +74,17 @@ namespace Studio {
                 Inventory.Record(app);
                 var exe=Path.Combine(app,"FastViewshed.exe");
                 var before=Product.Hash(exe);
+                var localized=Path.Combine(home,"پوشه تست");
+                Directory.CreateDirectory(localized);
+                var target=Path.Combine(localized,"FastViewshed.exe");
+                var link=Path.Combine(localized,"نمونه.lnk");
+                File.Copy(exe,target,false);
+                ShellIdentity.CreateLink(link,target,"",localized,target);
+                ShellIdentity.Assign(link);
+                Expect(ShellIdentity.Matches(link,target,"") && !ShellIdentity.Matches(link,exe,"") &&
+                       !ShellIdentity.Matches(link,target,"--unrelated"),"Persian shell path and strict argument ownership");
+                Expect(Refused(delegate {ShellIdentity.CreateLink(link,exe,"",app,exe);}) &&
+                       ShellIdentity.Matches(link,target,""),"existing shell file is never replaced");
                 var add=new Action(delegate {Platform.RegisterAt(app,menu,desktop,record,Save);});
                 var remove=new Action(delegate {Platform.UnregisterAt(app,menu,desktop,record,Save);});
                 add();

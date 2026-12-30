@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace Studio {
@@ -25,6 +26,66 @@ namespace Studio {
             ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore storage);
         [DllImport("ole32.dll")]
         static extern int PropVariantClear(ref Variant value);
+        // The automation interface rejected a valid Persian install path. Keep
+        // both directions of the link contract in UTF-16 via IShellLinkW.
+        [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IWideLink {
+            void GetPath([Out,MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder text,int size,IntPtr info,uint flags);
+            void GetIDList(out IntPtr items);
+            void SetIDList(IntPtr items);
+            void GetDescription([Out,MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder text,int size);
+            void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
+            void GetWorkingDirectory([Out,MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder text,int size);
+            void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string text);
+            void GetArguments([Out,MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder text,int size);
+            void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string text);
+            void GetHotkey(out ushort value);
+            void SetHotkey(ushort value);
+            void GetShowCmd(out int value);
+            void SetShowCmd(int value);
+            void GetIconLocation([Out,MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder text,int size,out int index);
+            void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string text,int index);
+            void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string text,uint reserved);
+            void Resolve(IntPtr parent,uint flags);
+            void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
+        }
+        static IWideLink NewLink() {
+            var shell=Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046"),true);
+            return (IWideLink)Activator.CreateInstance(shell);
+        }
+        internal static bool Matches(string file,string target,string args) {
+            var link=NewLink();
+            try {
+                ((System.Runtime.InteropServices.ComTypes.IPersistFile)link).Load(file,0);
+                var path=new System.Text.StringBuilder(1024);
+                var flags=new System.Text.StringBuilder(32768);
+                link.GetPath(path,path.Capacity,IntPtr.Zero,4);
+                link.GetArguments(flags,flags.Capacity);
+                return String.Equals(path.ToString(),target,StringComparison.OrdinalIgnoreCase) &&
+                       flags.ToString()==args;
+            } catch(COMException) {return false;}
+            finally {Marshal.FinalReleaseComObject(link);}
+        }
+        internal static void CreateLink(string file,string target,string args,string folder,string icon) {
+            Product.LocalOnly(file);
+            Product.Check(!File.Exists(file)&&!Directory.Exists(file),"نام ورودی شروع از قبل رزرو شده است.");
+            string temporary=Path.Combine(Path.GetDirectoryName(file),".fvs-"+Guid.NewGuid().ToString("N")+".lnk");
+            var link=NewLink();
+            try {
+                try {
+                    link.SetPath(target);
+                    if(args.Length!=0)link.SetArguments(args);
+                    link.SetWorkingDirectory(folder);
+                    link.SetIconLocation(icon,0);
+                    link.SetDescription(Product.Name);
+                    ((System.Runtime.InteropServices.ComTypes.IPersistFile)link).Save(temporary,true);
+                } finally {Marshal.FinalReleaseComObject(link);}
+                Product.Check(Matches(temporary,target,args),"مسیر کامل ثبت‌شده در منوی شروع با محل نصب تطبیق ندارد.");
+                Product.CommitFile(temporary,file);
+            } finally {
+                if(File.Exists(temporary)&&!Product.Reparse(temporary)&&Matches(temporary,target,args))File.Delete(temporary);
+            }
+        }
         internal static void Assign(string path) {
             var iid=typeof(IPropertyStore).GUID;
             var key=new Key { Group=new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Index=5 };

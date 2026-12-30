@@ -14,8 +14,8 @@
       "size": 454
     },
     "CHANGELOG.md": {
-      "sha256": "b23068bc289b6daf01f5015b4e71e686cc321bf920c5dfc29bc7a43363ed331f",
-      "size": 4288
+      "sha256": "1d75f1c6a542107ee905f65b7fd057e7d3577796c0cfb69b659d0803a0f65007",
+      "size": 4317
     },
     "CURRENT_VERSION.json": {
       "sha256": "5a454ebd51c28158996fd80e8ea1566c8266e83343ac0aa2e0915ab673d9ddc6",
@@ -190,16 +190,16 @@
       "size": 1192
     },
     "packaging/windows/Platform.cs": {
-      "sha256": "f6dae67543303fa3dd299e39f1753a448d2f5e2134f7251d93616e52dfeffc4b",
-      "size": 23992
+      "sha256": "63a5a969d2d757905113d9b804e06783a7dea2e2ddbf5403c4b21cbe42f552af",
+      "size": 22572
     },
     "packaging/windows/Setup.cs": {
       "sha256": "317dbe5dddbdf6dfc75cd4a6e6a910b533910d8479c8690deac33ee3e39d5137",
       "size": 6905
     },
     "packaging/windows/ShellIdentity.cs": {
-      "sha256": "e6cabf11a35c65dcf589c144ce1c592326563bf24bc9afacb3d02d7880b23d4f",
-      "size": 2365
+      "sha256": "6a16584bdd1f1bef890d9ecffdc1975d6c82bc5e1129dfddf68ace8f61cc1960",
+      "size": 6337
     },
     "packaging/windows/Upgrade.cs": {
       "sha256": "e3a4c9db00decd8b2832c62f581c7586e0e6145902b88726f0710568173f6757",
@@ -234,8 +234,8 @@
       "size": 3600
     },
     "qa/windows/DesktopTests.cs": {
-      "sha256": "fcddfb791c8a669bd9a4f54ca8d59aeaf8ea0da9320678603115acd0c11e14b2",
-      "size": 9600
+      "sha256": "ebdcc79de6e134f0996e16a57f86aaadbafb885b074c97a4468c3b23900c55fe",
+      "size": 10449
     },
     "qa/windows/DisposableClaims.ps1": {
       "sha256": "721216267b1ee6d3b09d32aefd9cbcc01fe39e90cdf2566cd3fba98ffa49eabf",
@@ -270,8 +270,8 @@
       "size": 17949
     },
     "qa/windows/Test-Windows.ps1": {
-      "sha256": "b0a543b4078c6b3482a9da0ad0fd77c9cef93a519f10b8cf1a1f360ab7bde2e7",
-      "size": 26817
+      "sha256": "61c80908c22489537a9613dbad115f71ed5129e2d371136a9eb05601320db622",
+      "size": 27380
     },
     "qa/windows/WizardTests.cs": {
       "sha256": "4089a1c84b5128c4129ace1628eed9ced46e77af41f612e7bb3db31f4bba3c84",

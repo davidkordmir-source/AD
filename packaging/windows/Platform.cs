@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using Microsoft.Win32;
@@ -57,9 +55,6 @@ namespace Studio {
                           File.Exists(Path.Combine(app, "RUNTIME_READY.json")), "محیط اجرای آفلاین آماده نشد. بسته و فضای دیسک را بررسی کنید.");
         }
 
-        static object Com(object obj, string property, BindingFlags flags, params object[] args) {
-            return obj.GetType().InvokeMember(property, flags, null, obj, args);
-        }
         static string Shortcut(string folder, string suffix) {
             return Path.Combine(folder, Product.Name + suffix + ".lnk");
         }
@@ -71,16 +66,7 @@ namespace Studio {
         }
         static bool Ours(string file, string app, int index) {
             if (!File.Exists(file) || Product.Reparse(file)) return false;
-            object shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-            try {
-                object link = Com(shell, "CreateShortcut", BindingFlags.InvokeMethod, file);
-                try {
-                    var path = Convert.ToString(Com(link, "TargetPath", BindingFlags.GetProperty));
-                    var args = Convert.ToString(Com(link, "Arguments", BindingFlags.GetProperty));
-                    return String.Equals(path, Target(app, index), StringComparison.OrdinalIgnoreCase) &&
-                           args == (index == 1 ? ShellArguments(app, "Restore") : "");
-                } finally { Marshal.FinalReleaseComObject(link); }
-            } finally { Marshal.FinalReleaseComObject(shell); }
+            return ShellIdentity.Matches(file,Target(app,index),index==1?ShellArguments(app,"Restore"):"");
         }
         static void Link(string file, string app, int index) {
             if (File.Exists(file)) {
@@ -89,17 +75,8 @@ namespace Studio {
             }
             Product.Check(!String.IsNullOrEmpty(Path.GetDirectoryName(file)), "Missing Windows shell folder.");
             Directory.CreateDirectory(Path.GetDirectoryName(file));
-            object shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-            try {
-                object link = Com(shell, "CreateShortcut", BindingFlags.InvokeMethod, file);
-                try {
-                    Com(link, "TargetPath", BindingFlags.SetProperty, Target(app, index));
-                    if (index == 1) Com(link, "Arguments", BindingFlags.SetProperty, ShellArguments(app, "Restore"));
-                    Com(link, "WorkingDirectory", BindingFlags.SetProperty, index == 1 ? Path.GetDirectoryName(app) : app);
-                    Com(link, "IconLocation", BindingFlags.SetProperty, Path.Combine(app, "FastViewshed.exe") + ",0");
-                    Com(link, "Save", BindingFlags.InvokeMethod);
-                } finally { Marshal.FinalReleaseComObject(link); }
-            } finally { Marshal.FinalReleaseComObject(shell); }
+            ShellIdentity.CreateLink(file,Target(app,index),index==1?ShellArguments(app,"Restore"):"",
+                index==1?Path.GetDirectoryName(app):app,Path.Combine(app,"FastViewshed.exe"));
         }
         // The paths are derived from Windows known folders. A registration stores only
         // a slot and a digest, never a path supplied to a delete or launch operation.
@@ -271,6 +248,7 @@ namespace Studio {
                     Link(files[i],app,i);
                     if(make)newlyCreated.Add(i);
                     ShellIdentity.Assign(files[i]);
+                    Product.Check(Ours(files[i],app,i),"مسیر شروع با نصب فعلی یکسان نیست. فایل‌های پیشین حفظ شدند.");
                     values["ManagedStart"+i]=(make || Lookup(prior,"ManagedStart"+i)=="1")?1:0;
                 }
                 if(!replacing || Lookup(prior,"DesktopFileSHA256")!=digest) {

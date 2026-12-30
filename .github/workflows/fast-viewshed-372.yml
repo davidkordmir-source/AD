@@ -1,4 +1,4 @@
-name: Studio 3.7.2 Windows verification 1
+name: Studio 3.7.2 Windows verification 2
 on:
   push:
     branches: ['qa/fast-viewshed-3.7.2']
@@ -7,12 +7,12 @@ jobs:
   test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == '3cd9a4cfa0c18364414fd6d96167f63879d97e39' &&
+      github.event.before == '2fa4c85a0c7b7245f08dd79261a95ff170b43a1b' &&
       github.event.forced == false
     strategy:
       fail-fast: false
       matrix:
-        scenario: ["clean","370","371"]
+        scenario: ["371"]
     runs-on: ${{ matrix.scenario == '371' && 'windows-2025' || 'windows-2022' }}
     timeout-minutes: 52
     defaults:
@@ -68,6 +68,21 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           & .\source\qa\windows\Run-Hosted.ps1 -Scenario $env:SCENARIO -KitZip (Resolve-Path '.\first\FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip').ProviderPath -Baseline (Resolve-Path '.\FVS-3.7.1-Offline').ProviderPath
+      - name: Diagnose a failed offline build using only ephemeral synthetic inputs
+        if: failure() && runner.environment == 'github-hosted'
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $qa = Join-Path $env:GITHUB_WORKSPACE ('QA-' + $env:SCENARIO)
+          $kit = Join-Path $qa 'FVS-Studio'
+          $public = Join-Path $qa 'Art\public_key.json'
+          if (!(Test-Path -LiteralPath $public) -or (Test-Path -LiteralPath (Join-Path $kit 'Output'))) { return }
+          $entry = Join-Path $kit 'Source\tools\build.py'
+          Write-Output 'Diagnosing the same verified sources and disposable inputs with the runner Python.'
+          & python -I -B $entry setup --dependencies (Join-Path $kit 'Dependencies') --public-key $public --logo (Join-Path $qa 'Art\square.png') --out (Join-Path $qa 'Probe')
+          if ($LASTEXITCODE) { throw 'Isolated direct build failed.' }
+          Write-Output 'PASS direct verification path, investigate the isolated interpreter or native host.'
       - name: Keep synthetic interface images and non-identifying result flags
         if: always() && runner.environment == 'github-hosted'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

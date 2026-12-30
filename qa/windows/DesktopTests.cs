@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
-namespace Studio371 {
+namespace Studio {
     internal static class DesktopTests {
         static int checks;
         static Dictionary<string,object> record;
@@ -27,7 +27,7 @@ namespace Studio371 {
             string file=Path.Combine(app,"FastViewshed.exe");
             using(var data=source.GetManifestResourceStream("Launcher"))
             using(var dst=File.Open(file,FileMode.Create,FileAccess.Write)) data.CopyTo(dst);
-            File.Delete(Path.Combine(app,".fvs371-files"));
+            File.Delete(Path.Combine(app,".fvs-files"));
             Inventory.Record(app);
         }
         static bool Binding(string local,string exe,string app) {
@@ -57,8 +57,8 @@ namespace Studio371 {
             string home=Path.Combine(scratch,"shell-"+Guid.NewGuid().ToString("N").Substring(0,12));
             Product.Check(!Directory.Exists(home) && home.Length<102,"Choose an unused short temporary path");
             string local=Path.Combine(home,"Local");
-            string standard=Path.Combine(local,"Programs","FVS371");
-            string app=Path.Combine(standard.Length<=54?standard:Path.Combine(local,"FVS371"),"App");
+            string standard=Path.Combine(local,"Programs","FVSStudio");
+            string app=Path.Combine(standard.Length<=54?standard:Path.Combine(local,"FVSStudio"),"App");
             string desktop=Path.Combine(home,"DesktopFixture");
             string menu=Path.Combine(home,"StartFixture");
             string primary=Path.Combine(desktop,Product.Name+".exe");
@@ -69,16 +69,27 @@ namespace Studio371 {
             var installer=Source(args[1],args[2]);
             Directory.CreateDirectory(app);
             try {
-                installer.GetType("Studio371.Setup",true).GetMethod("Stage",BindingFlags.NonPublic|BindingFlags.Static)
+                installer.GetType("Studio.Setup",true).GetMethod("Stage",BindingFlags.NonPublic|BindingFlags.Static)
                     .Invoke(null,new object[]{app});
                 Inventory.Record(app);
                 var exe=Path.Combine(app,"FastViewshed.exe");
                 var before=Product.Hash(exe);
+                var localized=Path.Combine(home,"پوشه تست");
+                Directory.CreateDirectory(localized);
+                var target=Path.Combine(localized,"FastViewshed.exe");
+                var link=Path.Combine(localized,"نمونه.lnk");
+                File.Copy(exe,target,false);
+                ShellIdentity.CreateLink(link,target,"",localized,target);
+                ShellIdentity.Assign(link);
+                Expect(ShellIdentity.Matches(link,target,"") && !ShellIdentity.Matches(link,exe,"") &&
+                       !ShellIdentity.Matches(link,target,"--unrelated"),"Persian shell path and strict argument ownership");
+                Expect(Refused(delegate {ShellIdentity.CreateLink(link,exe,"",app,exe);}) &&
+                       ShellIdentity.Matches(link,target,""),"existing shell file is never replaced");
                 var add=new Action(delegate {Platform.RegisterAt(app,menu,desktop,record,Save);});
                 var remove=new Action(delegate {Platform.UnregisterAt(app,menu,desktop,record,Save);});
                 add();
-                Expect(File.Exists(start) && File.Exists(recovery),"Start application and maintenance entries");
-                Expect(record!=null && (string)record["DisplayName"]==Product.Name && (string)record["DisplayVersion"]=="3.7.1"
+                Expect(File.Exists(start) && !File.Exists(recovery) && Directory.GetFiles(menu,"*.lnk").Length==1,"Only one Start application entry");
+                Expect(record!=null && (string)record["DisplayName"]==Product.Name && (string)record["DisplayVersion"]=="3.7.2"
                     && (string)record["InstallLocation"]==app && (string)record["DisplayIcon"]==exe
                     && ((string)record["UninstallString"]).Contains("Manage.ps1") && ((string)record["QuietUninstallString"]).EndsWith(" -Quiet"),
                     "Installed apps metadata captured in memory");
@@ -89,7 +100,7 @@ namespace Studio371 {
                 Expect(Refused(delegate{Binding(Path.Combine(home,"absent"),primary,app);}),"a missing installation is refused");
                 Expect(CustomBinding(primary,(string)record["InstallLocation"]),"registration path and verified desktop entry agree");
                 Expect(Refused(delegate{CustomBinding(primary,desktop);}),"desktop itself cannot act as an installation");
-                string otherLocation=Path.Combine(home,"Chosen","FVS371","App");
+                string otherLocation=Path.Combine(home,"Chosen","FVSStudio","App");
                 Directory.CreateDirectory(Path.GetDirectoryName(otherLocation));
                 Directory.Move(app,otherLocation);
                 try {
@@ -111,8 +122,8 @@ namespace Studio371 {
                     Expect(Product.Hash(primary)==before && Binding(local,primary,app),"restore reinstates the original managed executable");
                 }
                 File.WriteAllText(primary,"foreign content");
-                add();
-                Expect(File.ReadAllText(primary)=="foreign content" && Product.Hash(second)==before,"modified desktop executable is preserved, safe alternate used");
+                Expect(Refused(add) && File.ReadAllText(primary)=="foreign content" && !File.Exists(second),
+                       "unrelated file is preserved without a second desktop name");
                 remove();
                 Expect(record==null && !File.Exists(second) && File.ReadAllText(primary)=="foreign content"
                     && File.ReadAllText(foreignLink)=="preserve" && !File.Exists(start) && !File.Exists(recovery),

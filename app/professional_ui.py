@@ -2391,7 +2391,7 @@ class UltraStudio(QtWidgets.QDialog):
     sceneReady=QtCore.Signal()
     def __init__(self,parent=None,overview=None,name=''):
         super().__init__(parent)
-        self.setWindowTitle('استودیو زمین   •   Fast Viewshed Ultra')
+        self.setWindowTitle('استودیو زمین   •   Fast Viewshed Studio Ultra')
         self.setObjectName('ultraRoot')
         self.setWindowFlag(QtCore.Qt.WindowMaximizeButtonHint,True)
         self.setLayoutDirection(QtCore.Qt.RightToLeft)
@@ -2527,7 +2527,7 @@ class UltraStudio(QtWidgets.QDialog):
         self.cancel_btn.clicked.connect(self.cancel_export)
         foot.addWidget(self.cancel_btn)
         self.progress.hide();self.cancel_btn.hide()
-        foot.addWidget(_ultra_label('OFFLINE    •    3.7.1','reading'))
+        foot.addWidget(_ultra_label('OFFLINE    •    3.7.2','reading'))
         root.addWidget(self.statusbar)
         self.welcome=QtWidgets.QFrame(self.stage)
         self.welcome.setObjectName('dock')

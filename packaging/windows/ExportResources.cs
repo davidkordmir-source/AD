@@ -2,7 +2,7 @@
 using System;
 using System.IO;
 
-namespace Studio371 {
+namespace Studio {
     internal static class ExportResources {
         static void Write(string path, byte[] icon, byte[] logo, byte[] key) {
             Product.LocalOnly(path);

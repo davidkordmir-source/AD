@@ -33,9 +33,9 @@ def main():
         absolute = api.external(path)
         api.need(absolute.name == api.NAME and api.filehash(absolute) == digest.lower(), "Wrong setup or digest")
         params += [absolute, digest.lower()]
-    with tempfile.TemporaryDirectory(prefix="test371-", dir=scratch) as tmp:
+    with tempfile.TemporaryDirectory(prefix="test-studio-", dir=scratch) as tmp:
         cwd = Path(tmp)
-        files = ["Common.cs", "Inventory.cs", "Platform.cs", root / "qa/windows/DesktopTests.cs"]
+        files = ["Common.cs", "Inventory.cs", "Platform.cs", "Upgrade.cs", "Branding.cs", "ShellIdentity.cs", root / "qa/windows/DesktopTests.cs"]
         exe = api.compile_cs(cwd, "DesktopTests.exe", files)
         proc = subprocess.run([exe, *params], cwd=cwd, creationflags=subprocess.CREATE_NO_WINDOW,
                               capture_output=True)

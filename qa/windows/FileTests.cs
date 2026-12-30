@@ -6,9 +6,43 @@ using System.IO.Compression;
 using System.Text;
 using System.Collections.Generic;
 
-namespace Studio371 {
+namespace Studio {
     internal static class FileTests {
         static int passed;
+        static void TestRelease(string root) {
+            var folder=Path.Combine(root,"Customer");
+            var dest=Path.Combine(root,"Result");
+            Directory.CreateDirectory(folder);
+            Directory.CreateDirectory(dest);
+            File.WriteAllText(Path.Combine(folder,Product.SetupName),"probe");
+            File.WriteAllText(Path.Combine(dest,"unrelated"),"keep");
+            Assert(Throws(()=>Product.MoveFolder(folder,dest)) &&
+                File.ReadAllText(Path.Combine(dest,"unrelated"))=="keep" &&
+                File.ReadAllText(Path.Combine(folder,Product.SetupName))=="probe","do not overwrite adjacent folders");
+            var result=Path.Combine(root,"Build-Number");
+            Product.MoveFolder(folder,result);
+            string image=Path.Combine(result,Product.SetupName);
+            Assert(!Directory.Exists(folder) && File.ReadAllText(image)=="probe","atomic directory transfer");
+            if(Product.Windows) {
+                // A non-metadata Windows file handle explicitly denying FILE_SHARE_DELETE.
+                string pending=Path.Combine(root,"candidate.exe");
+                string published=Path.Combine(root,"published.exe");
+                File.Copy(image,pending,false);
+                using(var held=new FileStream(pending,FileMode.Open,FileAccess.Read,FileShare.Read)) {
+                    int blocked=0;
+                    try { File.Move(pending,published); }
+                    catch(IOException ex) { blocked=ex.HResult & 0xffff; }
+                    catch(UnauthorizedAccessException ex) { blocked=ex.HResult & 0xffff; }
+                    Assert((blocked==5 || blocked==32 || blocked==33) && !File.Exists(published) &&
+                           File.Exists(pending),"Windows denies the first rename");
+                    var unlock=new System.Threading.Thread(delegate() { System.Threading.Thread.Sleep(460);held.Dispose(); });
+                    unlock.Start();
+                    try { Product.CommitFile(pending,published); } finally { unlock.Join(); }
+                }
+                Assert(File.ReadAllText(published)=="probe" && !File.Exists(pending),
+                       "atomic publication survives temporary file locks");
+            }
+        }
         static void Assert(bool condition,string test) {
             if (!condition) throw new Exception("FAILED: "+test);
             Console.WriteLine("PASS  "+test); ++passed;
@@ -37,6 +71,23 @@ namespace Studio371 {
             }
         }
         static void Run(string root, string source) {
+            TestRelease(root);
+            var input=Path.Combine(root,"Build-Number",Product.SetupName);
+            var verified=Product.Hash(input);
+            var destination=Path.Combine(root,"Build-Reserved");
+            string delivered=Path.Combine(destination,Product.SetupName);
+            var damaged=Directory.CreateDirectory(Path.Combine(root,"damaged-session")).FullName;
+            Assert(Throws(()=>Product.DeliverSetup(input,new string('0',64),damaged,destination)) &&
+                   !Directory.Exists(destination),"no output on bad copy");
+            var scratch=Directory.CreateDirectory(Path.Combine(root,"deliver-session")).FullName;
+            using(var reader=new FileStream(input,FileMode.Open,FileAccess.Read,FileShare.Read)) {
+                Product.DeliverSetup(input,verified,scratch,destination);
+                Assert(Product.Hash(delivered)==verified && Product.Hash(input)==verified &&
+                       File.ReadAllText(delivered+".sha256").Trim()==verified+"  "+Product.SetupName &&
+                       Directory.GetFileSystemEntries(destination).Length==2,"verified customer copy with source still in use");
+            }
+            Assert(Throws(()=>Product.DeliverSetup(input,verified,scratch,destination)) &&
+                   Product.Hash(delivered)==verified,"never replace delivered Setup");
             foreach (string unsafePath in new[]{"../bad","/tmp/bad","C:/bad","abc\\other","file:zone",
                      "file. ","con.txt","ok/../bad","a//b","dir./b","a/NUL","a\tb","x/COM1.log"}) {
                 Assert(Throws(()=>Product.Relative(unsafePath)), "reject invalid path "+unsafePath.Replace('\t',' '));
@@ -46,7 +97,7 @@ namespace Studio371 {
             Assert(Throws(()=>AttemptArchive(invalid,"../escaped")) && !File.Exists(Path.Combine(root,"escaped")),
                    "no archive traversal");
             Assert(Throws(()=>AttemptArchive(invalid,"abc.txt","ABC.txt")), "case aliases rejected");
-            var directory=Path.Combine(root,"برنامه آزمایشی","FVS371");
+            var directory=Path.Combine(root,"برنامه آزمایشی","FVSStudio");
             var store=new Store(directory);
             using (store.Lock()) {
                 string earlier=Path.Combine(Path.GetDirectoryName(directory),"FastViewshed");
@@ -143,7 +194,7 @@ namespace Studio371 {
             Console.WriteLine("File tests passed: "+passed);
         }
         public static int Main(string[] args) {
-            string temp=Path.Combine(Path.GetTempPath(),"FVS371-FileTests-"+Guid.NewGuid().ToString("N"));
+            string temp=Path.Combine(Path.GetTempPath(),"FVSStudio-FileTests-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             try { Run(temp,args.Length==1 ? args[0] : null); return 0; }
             finally { Product.CleanTemporary(temp); }

@@ -193,7 +193,7 @@ class Opening(W.QWidget):
                         Qt.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self.setWindowTitle('Fast Viewshed Studio')
+        self.setWindowTitle('Fast Viewshed Studio Ultra')
         self.setAccessibleName('در حال آماده‌سازی محیط کار')
         self.epoch=time.monotonic() if start is None else start
         self.still=reduced_motion() if still is None else still

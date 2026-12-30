@@ -7,7 +7,7 @@ using System.Drawing.Imaging;
 using System.Threading;
 using System.Collections.Generic;
 using System.Windows.Forms;
-namespace Studio371 {
+namespace Studio {
     internal static class WizardTests {
         static int count;
         static void Expect(bool ok,string message) {
@@ -43,16 +43,16 @@ namespace Studio371 {
             string start=Path.Combine(home,"Local");
             Directory.CreateDirectory(start);
             string proposed=Platform.Under(start);
-            Expect(Path.GetFileName(proposed)=="FVS371","Versioned root");
+            Expect(Path.GetFileName(proposed)=="FVSStudio","Versioned root");
             Expect(proposed==Platform.Under(start),"Stable path");
-            Expect(Refuses(delegate{Platform.ValidateRoot(Path.Combine(start,"..","FVS371"));}),"Ambiguous path");
-            Expect(Refuses(delegate{Platform.ValidateRoot(Path.Combine(start,new string('f',64),"FVS371"));}),"Long path");
+            Expect(Refuses(delegate{Platform.ValidateRoot(Path.Combine(start,"..","FVSStudio"));}),"Ambiguous path");
+            Expect(Refuses(delegate{Platform.ValidateRoot(Path.Combine(start,new string('f',64),"FVSStudio"));}),"Long path");
             Expect(Refuses(delegate{Platform.ValidateRoot(Path.Combine(start,"FVS370"));}),"Previous version");
-            var vals=new Dictionary<string,object>{{"DisplayName",Product.Name},{"DisplayVersion","3.7.1"},{"InstallLocation",Path.Combine(proposed,"App")}};
+            var vals=new Dictionary<string,object>{{"DisplayName",Product.Name},{"DisplayVersion","3.7.2"},{"InstallLocation",Path.Combine(proposed,"App")}};
             Expect(Platform.RegisteredRoot(vals)==proposed,"Custom location persisted in a mock installation record");
             vals["DisplayVersion"]="3.7.0";
             Expect(Refuses(delegate{Platform.RegisteredRoot(vals);}),"Old registration");
-            using(var w=new Wizard(@"C:\Maps\FVS371",false)) {
+            using(var w=new Wizard(@"C:\Maps\FVSStudio",false)) {
                 w.Opacity=0;w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;
                 w.Location=new Point(-20000,-20000);w.Show();Application.DoEvents();
                 foreach(int dpi in new[]{96,120,144,192}) {

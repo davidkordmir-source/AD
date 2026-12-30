@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Windows.Forms;
 
-namespace Studio371 {
+namespace Studio {
     static class Maintenance {
         [STAThread] static int Main(string[] args) {
             bool quiet = Array.IndexOf(args, "--quiet") >= 0;
@@ -14,6 +14,7 @@ namespace Studio371 {
                 string selected = Platform.ExistingRoot();
                 Product.Check(selected!=null, "نسخهٔ نصب‌شدهٔ معتبر پیدا نشد.");
                 var store = new Store(selected);
+                using (Platform.InstallGate())
                 using (store.Lock()) {
                     Platform.CheckNotRunning();
                     store.Recover();
@@ -23,9 +24,7 @@ namespace Studio371 {
                           MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 2;
                     string saved;
                     if (restore) {
-                        var backup = store.Latest();
-                        Inventory.VerifyProgram(backup);
-                        saved = store.Apply(backup, Platform.Initialize, Platform.Register);
+                        saved = Platform.Rollback(store);
                     } else {
                         saved = Inventory.Uninstall(store, Platform.Unregister, Platform.Register);
                     }

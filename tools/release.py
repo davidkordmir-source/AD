@@ -11,15 +11,15 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 api = SimpleNamespace(**runpy.run_path(str(ROOT / "tools/build.py")))
-NAME = "FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip"
-PREFIX = "FVS-3.7.1-Offline/"
-EXTRA = {"Build_Offline.bat": "packaging/offline/Build_Offline.bat", "README_FA.txt": "docs/OFFLINE_FA.txt"}
+NAME = "FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip"
+PREFIX = "FVS-Studio/"
+EXTRA = {"README_FA.txt": "docs/OFFLINE_FA.txt"}
 BLOCKED = {"ownerpin.cs", "inputpins.cs", "ownerform.cs", "builder.cs", "public_key.json",
            "admin_default.json", "license_owner", "license_ownerdata", "issued", "activation",
            "logo.png", "fastviewshed.exe", "build.exe", "issue_license.bat", "private_key.json"}
 
 
-def sources(deps):
+def sources(deps, builder):
     manifest = ROOT / "MANIFEST.json"
     refs = api.read(manifest)["files"]
     refs["MANIFEST.json"] = {"size": manifest.stat().st_size, "sha256": api.filehash(manifest)}
@@ -34,8 +34,10 @@ def sources(deps):
         if name.startswith("Source/"):
             source = Path(name.removeprefix("Source/"))
             api.need(source.name in (".gitignore", ".gitattributes") or
+                     name == "Source/packaging/offline/Startup.png.b64" or
                      source.suffix in {".bat", ".cs", ".json", ".md", ".ps1", ".py", ".txt"},
                      "Only reviewed text sources may be shipped")
+    items["Build.exe"] = {"size": builder.stat().st_size, "sha256": api.filehash(builder)}
     api.need(len(items) == len({n.casefold() for n in items}), "Duplicate path")
     return items
 
@@ -72,7 +74,7 @@ def verify(path, items):
     print(api.filehash(path), " " + path.name)
 
 
-def pack(path, deps, bundle, items):
+def pack(path, deps, bundle, items, builder):
     out = api.external(path)
     target = out / NAME
     sumfile = out / (NAME + ".sha256")
@@ -88,6 +90,8 @@ def pack(path, deps, bundle, items):
             for name in sorted(items):
                 if name.startswith("Dependencies/"):
                     file = stage / name
+                elif name == "Build.exe":
+                    file = builder
                 elif name in EXTRA:
                     file = ROOT / EXTRA[name]
                 else:
@@ -109,15 +113,20 @@ def main():
     mode.add_argument("--dependencies", type=Path, help="Offline dependency directory or original pinned ZIP")
     mode.add_argument("--verify", type=Path, help="Read and compare an existing public kit")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--cache", type=Path, required=True, help="Pinned development tools from builder.py")
     args = parser.parse_args()
     if bool(args.out) != bool(args.dependencies):
         parser.error("Use --out only with --dependencies")
     _, deps = api.check()
-    items = sources(deps)
-    if args.verify:
-        verify(api.external(args.verify), items)
-    else:
-        pack(args.out, deps, args.dependencies, items)
+    compiler = runpy.run_path(str(ROOT / "tools/builder.py"))
+    with tempfile.TemporaryDirectory(prefix="fvs-offline-") as temp:
+        builder = Path(temp) / "Build.exe"
+        compiler["compile_builder"](args.cache, builder)
+        items = sources(deps, builder)
+        if args.verify:
+            verify(api.external(args.verify), items)
+        else:
+            pack(args.out, deps, args.dependencies, items, builder)
 
 
 if __name__ == "__main__":

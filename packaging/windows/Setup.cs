@@ -4,7 +4,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Windows.Forms;
 
-namespace Studio371 {
+namespace Studio {
     internal static class Setup {
         static Stream Resource(string name,string expected) {
             var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
@@ -33,22 +33,23 @@ namespace Studio371 {
                 Product.Hash(Path.Combine(dir,"desktop_customization.py"))==Pins.Brand &&
                 Product.Hash(Path.Combine(dir,"FastViewshed_GUI.py"))==Pins.Gui &&
                 Product.Hash(Path.Combine(dir,"professional_ui.py"))==Pins.Ui &&
-                File.ReadAllText(Path.Combine(dir,"VERSION.txt")).Trim()=="3.7.1",
+                File.ReadAllText(Path.Combine(dir,"VERSION.txt")).Trim()=="3.7.2",
                 "The versioned application files do not match.");
             Store.Mark(dir);
         }
         static void Verify() {
-            string root=Path.Combine(Path.GetTempPath(),"FVS371-check-"+Guid.NewGuid().ToString("N"));
+            string root=Path.Combine(Path.GetTempPath(),"FVSStudio-check-"+Guid.NewGuid().ToString("N"));
             Product.LocalOnly(root);
             Directory.CreateDirectory(root);
             try {
                 Stage(root);
                 Product.Check(Store.Owned(root),"Incomplete payload.");
-                Console.WriteLine("PASS 3.7.1 x64 package: verified all resources and extracted the application. No Windows installation or activation performed.");
+                Console.WriteLine("PASS 3.7.2 x64 package: verified all resources and extracted the application. No Windows installation or activation performed.");
             } finally { Product.CleanTemporary(root); }
         }
         static string Install(string selectedRoot,Action<int,string> progress) {
             Product.RequireHost();
+            using (Platform.InstallGate()) {
             Platform.Preflight(selectedRoot,Platform.ExistingRoot());
             var store=new Store(selectedRoot);
             string saved=null;
@@ -61,7 +62,10 @@ namespace Studio371 {
                 try {
                     Stage(staging);
                     progress(31,"پشتیبان‌گیری و بررسی محل نصب");
-                    if (!Directory.Exists(store.App)) saved=Platform.SnapshotPrevious(store);
+                    Platform.FinishPending(store,staging);
+                    var previous=Platform.InspectPrevious(store,staging);
+                    if(previous.Count>0)saved=store.Backups;
+                    else if (!Directory.Exists(store.App)) saved=Platform.SnapshotPrevious(store);
                     Platform.CheckNotRunning();
                     var old=store.Apply(staging, app => {
                         progress(43,"آماده‌سازی محیط آفلاین ممکن است چند دقیقه طول بکشد.");
@@ -70,12 +74,24 @@ namespace Studio371 {
                         Inventory.Record(app);
                     }, app => {
                         progress(95,"ثبت در فهرست برنامه‌ها و ساخت فایل اجرایی دسکتاپ");
-                        Platform.Register(app);
+                        Platform.RegisterUpgrade(app,previous);
                     });
                     if (old!=null) saved=old;
                 } finally { Product.CleanTemporary(staging); }
             }
             return saved;
+            }
+        }
+        static string Restore(string selectedRoot,Action<int,string> progress) {
+            using(Platform.InstallGate()) {
+                Platform.CheckNotRunning();
+                Product.Check(Platform.ExistingRoot()==selectedRoot,"مسیر نصب تغییر کرده است. دوباره تلاش کنید.");
+                var store=new Store(selectedRoot);
+                using(store.Lock()) {
+                    store.Recover();progress(18,"کنترل نسخهٔ پشتیبان و ثبت ویندوز");
+                    return Platform.Rollback(store);
+                }
+            }
         }
         [STAThread] static int Main(string[] args) {
             bool cli=args.Length>0;
@@ -94,6 +110,8 @@ namespace Studio371 {
                         form.InstallAction=delegate(string location,Action<int,string> progress) {
                             return Install(location,progress);
                         };
+                        form.ConfigureExisting(Platform.LegacyPresent(),Platform.CanRestore(registered)?
+                            new Func<string,Action<int,string>,string>(Restore):null);
                         Application.Run(form);
                         return form.Result;
                     }
@@ -101,7 +119,7 @@ namespace Studio371 {
                 return 0;
             } catch (Exception ex) {
                 if (!cli) MessageBox.Show(ex.Message,Product.Name,MessageBoxButtons.OK,MessageBoxIcon.Error);
-                else Console.Error.WriteLine(ex.Message);
+                else Console.Error.WriteLine("Setup failed. "+ex.GetType().Name);
                 return 1;
             }
         }

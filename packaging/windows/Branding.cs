@@ -9,7 +9,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Web.Script.Serialization;
 
-namespace Studio371 {
+namespace Studio {
     internal static class Branding {
         public const string IconHash = "2561300a259dbc325e43d2e52a9250a98abb81d768af0fc2688475821d68b295";
         const int Limit = 32 * 1024 * 1024;
@@ -54,8 +54,7 @@ namespace Studio371 {
                 string n = (string)values["modulus"], e = (string)values["exponent"];
                 byte[] modulus = Convert.FromBase64String(n), exponent = Convert.FromBase64String(e);
                 Product.Check(modulus.Length == 384 && (modulus[0] & 128) != 0 && (modulus[383] & 1) == 1
-                     && exponent.Length > 0 && exponent.Length <= 4 && exponent[0] != 0 &&
-                     (exponent[exponent.Length-1] & 1) == 1 && (exponent.Length > 1 || exponent[0] > 1)
+                     && exponent.Length == 3 && e == "AQAB"
                      && Convert.ToBase64String(modulus) == n && Convert.ToBase64String(exponent) == e,
                      "Invalid public key.");
                 // Serialize only the five approved public fields. Never copy input files wholesale.
@@ -143,14 +142,14 @@ namespace Studio371 {
             byte[] fixedInfo;
             using (var data = new MemoryStream())
             using (var w = new BinaryWriter(data)) {
-                foreach (uint value in new uint[]{0xfeef04bd, 0x10000, 0x30007, 0x10000, 0x30007, 0x10000,
+                foreach (uint value in new uint[]{0xfeef04bd, 0x10000, 0x30007, 0x20000, 0x30007, 0x20000,
                             0x3f, 0, 0x40004, 1, 0, 0, 0}) w.Write(value);
                 fixedInfo=data.ToArray();
             }
             return Node("VS_VERSION_INFO",0,fixedInfo,
                 Node("StringFileInfo",1,empty,
                     Node("040904B0",1,empty, Field("FileDescription","Fast Viewshed Studio Ultra"),
-                        Field("FileVersion","3.7.1.0"), Field("ProductVersion","3.7.1"),
+                        Field("FileVersion","3.7.2.0"), Field("ProductVersion","3.7.2"),
                         Field("ProductName","Fast Viewshed Studio Ultra"),Field("OriginalFilename","FastViewshed.exe"))),
                 Node("VarFileInfo",1,empty,Node("Translation",0,new byte[]{9,4,0xb0,4})));
         }

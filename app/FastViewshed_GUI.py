@@ -8,7 +8,9 @@ from pathlib import Path
 import sys
 import tempfile
 import traceback
-APP_VERSION = '3.7.1'
+APP_VERSION = '3.7.2'
+APP_NAME = 'Fast Viewshed Studio Ultra'
+APP_ID = 'FastViewshed.Studio.Ultra'
 os.environ['PROJ_NETWORK'] = 'OFF'
 _fast_log_stream = None
 _fast_log_path = None
@@ -22,7 +24,7 @@ def enable_fast_logging():
     descriptor, name = tempfile.mkstemp(prefix='fast_', suffix='.log', dir=str(folder))
     _fast_log_path = Path(name)
     _fast_log_stream = os.fdopen(descriptor, 'a', encoding='utf-8', buffering=1)
-    _fast_log_stream.write(f'Python: {sys.version}\nExecutable: {sys.executable}\n')
+    _fast_log_stream.write(f'{APP_NAME} {APP_VERSION}\n')
     faulthandler.enable(file=_fast_log_stream, all_threads=True)
     logger = logging.getLogger('fast_viewshed')
     logger.setLevel(logging.INFO)
@@ -34,17 +36,22 @@ def enable_fast_logging():
     return _fast_log_path
 
 def fast_startup_error(exc):
-    path = enable_fast_logging()
-    detail = ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))
-    logging.getLogger('fast_viewshed').error(detail)
-    if sys.stderr is not None:
-        sys.stderr.write(detail + '\nLog: ' + str(path) + '\n')
-    if os.name == 'nt':
+    # No filenames, device identifiers, selected licenses or document contents in logs.
+    notice = 'برنامه آماده نشد. فایل نصب همان صادرکننده را باز کنید و «ترمیم» را بزنید.'
+    if type(exc).__name__ == 'ProfileError':
+        notice = str(exc)
+    elif isinstance(exc, PermissionError):
+        notice = 'ویندوز اجازهٔ دسترسی نداد. پوشهٔ تنظیمات و دسترسی حساب فعلی را بررسی کنید.'
+    elif type(exc).__name__ == 'LicenseError':
+        notice = 'اعتبارسنجی مجوز انجام نشد. از صادرکنندهٔ اصلی کمک بگیرید. سوابق خود را حذف نکنید.'
+    logging.getLogger('fast_viewshed').error('Startup failed (%s)', type(exc).__name__)
+    if os.name == 'nt' and not os.environ.get('FAST_VIEWSHED_SMOKE_REPORT'):
         try:
             import ctypes
-            ctypes.windll.user32.MessageBoxW(None, f'{exc}\n\nLog: {path}', 'Fast Viewshed startup error', 16)
+            ctypes.windll.user32.MessageBoxW(None, notice, APP_NAME, 16 | 0x80000 | 0x100000)
         except Exception:
             pass
+
 try:
     if __name__ == '__main__':
         enable_fast_logging()
@@ -834,9 +841,25 @@ try:
     from professional_ui import VectorTiles, ProfessionalMapMixin, SampleSpacingBox, ground_preview_size, STYLE, StudioHeader, StudioQueue, StudioSummary, studio_run_style, load_local_relief, ElevationLegend, HeightDisplayDialog
 
     WORKSPACE_STYLE = """
-    QFrame#workspaceHeader,QFrame#workspaceFooter,QLabel#workspaceStatus {background:#101b1e;border:0;color:#c6ddd6;}
-    QPushButton#workspaceNav {padding:8px 7px;background:transparent;border:0;color:#adcbc1;}
-    QPushButton#workspaceNav:checked {background:#243e39;color:#b5eddd;border-radius:6px;}
+    QFrame#workspaceHeader,QFrame#workspaceFooter,QLabel#workspaceStatus {background:#0a2335;border:0;color:#c9dfeb;}
+    QFrame#workspaceHeader {border-bottom:1px solid #1c4055;}
+    QFrame#workspaceHeader QPushButton,QFrame#workspaceHeader QToolButton {
+        background:#123248;border:1px solid #28516a;border-radius:7px;color:#dcebf4;padding:8px 11px;}
+    QFrame#workspaceHeader QPushButton:hover,QFrame#workspaceHeader QToolButton:hover,
+    QFrame#workspaceHeader QPushButton:focus,QFrame#workspaceHeader QToolButton:focus {
+        border-color:#76dbc9;background:#15455e;color:#ffffff;}
+    QFrame#workspaceHeader QPushButton:checked,QFrame#workspaceHeader QToolButton:checked {
+        background:#134844;border-color:#397f7f;color:#c1fff2;}
+    QFrame#workspaceHeader QPushButton::menu-indicator,QFrame#workspaceHeader QToolButton::menu-indicator {
+        image:none;width:0;height:0;}
+    QFrame#workspaceHeader QPushButton#workspaceNav {
+        padding:8px 7px;background:transparent;border:1px solid transparent;color:#bbd4e1;}
+    QFrame#workspaceHeader QPushButton#workspaceNav:checked {
+        background:#184744;border-color:#2b665f;color:#b5eddd;border-radius:7px;}
+    QFrame#workspaceHeader QPushButton#workspaceNav:hover,QFrame#workspaceHeader QPushButton#workspaceNav:focus {
+        border-color:#65c8b8;color:#e6fffb;}
+    QFrame#workspaceHeader QLabel#licenseBadge {font-size:12px;color:#85e1cc;padding:0 3px;}
+    QFrame#workspaceHeader QPushButton#licenseMenu {color:#b6f2e9;border-color:#286360;background:#113d40;}
     QFrame#workspaceMapTools {background:transparent;border:0;}
     QFrame#workspaceMapTools QToolButton {background:rgba(20,43,38,235);border:1px solid #49635b;color:#effbf4;border-radius:9px;font-size:19px;padding:0;}
     QFrame#workspaceMapTools QToolButton:checked {background:#9be5d2;color:#123329;}
@@ -1612,9 +1635,10 @@ try:
             self.detail_pending = False
             self._close_after_map = False
             self._close_after_analysis = False
-            self.setWindowTitle(f'Fast Viewshed Studio {APP_VERSION} | دیدپذیری قطاعی آفلاین')
-            self.resize(1490, 880)
-            self.setMinimumSize(940, 650)
+            self.setWindowTitle(f'{APP_NAME}  •  {APP_VERSION}')
+            space = self.screen().availableGeometry()
+            self.setMinimumSize(min(940, max(640, space.width() - 32)), min(650, max(460, space.height() - 80)))
+            self.resize(min(1490, space.width() - 24), min(880, space.height() - 72))
             self.setLayoutDirection(QtCore.Qt.RightToLeft)
             self.thread = None
             self.worker = None
@@ -1643,7 +1667,8 @@ try:
             self.map_view.verticalScrollBar().valueChanged.connect(self.schedule_detail)
             self.base_style = self.styleSheet()
             self.apply_personalization()
-            saved_map = self.preferences.data.get('map')
+            from studio_profile import previous_document
+            saved_map = previous_document(self.preferences.data.get('map'))
             if saved_map:
                 QtCore.QTimer.singleShot(0, lambda: self.start_map_load(saved_map['path'], saved_map.get('layer'), saved_map.get('source_epsg'), persist=False, relief=saved_map.get('relief', False)))
             icon = application_asset('aircraft.ico')
@@ -1659,23 +1684,38 @@ try:
             header = QtWidgets.QFrame()
             self.header = header
             header.setObjectName('workspaceHeader')
-            header_row = QtWidgets.QHBoxLayout(header)
-            header_row.setContentsMargins(16, 7, 16, 7)
-            header_row.setSpacing(10)
+            header.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Fixed)
+            shell = QtWidgets.QBoxLayout(QtWidgets.QBoxLayout.LeftToRight, header)
+            shell.setContentsMargins(14, 7, 14, 7)
+            shell.setSpacing(5)
+            self.header_brand = header_row = QtWidgets.QHBoxLayout()
+            header_row.setSpacing(7)
+            shell.addLayout(header_row)
             self.heading = QtWidgets.QLabel()
             self.heading.setObjectName('title')
-            self.heading.setToolTip(f'Fast Viewshed Studio · {APP_VERSION}')
-            mark = QtWidgets.QLabel('FV')
-            mark.setObjectName('workspaceMonogram')
+            self.heading.setToolTip(f'{APP_NAME} · {APP_VERSION}')
+            self.heading.setTextFormat(QtCore.Qt.PlainText)
+            self.heading.setMaximumWidth(220)
+            self.heading.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
+            mark = QtWidgets.QLabel()
+            brand = application_asset('aircraft.ico')
+            if brand:
+                mark.setPixmap(QtGui.QIcon(str(brand)).pixmap(QtCore.QSize(32, 32), self.devicePixelRatioF()))
+            mark.setAccessibleName(APP_NAME)
+            mark.setObjectName('studioIdentity')
             mark.setAlignment(QtCore.Qt.AlignCenter)
             mark.setFixedSize(32, 32)
             header_row.addWidget(mark)
             header_row.addWidget(self.heading)
-            header_row.addSpacing(15)
+            header_row.addSpacing(7)
             self.workspace_nav = QtWidgets.QHBoxLayout()
             self.workspace_nav.setSpacing(2)
             header_row.addLayout(self.workspace_nav)
             header_row.addStretch(1)
+            self.header_actions = header_row = QtWidgets.QHBoxLayout()
+            header_row.setSpacing(7)
+            header_row.addStretch(1)
+            shell.addLayout(header_row)
             self.license_label = QtWidgets.QLabel('')
             self.license_label.setObjectName('licenseBadge')
             header_row.addWidget(self.license_label)
@@ -1695,7 +1735,7 @@ try:
             artist.end()
             self.inspector_toggle.setIcon(QtGui.QIcon(glyph))
             self.inspector_toggle.setIconSize(QtCore.QSize(24,24))
-            personal.setToolTip('تنظیم عنوان، ظاهر و لوگو')
+            personal.setToolTip('تنظیم عنوان، اندازهٔ متن و رنگ‌بندی')
             personal.clicked.connect(self.open_personalization)
             header_row.addWidget(personal)
             outer.addWidget(header)
@@ -2326,8 +2366,17 @@ try:
         def apply_personalization(self):
             ui = self.preferences.ui
             title = ui['title']
-            self.heading.setText(f'Fast Viewshed  /  {APP_VERSION}' if title.startswith('دیدپذیری قطاعی — ورودی و خروجی Shapefile') else title)
+            caption = 'Fast Viewshed' if title.startswith('دیدپذیری قطاعی — ورودی و خروجی Shapefile') else title
             self.setStyleSheet(self.base_style + f"\nQWidget {{font-size:{ui['font_size']}px;}}\n" + studio_run_style(ui['accent']))
+            # Calculate elision after applying the saved font, including the
+            # very first launch. Leave room for the heading's styled margins.
+            from html import escape
+            self.heading.ensurePolished()
+            metrics = self.heading.fontMetrics()
+            self.heading.setText(metrics.elidedText(caption, QtCore.Qt.ElideRight, self.heading.maximumWidth() - 18))
+            self.heading.setAccessibleName(caption)
+            detail = f'{APP_NAME} · {APP_VERSION}' if caption == 'Fast Viewshed' else caption
+            self.heading.setToolTip('<span>' + escape(detail) + '</span>')
             self.map_view.apply_map_style(ui)
             self.image.setStyleSheet('background:#0b1c2c;border:1px solid #375d76;border-radius:8px;')
 
@@ -3163,8 +3212,16 @@ try:
                 event.accept()
 
     def fast_main():
+        def write_startup_report(filename, result):
+            # A diagnostic run cannot replace a previous report or any existing document.
+            output = Path(filename)
+            if output.suffix.lower() != '.json' or not output.is_absolute() or output.is_symlink():
+                raise ValueError('Invalid report destination')
+            with output.open('x', encoding='utf-8') as stream:
+                json.dump(result, stream, indent=2)
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
-        app.setApplicationName('FastSectorViewshed')
+        app.setApplicationName(APP_NAME)
+        app.setApplicationDisplayName(APP_NAME)
         app.setApplicationVersion(APP_VERSION)
         app.setFont(QtGui.QFont('Segoe UI', 10))
         icon = application_asset('aircraft.ico')
@@ -3172,7 +3229,7 @@ try:
             app.setWindowIcon(QtGui.QIcon(str(icon)))
         if os.name == 'nt':
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('FastViewshed.Desktop')
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
             app._desktop_mutex = ctypes.windll.kernel32.CreateMutexW(None, False, 'FastViewshed.Desktop.Running')
         guard = licensing.LicenseGuard() if licensing.LICENSING_REQUIRED else None
         license_payload = None
@@ -3183,7 +3240,7 @@ try:
                 dialog = ActivationDialog(guard, str(exc))
                 report_path = os.environ.get('FAST_VIEWSHED_SMOKE_REPORT')
                 if report_path:
-                    Path(report_path).write_text(json.dumps(dict(status='license_required', gui_visible=False, activation_required=True)), encoding='utf-8')
+                    write_startup_report(report_path, dict(status='license_required', gui_visible=False, activation_required=True))
                     QtCore.QTimer.singleShot(150, dialog.reject)
                 if dialog.exec() != QtWidgets.QDialog.Accepted:
                     return 0
@@ -3199,7 +3256,7 @@ try:
             window = FastWindow(preferences)
             if guard is not None:
                 enforce_runtime_license(window, guard)
-                window.license_label.setText('لایسنس فعال: ' + license_summary(license_payload))
+                window.show_license_status(license_payload)
             window._fast_app_reference = app
             app._startup_splash = splash
         except Exception:
@@ -3224,8 +3281,14 @@ try:
         if report_path:
 
             def report_ready():
-                report = dict(status='passed', executable=sys.executable, version=APP_VERSION, gui_visible=window.isVisible(), icon_loaded=not window.windowIcon().isNull(), offline_map_countries=255, offline_map_points=4255, map_features=window.map_view.boundary_count, highlighted_groups=len(window.primary_groups), combined_naming_controls=True, custom_map_import=True, password_protected_personalization=True, splash_shown=splash_was_shown, country_labels=len(window.map_view.country_labels), visible_country_labels=len(getattr(window.map_view, 'visible_country_labels', [])), professional_theme=True, license_required=licensing.LICENSING_REQUIRED, license_active=guard is not None)
-                Path(report_path).write_text(json.dumps(report, indent=2), encoding='utf-8')
+                report = dict(status='passed', version=APP_VERSION, gui_visible=window.isVisible(),
+                              icon_loaded=not window.windowIcon().isNull(), splash_shown=splash_was_shown,
+                              license_required=licensing.LICENSING_REQUIRED, license_active=guard is not None)
+                try:
+                    write_startup_report(report_path, report)
+                except (OSError, ValueError):
+                    app.exit(1)
+                    return
                 window.close()
             QtCore.QTimer.singleShot(1200, report_ready)
         return app.exec()

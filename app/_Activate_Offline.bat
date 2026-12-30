@@ -14,8 +14,14 @@ set "PATH=%SystemRoot%\System32;%SystemRoot%;%SystemRoot%\System32\Wbem;%SystemR
 if not exist "%SV_RUNTIME%\Scripts\activate.bat" exit /b 1
 call "%SV_RUNTIME%\Scripts\activate.bat"
 if errorlevel 1 exit /b 1
-set "GDAL_DATA=%SV_RUNTIME%\Library\share\gdal"
-set "PROJ_DATA=%SV_RUNTIME%\Library\share\proj"
+rem Always use this installed application's directory, even when invoked from
+rem another working folder. Windows ANSI environment readers otherwise replace
+rem non-Latin parent names in the bundled data paths with question marks.
+cd /d "%~dp0" || exit /b 1
+if not exist ".\runtime_offline\Library\share\proj\proj.db" exit /b 1
+if not exist ".\runtime_offline\Library\share\gdal\" exit /b 1
+set "GDAL_DATA=.\runtime_offline\Library\share\gdal"
+set "PROJ_DATA=.\runtime_offline\Library\share\proj"
 set "PROJ_LIB=%PROJ_DATA%"
 set "PROJ_NETWORK=OFF"
 exit /b 0

@@ -8,7 +8,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Collections.Generic;
 
-namespace Studio371 {
+namespace Studio {
     internal static class FullPayload {
         static int largest;
         static void Extract(string app) {
@@ -39,7 +39,10 @@ namespace Studio371 {
             Inventory.Record(app);
             var contents=Inventory.Read(app);
             foreach (var rel in contents.Keys) {
-                int length=54+1+"Backups".Length+1+"Removed-".Length+Product.Token().Length+1+rel.Length;
+                int prefix=0;
+                foreach(var name in new[]{"Removed-","Failed-","U370-","U371-","Return-",Product.Prefix})
+                    prefix=Math.Max(name.Length,prefix);
+                int length=54+1+"Backups".Length+1+prefix+Product.Token().Length+1+rel.Length;
                 largest=Math.Max(largest,length);
             }
             Product.Check(largest<260,"A Windows backup file path is too long.");
@@ -52,7 +55,7 @@ namespace Studio371 {
             var setup=Path.GetFullPath(args[0]);
             Product.LocalOnly(setup);
             Product.Check(Product.Hash(setup)==args[1],"Setup SHA256 mismatch.");
-            var stage=Assembly.LoadFile(setup).GetType("Studio371.Setup",true)
+            var stage=Assembly.LoadFile(setup).GetType("Studio.Setup",true)
                          .GetMethod("Stage",BindingFlags.Static|BindingFlags.NonPublic);
             Product.Check(stage!=null,"Missing setup stage method.");
             string parent=Path.GetFullPath(args[2]);

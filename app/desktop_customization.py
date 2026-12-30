@@ -16,8 +16,9 @@ import numpy as np
 from osgeo import gdal, ogr, osr
 from PySide6 import QtCore, QtGui, QtWidgets
 from professional_ui import MAP_DEFAULTS
+from studio_profile import display_settings, location, read_profile, save_profile, validate_admin
 
-DEFAULTS = dict(title='دیدپذیری قطاعی — ورودی و خروجی Shapefile', font_size=12,
+DEFAULTS = dict(title='Fast Viewshed', font_size=12,
                 **MAP_DEFAULTS, logo='')
 REQUIRE_EMBEDDED_LOGO = True  # Enabled in locally built private distributions.
 
@@ -69,31 +70,18 @@ class Preferences:
         self.branding_folder = Path(branding_folder) if branding_folder is not None else Path(__file__).resolve().parent / 'Branding'
         self.folder = Path(folder or os.environ.get('FAST_VIEWSHED_PROFILE') or
                            (Path(QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.GenericDataLocation)) / 'FastViewshed'))
-        self.path = self.folder / 'desktop_settings.json'
-        self.data = {}
-        if self.path.exists():
-            # Do not treat damaged password settings as an unconfigured account.
-            self.data = json.loads(self.path.read_text(encoding='utf-8'))
-            if not isinstance(self.data, dict):
-                raise ValueError('فایل تنظیمات شخصی معتبر نیست.')
+        self.path = location(self.folder)
+        inherited = location(self.folder, inherit=folder is None)
+        self.data = read_profile(inherited)
         default_admin = Path(__file__).parent / 'assets' / 'admin_default.json'
         if not self.configured and default_admin.is_file():
-            self.data['admin'] = json.loads(default_admin.read_text(encoding='utf-8'))
+            self.data['admin'] = validate_admin(json.loads(default_admin.read_text(encoding='utf-8-sig')))
             self.save()
         self.failures = 0
         self.locked_until = 0
 
     def save(self):
-        self.folder.mkdir(parents=True, exist_ok=True)
-        fd, name = tempfile.mkstemp(prefix='settings_', suffix='.tmp', dir=self.folder)
-        try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as out:
-                json.dump(self.data, out, ensure_ascii=False, indent=2)
-            os.chmod(name, 0o600)
-            os.replace(name, self.path)
-        finally:
-            if os.path.exists(name):
-                os.unlink(name)
+        save_profile(self.path, self.data)
 
     @property
     def configured(self):
@@ -103,9 +91,11 @@ class Preferences:
         if len(password) < 5:
             raise ValueError('رمز حداقل ۵ نویسه داشته باشد.')
         salt = secrets.token_bytes(32)
-        self.data['admin'] = dict(salt=salt.hex(), iterations=600000,
-                                  hash=hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 600000).hex())
-        self.save()
+        record = dict(salt=salt.hex(), iterations=600000,
+                      hash=hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 600000).hex())
+        updated = {**self.data, 'admin': record}
+        save_profile(self.path, updated)
+        self.data = updated
 
     def verify(self, password):
         if time.monotonic() < self.locked_until:
@@ -130,7 +120,7 @@ class Preferences:
 
     @property
     def ui(self):
-        ui = {**DEFAULTS, **self.data.get('ui', {})}
+        ui = display_settings(DEFAULTS, self.data.get('ui', {}))
         for key, previous in dict(accent='#146e87', map_line='#7c97a6',
                                   map_fill='#fafcfd', map_background='#eaf2f6').items():
             if ui.get(key) == previous:
@@ -383,21 +373,66 @@ class PersonalizationDialog(QtWidgets.QDialog):
     def __init__(self, preferences, parent=None):
         super().__init__(parent)
         self.preferences = preferences
-        self.setWindowTitle('شخصی‌سازی رابط — مدیر')
+        from professional_ui import STYLE
+        self.setWindowTitle('ظاهر برنامه  •  Fast Viewshed Studio Ultra')
         self.setLayoutDirection(QtCore.Qt.RightToLeft)
-        self.resize(500, 400)
-        form = QtWidgets.QFormLayout(self)
+        self.setStyleSheet(STYLE + '''
+            QDialog {background:#0b1929}
+            QDialog QLabel {color:#dbecf4}
+            QDialog QLineEdit, QDialog QSpinBox, QDialog QPushButton {padding:4px 9px;min-height:23px}
+            QScrollArea, QWidget#appearanceFields {background:#0b1929; border:0}
+            QDialog QPushButton#apply {background:#83e0cf;color:#092133;border:1px solid #94ebdc;font-weight:600}
+            QDialog QPushButton#apply:hover {background:#abf6e7}
+            QDialog QPushButton:focus {border:2px solid #f6be67}
+        ''')
+        screen = self.screen().availableGeometry()
+        self.resize(min(568, screen.width()-28), min(540, screen.height()-72))
+        panel = QtWidgets.QVBoxLayout(self)
+        panel.setContentsMargins(18, 14, 18, 14)
+        panel.setSpacing(12)
+        scroll = QtWidgets.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+        fields = QtWidgets.QWidget()
+        fields.setObjectName('appearanceFields')
+        form = QtWidgets.QFormLayout(fields)
+        form.setRowWrapPolicy(QtWidgets.QFormLayout.WrapLongRows)
+        form.setContentsMargins(4, 1, 4, 2)
+        scroll.setWidget(fields)
+        panel.addWidget(scroll, 1)
+        form.setVerticalSpacing(8)
+        form.setHorizontalSpacing(20)
+        header = QtWidgets.QLabel('ظاهر محیط کار')
+        header.setStyleSheet('font-size:17px; font-weight:600; color:#83e0cf;')
+        panel.insertWidget(0, header)
         ui = preferences.ui
         self.title = QtWidgets.QLineEdit(ui['title'])
+        self.title.setMaxLength(160)
         self.font_size = QtWidgets.QSpinBox()
         self.font_size.setRange(11, 20)
         self.font_size.setValue(ui['font_size'])
-        form.addRow('عنوان برنامه', self.title)
+        form.addRow('عنوان نوار بالا', self.title)
         form.addRow('اندازهٔ متن', self.font_size)
+        def swatch(button):
+            image = QtGui.QPixmap(44, 28)
+            image.fill(QtCore.Qt.transparent)
+            brush = QtGui.QPainter(image)
+            brush.setRenderHint(QtGui.QPainter.Antialiasing)
+            brush.setPen(QtGui.QPen(QtGui.QColor('#8fa9b7'), 2))
+            brush.setBrush(QtGui.QColor(button.text()))
+            brush.drawRoundedRect(1, 1, 42, 26, 6, 6)
+            brush.end()
+            button.setIcon(QtGui.QIcon(image))
+            button.setIconSize(QtCore.QSize(22, 14))
+
+        self.swatch = swatch
         self.colors = {}
         for key, label in [('accent', 'رنگ اصلی'), ('map_line', 'رنگ خطوط نقشه'),
                            ('map_fill', 'رنگ داخل محدوده‌ها'), ('map_background', 'رنگ پس‌زمینهٔ نقشه')]:
             button = QtWidgets.QPushButton(ui[key])
+            button.setAccessibleName(label)
+            swatch(button)
+            button.setLayoutDirection(QtCore.Qt.LeftToRight)
             button.clicked.connect(lambda checked=False, k=key: self.choose_color(k))
             self.colors[key] = button
             form.addRow(label, button)
@@ -408,11 +443,13 @@ class PersonalizationDialog(QtWidgets.QDialog):
         logo = QtWidgets.QPushButton('انتخاب لوگوی همراه برنامه…')
         self.logo_button = logo
         if preferences.logo_locked:
-            self.logo_label.setText('لوگوی ثابت داخل برنامه')
-            logo.setText('لوگوی این نسخه ثابت است 🔒')
+            self.logo_label.setText('تصویر انتخابی مالک')
+            logo.setParent(self)
             logo.setEnabled(False)
-        logo.clicked.connect(self.choose_logo)
-        form.addRow(logo)
+            logo.hide()
+        else:
+            logo.clicked.connect(self.choose_logo)
+            form.addRow(logo)
         self.new_password = QtWidgets.QLineEdit()
         self.new_password.setEchoMode(QtWidgets.QLineEdit.Password)
         self.new_password.setPlaceholderText('برای حفظ رمز فعلی خالی بگذارید')
@@ -420,18 +457,22 @@ class PersonalizationDialog(QtWidgets.QDialog):
         self.confirm_password.setEchoMode(QtWidgets.QLineEdit.Password)
         form.addRow('رمز جدید مدیر (حداقل ۵ نویسه)', self.new_password)
         form.addRow('تکرار رمز جدید', self.confirm_password)
-        note = QtWidgets.QLabel('لوگوی این نسخه داخل برنامه قرار دارد و در این بخش قابل تعویض نیست.' if preferences.logo_locked else 'لوگو در پوشهٔ Branding کنار برنامه ذخیره می‌شود و از اجرای بعد در صفحهٔ شروع دیده می‌شود. برای انتقال، کل پوشهٔ برنامه را کپی کنید. رمز فقط از بخش شخصی‌سازی داخل برنامه محافظت می‌کند، نه از دسترسی مستقیم به فایل‌ها.')
+        note = QtWidgets.QLabel('لوگوی صفحهٔ شروع در ابزار ساخت مالک انتخاب می‌شود. آیکون برنامه ثابت است.' if preferences.logo_locked else 'لوگو در پوشهٔ Branding کنار برنامه ذخیره می‌شود و از اجرای بعد در صفحهٔ شروع دیده می‌شود. برای انتقال، کل پوشهٔ برنامه را کپی کنید. رمز فقط از بخش شخصی‌سازی داخل برنامه محافظت می‌کند، نه از دسترسی مستقیم به فایل‌ها.')
         note.setWordWrap(True)
         form.addRow(note)
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel)
+        buttons.button(QtWidgets.QDialogButtonBox.Save).setText('ذخیره')
+        buttons.button(QtWidgets.QDialogButtonBox.Save).setObjectName('apply')
+        buttons.button(QtWidgets.QDialogButtonBox.Cancel).setText('انصراف')
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        form.addRow(buttons)
+        panel.addWidget(buttons)
 
     def choose_color(self, key):
         color = QtWidgets.QColorDialog.getColor(QtGui.QColor(self.colors[key].text()), self)
         if color.isValid():
             self.colors[key].setText(color.name())
+            self.swatch(self.colors[key])
 
     def choose_logo(self):
         if self.preferences.logo_locked:
@@ -446,43 +487,29 @@ class PersonalizationDialog(QtWidgets.QDialog):
 
     def accept(self):
         password = self.new_password.text()
-        if password and (len(password) < 5 or password != self.confirm_password.text()):
+        if (password or self.confirm_password.text()) and (len(password) < 5 or password != self.confirm_password.text()):
             QtWidgets.QMessageBox.warning(self, 'رمز مدیر', 'رمز حداقل ۵ نویسه باشد و تکرار آن یکسان باشد.')
             return
+        previous = self.preferences.data
         try:
             logo = self.preferences.install_brand_logo(self.new_logo) if self.new_logo else self.logo_path
-            self.preferences.data['ui'] = dict(title=self.title.text().strip() or DEFAULTS['title'],
+            selected = dict(title=self.title.text().strip() or DEFAULTS['title'],
                 font_size=self.font_size.value(), logo=logo, **{k: b.text() for k, b in self.colors.items()})
+            self.preferences.data = dict(previous, ui=selected)
             if password:
                 self.preferences.set_password(password)
             else:
                 self.preferences.save()
-        except (OSError, ValueError) as exc:
-            QtWidgets.QMessageBox.warning(self, 'ذخیرهٔ تنظیمات', str(exc))
+        except (OSError, ValueError, RecursionError):
+            # A later successful save must not include changes from a failed attempt.
+            self.preferences.data = previous
+            QtWidgets.QMessageBox.warning(self, 'ذخیرهٔ تنظیمات',
+                'تنظیمات قبلی حفظ شد. فضای خالی و اجازهٔ نوشتن در پوشهٔ تنظیمات را بررسی کنید.')
             return
         super().accept()
 
 
 def create_splash(preferences, default_logo=None):
-    image = QtGui.QPixmap(620, 370)
-    image.fill(QtGui.QColor('#102b40'))
-    painter = QtGui.QPainter(image)
-    painter.setRenderHint(QtGui.QPainter.Antialiasing)
-    logo = preferences.ui['logo'] or default_logo
-    pixmap = QtGui.QPixmap()
-    if preferences.logo_locked:
-        pixmap.loadFromData(preferences.embedded_logo)
-    elif logo and Path(logo).is_file():
-        pixmap.load(str(logo))
-    if not pixmap.isNull():
-        pixmap = pixmap.scaled(250, 230, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
-        painter.drawPixmap((620 - pixmap.width()) // 2, 18 + (230 - pixmap.height()) // 2, pixmap)
-    painter.setPen(QtGui.QColor('white'))
-    painter.setFont(QtGui.QFont('Segoe UI', 21, QtGui.QFont.Bold))
-    painter.drawText(QtCore.QRect(15, 245, 590, 45), QtCore.Qt.AlignCenter, 'Fast Viewshed 3.5')
-    painter.setFont(QtGui.QFont('Tahoma', 11))
-    painter.drawText(QtCore.QRect(15, 300, 590, 40), QtCore.Qt.AlignCenter, 'در حال آماده‌سازی برنامه…')
-    painter.end()
-    splash = QtWidgets.QSplashScreen(image)
-    splash.setWindowFlag(QtCore.Qt.WindowStaysOnTopHint)
-    return splash
+    """Compatibility entry point. Use the same opening as the installed program."""
+    from studio_splash import create_splash as opening
+    return opening(preferences, default_logo, QtWidgets.QApplication.applicationVersion() or '3.7.2')

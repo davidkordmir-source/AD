@@ -5,9 +5,9 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Studio371 {
+namespace Studio {
     internal static class Inventory {
-        const string FileName = ".fvs371-files";
+        const string FileName = ".fvs-files";
         // Capture the exact installed bytes after conda-unpack. Files added
         // or changed later remain in Backups on uninstall.
         public static void Record(string folder) {
@@ -52,14 +52,14 @@ namespace Studio371 {
             Product.Check(known["runtime_win64.zip"] == Product.RuntimeHash, "Wrong runtime.");
         }
         public static string Uninstall(Store store, Action<string> unregister, Action<string> reregister) {
-            Product.Check(Store.Owned(store.App), "No managed 3.7.1 installation was found.");
+            Product.Check(Store.Owned(store.App), "No managed 3.7.2 installation was found.");
             Product.NoLinks(store.App);
             var known = Read(store.App);
             var hold = store.BackupPath("Removed-");
-            Directory.Move(store.App, hold);
+            Product.MoveFolder(store.App, hold);
             try { unregister(store.App); }
             catch {
-                Directory.Move(hold, store.App);
+                Product.MoveFolder(hold, store.App);
                 reregister(store.App);
                 throw;
             }

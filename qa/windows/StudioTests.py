@@ -304,6 +304,22 @@ def account(root, prefs):
                 preview(window.header, 'Header-940')
             assert window.thread is None and window.map_thread is None and window.detail_thread is None
             assert not window.workflow.active
+        before = prefs.data
+        extended = ('محیط کار کاربر ' * 10).strip()
+        prefs.data = dict(before, ui=dict(before['ui'], title=extended, font_size=20))
+        try:
+            window.apply_personalization()
+            preview(window.header, 'Header-large')
+            heading = window.heading
+            assert heading.accessibleName() == extended and '…' in heading.text()
+            assert heading.fontMetrics().horizontalAdvance(heading.text()) <= heading.contentsRect().width()
+            assert window.header.rect().contains(window.license_management.geometry())
+            assert window.license_management.width() >= window.license_management.sizeHint().width()
+        finally:
+            prefs.data = before
+            window.apply_personalization()
+            app.processEvents()
+        print('PASS long caption, maximum font, narrow-width commands and visible license controls')
     assert window.license_management.menu().actions()[0] == window.license_deactivate_action
     use_menu(window, guard, False)
     assert guard.check() == active and window.centralWidget().isEnabled()

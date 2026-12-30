@@ -38,8 +38,8 @@
       "size": 25947
     },
     "app/FastViewshed_GUI.py": {
-      "sha256": "1395f0aed0edd640fed5fa09d20ef9038dbfc93927cfbfc1c5a999b11aa67734",
-      "size": 188700
+      "sha256": "cdf5e8189f8d87e8222d2f5eb3945bb6600b4867828bfccb1d7eed1d71be6488",
+      "size": 189103
     },
     "app/Install_Fast_Viewshed.bat": {
       "sha256": "abaa0731986d328116279169f1322a5abda67e5c036dfc79b4dd98f79482abd9",
@@ -174,7 +174,7 @@
       "size": 2809
     },
     "packaging/windows/FastViewshedLauncher.cs": {
-      "sha256": "ea28889992b03dc0d77733e67ef33f69790a55ab958de3baefd6ac8144090872",
+      "sha256": "af57a9a155997a51d2d568f0c0e810622edfb74ddcd3665534e928996ae24022",
       "size": 12972
     },
     "packaging/windows/Inventory.cs": {
@@ -258,16 +258,16 @@
       "size": 12011
     },
     "qa/windows/SetupUiTests.cs": {
-      "sha256": "debf943b92fc88a920985fbf94c8a499d9f6ab2abc88a3a301883206e22046ce",
-      "size": 5351
+      "sha256": "f8a9584ff6a734dd7bb29799ca433f86147f97585a58ca7092f0566ecd7c3308",
+      "size": 6590
     },
     "qa/windows/SplashTest.py": {
       "sha256": "8339bb8cde6d3376ee2385ec11eb828506d0b10bb5c8c853e5342aa3fa66942f",
       "size": 6734
     },
     "qa/windows/StudioTests.py": {
-      "sha256": "c1916b681b8c6c294df46faae41126ddae4a3b195c75353e286666dd430a845c",
-      "size": 17020
+      "sha256": "ed1f50cf3d636cb7884ff46da940ce7073cf62afcd20af3fad36bfd6388ba652",
+      "size": 17949
     },
     "qa/windows/Test-Windows.ps1": {
       "sha256": "b0a543b4078c6b3482a9da0ad0fd77c9cef93a519f10b8cf1a1f360ab7bde2e7",

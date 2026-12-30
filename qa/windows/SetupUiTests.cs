@@ -47,6 +47,24 @@ internal static class SetupUiTests {
                 Check(form.GetType().FullName=="Studio.Wizard" && Read<int>(form,"page")==0,"Wizard not ready");
                 Application.Idle-=ready;
                 stage=2;
+                var field=form.GetType().GetField("InstallAction",Member);
+                var install=(Func<string,Action<int,string>,string>)field.GetValue(form);
+                Func<string,Action<int,string>,string> observe=delegate(string location,Action<int,string> progress) {
+                    try { return install(location,progress); }
+                    catch(Exception issue) {
+                        // No user strings or paths. Surface only the native status
+                        // and method names from our own binary on disposable hosts.
+                        var cause=issue.GetBaseException();
+                        Console.WriteLine("FVS-UI-CAUSE "+cause.GetType().Name+" "+cause.HResult.ToString("X8"));
+                        foreach(var frame in new StackTrace(issue,false).GetFrames() ?? new StackFrame[0]) {
+                            var method=frame.GetMethod();
+                            if(method!=null && method.DeclaringType!=null && method.DeclaringType.Assembly==exe)
+                                Console.WriteLine("FVS-UI-FRAME "+method.Name);
+                        }
+                        throw;
+                    }
+                };
+                field.SetValue(form,observe);
                 if(args.Length==4) {
                     string parent=Path.GetFullPath(args[3]);
                     string home=Path.Combine(parent,"FVSStudio");

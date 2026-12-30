@@ -2367,9 +2367,16 @@ try:
             ui = self.preferences.ui
             title = ui['title']
             caption = 'Fast Viewshed' if title.startswith('دیدپذیری قطاعی — ورودی و خروجی Shapefile') else title
-            self.heading.setText(self.heading.fontMetrics().elidedText(caption, QtCore.Qt.ElideRight, 210))
-            self.heading.setToolTip(f'{APP_NAME} · {APP_VERSION}' if caption == 'Fast Viewshed' else caption)
             self.setStyleSheet(self.base_style + f"\nQWidget {{font-size:{ui['font_size']}px;}}\n" + studio_run_style(ui['accent']))
+            # Calculate elision after applying the saved font, including the
+            # very first launch. Leave room for the heading's styled margins.
+            from html import escape
+            self.heading.ensurePolished()
+            metrics = self.heading.fontMetrics()
+            self.heading.setText(metrics.elidedText(caption, QtCore.Qt.ElideRight, self.heading.maximumWidth() - 18))
+            self.heading.setAccessibleName(caption)
+            detail = f'{APP_NAME} · {APP_VERSION}' if caption == 'Fast Viewshed' else caption
+            self.heading.setToolTip('<span>' + escape(detail) + '</span>')
             self.map_view.apply_map_style(ui)
             self.image.setStyleSheet('background:#0b1c2c;border:1px solid #375d76;border-radius:8px;')
 

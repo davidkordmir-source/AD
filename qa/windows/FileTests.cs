@@ -6,7 +6,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Collections.Generic;
 
-namespace Studio370 {
+namespace Studio371 {
     internal static class FileTests {
         static int passed;
         static void Assert(bool condition,string test) {
@@ -46,7 +46,7 @@ namespace Studio370 {
             Assert(Throws(()=>AttemptArchive(invalid,"../escaped")) && !File.Exists(Path.Combine(root,"escaped")),
                    "no archive traversal");
             Assert(Throws(()=>AttemptArchive(invalid,"abc.txt","ABC.txt")), "case aliases rejected");
-            var directory=Path.Combine(root,"برنامه آزمایشی","FVS370");
+            var directory=Path.Combine(root,"برنامه آزمایشی","FVS371");
             var store=new Store(directory);
             using (store.Lock()) {
                 string earlier=Path.Combine(Path.GetDirectoryName(directory),"FastViewshed");
@@ -143,7 +143,7 @@ namespace Studio370 {
             Console.WriteLine("File tests passed: "+passed);
         }
         public static int Main(string[] args) {
-            string temp=Path.Combine(Path.GetTempPath(),"FVS370-FileTests-"+Guid.NewGuid().ToString("N"));
+            string temp=Path.Combine(Path.GetTempPath(),"FVS371-FileTests-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(temp);
             try { Run(temp,args.Length==1 ? args[0] : null); return 0; }
             finally { Product.CleanTemporary(temp); }

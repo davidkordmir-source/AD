@@ -1,6 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
-set "FAST_VIEWSHED_PROFILE=%APPDATA%\FastViewshedStudio\3.7.0"
+set "FAST_VIEWSHED_PROFILE=%APPDATA%\FastViewshedStudio\3.7.1"
 cd /d "%~dp0"
 call "%~dp0Install_Fast_Viewshed.bat" --quiet
 if errorlevel 1 goto failed

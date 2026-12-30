@@ -4,7 +4,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Windows.Forms;
 
-namespace Studio370 {
+namespace Studio371 {
     internal static class Setup {
         static Stream Resource(string name,string expected) {
             var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
@@ -33,25 +33,24 @@ namespace Studio370 {
                 Product.Hash(Path.Combine(dir,"desktop_customization.py"))==Pins.Brand &&
                 Product.Hash(Path.Combine(dir,"FastViewshed_GUI.py"))==Pins.Gui &&
                 Product.Hash(Path.Combine(dir,"professional_ui.py"))==Pins.Ui &&
-                File.ReadAllText(Path.Combine(dir,"VERSION.txt")).Trim()=="3.7.0",
+                File.ReadAllText(Path.Combine(dir,"VERSION.txt")).Trim()=="3.7.1",
                 "The versioned application files do not match.");
             Store.Mark(dir);
         }
         static void Verify() {
-            string root=Path.Combine(Path.GetTempPath(),"FVS370-check-"+Guid.NewGuid().ToString("N"));
+            string root=Path.Combine(Path.GetTempPath(),"FVS371-check-"+Guid.NewGuid().ToString("N"));
             Product.LocalOnly(root);
             Directory.CreateDirectory(root);
             try {
                 Stage(root);
                 Product.Check(Store.Owned(root),"Incomplete payload.");
-                Console.WriteLine("PASS 3.7.0 x64 package: verified all resources and extracted the application. No Windows installation or activation performed.");
+                Console.WriteLine("PASS 3.7.1 x64 package: verified all resources and extracted the application. No Windows installation or activation performed.");
             } finally { Product.CleanTemporary(root); }
         }
-        static string Install(Action<int,string> progress) {
+        static string Install(string selectedRoot,Action<int,string> progress) {
             Product.RequireHost();
-            var store=new Store(Product.Root);
-            Product.Check(store.Home.Length <= 54 && store.Home.IndexOfAny(new char[]{'%','!','\r','\n'})<0,
-                "This Windows profile path is too long or contains characters incompatible with the offline runtime. No files replaced.");
+            Platform.Preflight(selectedRoot,Platform.ExistingRoot());
+            var store=new Store(selectedRoot);
             string saved=null;
             using (store.Lock()) {
                 Platform.CheckNotRunning();
@@ -65,19 +64,18 @@ namespace Studio370 {
                     if (!Directory.Exists(store.App)) saved=Platform.SnapshotPrevious(store);
                     Platform.CheckNotRunning();
                     var old=store.Apply(staging, app => {
-                        progress(43,"آماده‌سازی آفلاین Python، GDAL و Qt ممکن است چند دقیقه طول بکشد.");
+                        progress(43,"آماده‌سازی محیط آفلاین ممکن است چند دقیقه طول بکشد.");
                         Platform.Initialize(app);
                         progress(82,"ثبت فهرست فایل‌ها برای بازگردانی و حذف ایمن");
                         Inventory.Record(app);
                     }, app => {
-                        progress(95,"ثبت در Start و تنظیمات ویندوز و ساخت فایل اجرایی دسکتاپ");
+                        progress(95,"ثبت در فهرست برنامه‌ها و ساخت فایل اجرایی دسکتاپ");
                         Platform.Register(app);
                     });
                     if (old!=null) saved=old;
                 } finally { Product.CleanTemporary(staging); }
             }
-            return "نصب نسخهٔ ۳٫۷٫۰ انجام شد. برنامه را از Start یا فایل اجرایی روی دسکتاپ باز کنید.\r\n"+store.App+
-                   (saved==null ? "" : "\r\nپشتیبان:\r\n"+saved);
+            return saved;
         }
         [STAThread] static int Main(string[] args) {
             bool cli=args.Length>0;
@@ -86,15 +84,19 @@ namespace Studio370 {
                 Product.RequireHost();
                 if (cli) {
                     Product.Check(args.Length==1 && args[0]=="--quiet","Valid options: --verify or --quiet.");
-                    Install(delegate {});
+                    Install(Platform.ExistingRoot()??Product.Root,delegate {});
                 } else {
+                    Wizard.EnableDpi();
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
-                    var form=new Wizard(false,Path.Combine(Product.Root,"App"));
-                    form.StartButton.Click+=delegate {
-                        form.Begin(()=>Install(form.Report));
-                    };
-                    Application.Run(form);
+                    var registered=Platform.ExistingRoot();
+                    using(var form=new Wizard(registered??Product.Root,registered!=null)) {
+                        form.InstallAction=delegate(string location,Action<int,string> progress) {
+                            return Install(location,progress);
+                        };
+                        Application.Run(form);
+                        return form.Result;
+                    }
                 }
                 return 0;
             } catch (Exception ex) {

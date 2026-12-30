@@ -10,6 +10,8 @@ __pycache__/
 *.7z
 *.fvlicense
 *.fvrequest
+*.saved
+*.p12
 *.dpapi
 *.pfx
 *.pem
@@ -32,3 +34,6 @@ Build/
 Payload/
 Tools/**/obj/
 *.partial
+Builds/
+FVS-Boot-*/
+Dependencies/runtime_win64.zip

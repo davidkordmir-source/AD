@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Windows.Forms;
 
-namespace Studio370 {
+namespace Studio371 {
     static class Maintenance {
         [STAThread] static int Main(string[] args) {
             bool quiet = Array.IndexOf(args, "--quiet") >= 0;
@@ -11,12 +11,14 @@ namespace Studio370 {
                 Product.Check((args.Length == 1 || (args.Length == 2 && args[1] == "--quiet"))
                      && (args[0] == "--uninstall" || args[0] == "--restore"), "Choose Restore or Uninstall.");
                 bool restore = args[0] == "--restore";
-                var store = new Store(Product.Root);
+                string selected = Platform.ExistingRoot();
+                Product.Check(selected!=null, "نسخهٔ نصب‌شدهٔ معتبر پیدا نشد.");
+                var store = new Store(selected);
                 using (store.Lock()) {
                     Platform.CheckNotRunning();
                     store.Recover();
-                    var message = restore ? "Restore the last backed-up installation of 3.7.0?\r\nThe current copy will also be saved."
-                        : "Remove 3.7.0 for this user?\r\nPrevious versions, saved work, preferences and licenses will remain.";
+                    var message = restore ? "نسخهٔ پشتیبان قبلی بازیابی شود؟ از نصب فعلی هم پشتیبان گرفته می‌شود."
+                        : "این نسخه برای کاربر جاری حذف شود؟ مجوز، پرونده‌های کاربر و نسخه‌های قبلی حفظ می‌شوند.";
                     if (!quiet && MessageBox.Show(message, Product.Name, MessageBoxButtons.YesNo,
                           MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 2;
                     string saved;
@@ -27,8 +29,8 @@ namespace Studio370 {
                     } else {
                         saved = Inventory.Uninstall(store, Platform.Unregister, Platform.Register);
                     }
-                    if (!quiet) MessageBox.Show((restore ? "Restored." : "Uninstalled.") +
-                        (saved == null ? "" : "\r\nRetained files:\r\n" + saved), Product.Name);
+                    if (!quiet) MessageBox.Show((restore ? "بازیابی انجام شد." : "برنامه حذف شد.") +
+                        (saved == null ? "" : "\r\nفایل‌های حفظ‌شده\r\n" + saved), Product.Name);
                 }
                 return 0;
             } catch (Exception ex) {

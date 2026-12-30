@@ -22,7 +22,7 @@ def main():
     import professional_ui
     import FastViewshed_GUI as gui
 
-    if gui.APP_VERSION != "3.7.0" or not hasattr(professional_ui, "UltraStudio"):
+    if gui.APP_VERSION != "3.7.1" or not hasattr(professional_ui, "UltraStudio"):
         raise RuntimeError("Incorrect application payload")
     if not licensing.LICENSING_REQUIRED or not desktop_customization.REQUIRE_EMBEDDED_LOGO:
         raise RuntimeError("The application is not the licensed distribution")
@@ -32,11 +32,11 @@ def main():
         raise RuntimeError("The launcher is missing the expected public verification data")
     if QtGui.QImage.fromData(app_resources.launcher_resource(101)).isNull():
         raise RuntimeError("Missing or unreadable launcher branding")
-    if json.loads((ROOT / "BUILD.json").read_bytes())["startup"] == "owner-3.6.15":
+    if json.loads((ROOT / "BUILD.json").read_bytes())["startup"] == "studio-3.7.1":
         from studio_splash import create_splash
         if not callable(create_splash):
             raise RuntimeError("Missing owner startup function")
-    print("3.7.0 x64 offline package preflight passed. No license was activated.")
+    print("3.7.1 x64 offline package preflight passed. No license was activated.")
 
 
 if __name__ == "__main__":

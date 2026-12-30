@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
-namespace Studio370 {
+namespace Studio371 {
     internal static class DesktopTests {
         static int checks;
         static Dictionary<string,object> record;
@@ -27,7 +27,7 @@ namespace Studio370 {
             string file=Path.Combine(app,"FastViewshed.exe");
             using(var data=source.GetManifestResourceStream("Launcher"))
             using(var dst=File.Open(file,FileMode.Create,FileAccess.Write)) data.CopyTo(dst);
-            File.Delete(Path.Combine(app,".fvs370-files"));
+            File.Delete(Path.Combine(app,".fvs371-files"));
             Inventory.Record(app);
         }
         static bool Binding(string local,string exe,string app) {
@@ -35,6 +35,12 @@ namespace Studio370 {
             var resolve=asm.GetType("FastViewshedLauncher",true).GetMethod("ResolveInstallation",
                 BindingFlags.NonPublic|BindingFlags.Static);
             return String.Equals((string)resolve.Invoke(null,new object[]{local,exe}),app,StringComparison.OrdinalIgnoreCase);
+        }
+        static bool CustomBinding(string exe,string app) {
+            var asm=Assembly.Load(File.ReadAllBytes(exe));
+            var method=asm.GetType("FastViewshedLauncher",true).GetMethod("ResolveAt",
+                BindingFlags.NonPublic|BindingFlags.Static);
+            return String.Equals((string)method.Invoke(null,new object[]{app,exe}),app,StringComparison.OrdinalIgnoreCase);
         }
         static void VerifyPe(string path) {
             byte[] bytes=File.ReadAllBytes(path);
@@ -51,8 +57,8 @@ namespace Studio370 {
             string home=Path.Combine(scratch,"shell-"+Guid.NewGuid().ToString("N").Substring(0,12));
             Product.Check(!Directory.Exists(home) && home.Length<102,"Choose an unused short temporary path");
             string local=Path.Combine(home,"Local");
-            string standard=Path.Combine(local,"Programs","FVS370");
-            string app=Path.Combine(standard.Length<=54?standard:Path.Combine(local,"FVS370"),"App");
+            string standard=Path.Combine(local,"Programs","FVS371");
+            string app=Path.Combine(standard.Length<=54?standard:Path.Combine(local,"FVS371"),"App");
             string desktop=Path.Combine(home,"DesktopFixture");
             string menu=Path.Combine(home,"StartFixture");
             string primary=Path.Combine(desktop,Product.Name+".exe");
@@ -63,7 +69,7 @@ namespace Studio370 {
             var installer=Source(args[1],args[2]);
             Directory.CreateDirectory(app);
             try {
-                installer.GetType("Studio370.Setup",true).GetMethod("Stage",BindingFlags.NonPublic|BindingFlags.Static)
+                installer.GetType("Studio371.Setup",true).GetMethod("Stage",BindingFlags.NonPublic|BindingFlags.Static)
                     .Invoke(null,new object[]{app});
                 Inventory.Record(app);
                 var exe=Path.Combine(app,"FastViewshed.exe");
@@ -72,7 +78,7 @@ namespace Studio370 {
                 var remove=new Action(delegate {Platform.UnregisterAt(app,menu,desktop,record,Save);});
                 add();
                 Expect(File.Exists(start) && File.Exists(recovery),"Start application and maintenance entries");
-                Expect(record!=null && (string)record["DisplayName"]==Product.Name && (string)record["DisplayVersion"]=="3.7.0"
+                Expect(record!=null && (string)record["DisplayName"]==Product.Name && (string)record["DisplayVersion"]=="3.7.1"
                     && (string)record["InstallLocation"]==app && (string)record["DisplayIcon"]==exe
                     && ((string)record["UninstallString"]).Contains("Manage.ps1") && ((string)record["QuietUninstallString"]).EndsWith(" -Quiet"),
                     "Installed apps metadata captured in memory");
@@ -81,6 +87,15 @@ namespace Studio370 {
                 VerifyPe(primary);
                 Expect(Binding(local,primary,app) && Binding(local,exe,app),"both real entry points resolve the verified installed application");
                 Expect(Refused(delegate{Binding(Path.Combine(home,"absent"),primary,app);}),"a missing installation is refused");
+                Expect(CustomBinding(primary,(string)record["InstallLocation"]),"registration path and verified desktop entry agree");
+                Expect(Refused(delegate{CustomBinding(primary,desktop);}),"desktop itself cannot act as an installation");
+                string otherLocation=Path.Combine(home,"Chosen","FVS371","App");
+                Directory.CreateDirectory(Path.GetDirectoryName(otherLocation));
+                Directory.Move(app,otherLocation);
+                try {
+                    Expect(CustomBinding(primary,otherLocation),"custom local directory uses the same installed launcher");
+                    Expect(Refused(delegate{Binding(local,primary,app);}),"a stale default location is refused");
+                } finally {Directory.Move(otherLocation,app);}
                 File.WriteAllText(Path.Combine(desktop,"Run_Fast_Viewshed.bat"),"test sentinel only");
                 Expect(Binding(local,primary,app),"neighboring desktop files do not control the installation path");
                 File.WriteAllText(foreignLink,"preserve");

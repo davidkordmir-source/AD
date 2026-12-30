@@ -8,7 +8,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Collections.Generic;
 
-namespace Studio370 {
+namespace Studio371 {
     internal static class FullPayload {
         static int largest;
         static void Extract(string app) {
@@ -52,7 +52,7 @@ namespace Studio370 {
             var setup=Path.GetFullPath(args[0]);
             Product.LocalOnly(setup);
             Product.Check(Product.Hash(setup)==args[1],"Setup SHA256 mismatch.");
-            var stage=Assembly.LoadFile(setup).GetType("Studio370.Setup",true)
+            var stage=Assembly.LoadFile(setup).GetType("Studio371.Setup",true)
                          .GetMethod("Stage",BindingFlags.Static|BindingFlags.NonPublic);
             Product.Check(stage!=null,"Missing setup stage method.");
             string parent=Path.GetFullPath(args[2]);

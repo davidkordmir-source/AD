@@ -420,14 +420,6 @@
       "sha256": "8faf6f99e98cf56b0372bc15356c122936ec4e329a9ed350b6d1758d43ed965c",
       "size": 798
     },
-    "assets/aircraft.ico": {
-      "sha256": "1d08a5ad7aca359f1613f9267758c3fa474f61e300fb04bf6c784d7ad0205be9",
-      "size": 133413
-    },
-    "assets/aircraft.png": {
-      "sha256": "83f7c8e6624b1c7142957abc86ffb944db3e48d5f75f39c5803f9851a36562c5",
-      "size": 1458365
-    },
     "assets/default_map/SOURCE.txt": {
       "sha256": "ac2066c6a00a4928e9fca0b5ac76421fb2b911542c535699e03db646cb88d062",
       "size": 180
@@ -483,5 +475,5 @@
     "sha256": "98f19110ce59195c77fef823ce6468c55c34d48a3d9750ea9a967da03ca4fc5e",
     "url": "https://github.com/davidkordmir-source/AD/releases/download/v3.6.2-private-kit/FastViewshed_Licensed_Private_Kit_v3.6.2.zip"
   },
-  "version": "3.7.0"
+  "version": "3.7.1"
 }

@@ -358,7 +358,29 @@ class LicenseGuard:
         return payload
 
     @serialized
+    def deactivate(self, expected_license_id, *, confirmed=False):
+        """Retire only this account's current selection. Keep the signed file and ledger."""
+        if confirmed is not True:
+            raise LicenseError('غیرفعال‌سازی به تأیید شما نیاز دارد.')
+        # Revalidate under the same cross-process lock as activation. A second
+        # instance may have selected a different valid license during the prompt.
+        current = self._check_locked()
+        if current['license_id'] != expected_license_id:
+            raise LicenseError('مجوز فعال تغییر کرده است. مشخصات مجوز فعلی را دوباره بررسی کنید.')
+        if self.active_path.is_symlink() or not self.active_path.is_file():
+            raise LicenseError('فایل فعال‌سازی قابل جابه‌جایی نیست. هیچ تغییری انجام نشد.')
+        # Same-directory rename. A prior installation sees no active document.
+        # Neither protected clock copy nor any first-activation record is removed.
+        archive = self.folder / ('inactive-' + os.urandom(16).hex() + '.saved')
+        if os.path.lexists(archive):
+            raise LicenseError('نام فایل بایگانی در حال استفاده است. دوباره تلاش کنید.')
+        self.active_path.rename(archive)
+
+    @serialized
     def check(self):
+        return self._check_locked()
+
+    def _check_locked(self):
         try:
             if not self.active_path.exists():
                 raise LicenseError('برنامه بدون لایسنس فعال اجرا نمی‌شود؛ فایل صادرشده برای همین دستگاه را انتخاب کنید.')

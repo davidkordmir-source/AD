@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import traceback
-APP_VERSION = '3.7.0'
+APP_VERSION = '3.7.1'
 os.environ['PROJ_NETWORK'] = 'OFF'
 _fast_log_stream = None
 _fast_log_path = None

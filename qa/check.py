@@ -35,7 +35,7 @@ def guards(tmp):
     reject(lambda: build.require_public_inputs(empty))
     wrong = SimpleNamespace(launcher=None, public_key=tmp / "other.json", logo=tmp / "sample.png")
     reject(lambda: build.require_public_inputs(wrong))
-    double = SimpleNamespace(launcher=tmp / "FastViewshed.exe", public_key=None, logo=tmp / "a.png")
+    double = SimpleNamespace(launcher=tmp / "FastViewshed.exe", public_key=tmp / "public_key.json", logo=tmp / "a.png")
     reject(lambda: build.require_public_inputs(double))
     ref = {"size": 4, "sha256": hashlib.sha256(b"test").hexdigest()}
     for i, case in enumerate((b"tes", b"test+", b"fail")):
@@ -53,8 +53,8 @@ def previous_ui_fixture(work):
     folder.mkdir()
     for name, expected in ORIGINAL_UI.items():
         text = (ROOT / "app" / name).read_text(encoding="utf-8-sig")
-        build.need(text.count("3.7.0") == 1, "Unexpected UI version")
-        data = text.replace("3.7.0", "3.6.15").encode("utf-8")
+        build.need(text.count("3.7.1") == 1, "Unexpected UI version")
+        data = text.replace("3.7.1", "3.6.15").encode("utf-8")
         build.need(hashlib.sha256(data).hexdigest() == expected, "Previous UI identity differs")
         (folder / name).write_bytes(data)
     return folder
@@ -79,7 +79,7 @@ def main():
         build.need(scratch.is_dir() and len(str(scratch)) <= 39, "Choose a shorter local scratch folder")
         build.need(exe.name == build.NAME and build.filehash(exe) == args.sha256.lower(),
                    "Unexpected Setup name or SHA-256")
-    with tempfile.TemporaryDirectory(prefix="fvs370-") as d:
+    with tempfile.TemporaryDirectory(prefix="fvs371-") as d:
         work = build.external(Path(d))
         guards(work)
         if not args.windows:

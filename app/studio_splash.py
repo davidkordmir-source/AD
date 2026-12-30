@@ -42,8 +42,10 @@ def logo_image(preferences, default_logo):
         selected = preferences.ui.get('logo') or default_logo
         if selected and Path(selected).is_file():
             image.load(str(selected))
-    if not image.isNull():
-        image = image.scaled(320, 320, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    # The packager already removed alpha-only borders in resource 101.
+    # Retain native detail up to 4x the on-screen size without upsampling here.
+    if image.width() > 1456 or image.height() > 824:
+        image = image.scaled(1456, 824, Qt.KeepAspectRatio, Qt.SmoothTransformation)
     return image
 
 
@@ -71,6 +73,15 @@ def halo(p, x, y, radius, color):
     p.setPen(Qt.NoPen)
     p.setBrush(gradient(G.QRadialGradient(x, y, radius), (0, c), (1, end)))
     p.drawEllipse(P(x, y), radius, radius)
+
+
+def logo_bounds(image):
+    """Logical pixels, shared with the owner's preview at any device scale."""
+    if image.isNull():
+        return R()
+    scale = min(364.0 / image.width(), 206.0 / image.height())
+    w, h = image.width()*scale, image.height()*scale
+    return R(226-w/2, 132-h/2, w, h)
 
 
 def landscape(p, logo, version):
@@ -130,25 +141,20 @@ def landscape(p, logo, version):
         (0,'#fc050f20'),(.32,'#f207162a'),(.63,'#ce081729'),(.89,'#35091729'),(1,'#000c1630')))
     p.fillRect(R(0,292,WIDTH,164),gradient(G.QLinearGradient(0,292,0,412),
         (0,'#00061527'),(.70,'#eb061425'),(1,'#061425')))
-    halo(p, 87, 87, 94, '#243dd3e1')
+    halo(p, 225, 139, 190, '#193dd3e1')
     if not logo.isNull():
-        size = logo.size().scaled(86,86,Qt.KeepAspectRatio)
-        p.drawImage(R(87-size.width()/2,86-size.height()/2,size.width(),size.height()),logo)
-    else:
-        p.setPen(Color('#b1f6ff'))
-        p.setFont(font(31,700))
-        p.drawText(R(44,44,86,86),Qt.AlignCenter,'FV')
+        p.drawImage(logo_bounds(logo), logo)
     p.setPen(Color('#f4f9ff'))
-    face=font(49,700,-1.6)
-    if G.QFontMetricsF(face).horizontalAdvance('Fast Viewshed')>405:
-        face.setPixelSize(45)
+    face=font(44,700,-1.35)
+    if G.QFontMetricsF(face).horizontalAdvance('Fast Viewshed')>383:
+        face.setPixelSize(40)
     p.setFont(face)
-    p.drawText(P(46,194),'Fast Viewshed')
+    p.drawText(P(46,289),'Fast Viewshed')
     p.setPen(Color('#8aebe3'))
-    p.setFont(font(18,600,7))
-    p.drawText(P(49,235),'STUDIO')
+    p.setFont(font(15,600,5))
+    p.drawText(P(49,324),'STUDIO ULTRA')
     p.setPen(G.QPen(Color('#69d7d1'),1.5))
-    p.drawLine(P(193,228),P(243,228))
+    p.drawLine(P(251,318),P(312,318))
     p.setFont(font(14,500,.7))
     p.setPen(Color('#abc8d8'))
     p.drawText(R(49,359,180,36),Qt.AlignLeft|Qt.AlignVCenter,'v'+version)

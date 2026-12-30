@@ -8,9 +8,9 @@ using System.Text;
 using System.Threading;
 using Microsoft.Win32;
 
-namespace Studio370 {
+namespace Studio371 {
     internal static class Platform {
-        const string Uninstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FastViewshedStudioUltra370";
+        const string Uninstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FastViewshedStudioUltra371";
         static string Programs { get { return Environment.GetFolderPath(Environment.SpecialFolder.Programs); } }
         static string Desktop { get { return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory); } }
         static string PowerShell { get { return Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"); } }
@@ -19,7 +19,7 @@ namespace Studio370 {
                 Product.Quote(Path.Combine(app, "Manage.ps1")) + " -Action " + action;
         }
         public static void CheckNotRunning() {
-            foreach (string name in new[] { "FastViewshed.Desktop.Running", "FastViewshed.Studio370.Running" }) {
+            foreach (string name in new[] { "FastViewshed.Desktop.Running", "FastViewshed.Studio371.Running" }) {
                 try {
                     using (var gate = Mutex.OpenExisting(name)) {
                         throw new InvalidOperationException("Close Fast Viewshed before continuing.");
@@ -147,6 +147,58 @@ namespace Studio370 {
             Product.Check(!start.StartsWith(desk,StringComparison.OrdinalIgnoreCase),
                 "Windows Start and Desktop locations must be separate.");
         }
+        internal static string ValidateRoot(string folder) {
+            Product.Check(!String.IsNullOrWhiteSpace(folder) && Path.IsPathRooted(folder)
+                && !folder.StartsWith(@"\\",StringComparison.Ordinal) && folder.Length<=54
+                && folder.IndexOfAny(new char[]{'%','!','\r','\n','"','&','|','^','<','>'})<0,
+                "یک مسیر کوتاه روی دیسک محلی انتخاب کنید. طول مسیر نهایی باید حداکثر ۵۴ نویسه باشد.");
+            string full=Path.GetFullPath(folder);
+            Product.Check(String.Equals(full,folder,StringComparison.OrdinalIgnoreCase) &&
+                String.Equals(Path.GetFileName(full),"FVS371",StringComparison.OrdinalIgnoreCase)
+                && new DriveInfo(Path.GetPathRoot(full)).DriveType==DriveType.Fixed && !File.Exists(full),
+                "پوشهٔ نصب باید روی دیسک ثابت محلی و با نام FVS371 باشد.");
+            Product.LocalOnly(full);
+            return full;
+        }
+        internal static string RegisteredRoot(Dictionary<string,object> record) {
+            if(record==null)return null;
+            string app=Lookup(record,"InstallLocation");
+            Product.Check(Lookup(record,"DisplayVersion")=="3.7.1" && Lookup(record,"DisplayName")==Product.Name &&
+                !String.IsNullOrEmpty(app) && String.Equals(Path.GetFileName(app),"App",StringComparison.OrdinalIgnoreCase),
+                "مشخصات ثبت ویندوز با این نسخه سازگار نیست. فایل‌ها تغییر نکردند.");
+            string root=ValidateRoot(Path.GetDirectoryName(app));
+            CheckRecord(Path.Combine(root,"App"),record);
+            return root;
+        }
+        public static string ExistingRoot() { return RegisteredRoot(Current()); }
+        public static string Under(string parent) {
+            Product.Check(!String.IsNullOrWhiteSpace(parent) && Directory.Exists(parent),
+                "یک پوشهٔ موجود را انتخاب کنید.");
+            string clean=Path.GetFullPath(parent);
+            if(!String.Equals(Path.GetPathRoot(clean),clean,StringComparison.OrdinalIgnoreCase))
+                clean=clean.TrimEnd('\\');
+            return ValidateRoot(String.Equals(Path.GetFileName(clean),"FVS371",StringComparison.OrdinalIgnoreCase)
+                ? clean : Path.Combine(clean,"FVS371"));
+        }
+        internal static void Preflight(string home,string registered) {
+            ValidateRoot(home);
+            Product.Check(registered==null || String.Equals(registered,home,StringComparison.OrdinalIgnoreCase),
+                "این نسخه قبلاً در مسیر دیگری نصب شده است. ابتدا محل ثبت‌شده را بررسی کنید.");
+            if(!Directory.Exists(home))return;
+            var app=Path.Combine(home,"App");
+            Product.LocalOnly(app);
+            if(Directory.Exists(app)) {
+                Product.Check(Store.Owned(app),"در این محل فایل‌هایی متعلق به نصب دیگری وجود دارد.");
+            } else {
+                bool recovery=File.Exists(Path.Combine(home,".transaction"));
+                foreach(string p in Directory.EnumerateFileSystemEntries(home)) {
+                    var leaf=Path.GetFileName(p);
+                    bool kept=leaf=="Backups" && Directory.Exists(p) && !Product.Reparse(p);
+                    bool journal=recovery && (leaf==".transaction" || leaf==".lock");
+                    Product.Check(kept||journal,"پوشهٔ مقصد خالی نیست. پوشهٔ دیگری انتخاب کنید.");
+                }
+            }
+        }
         public static void Register(string app) {
             RegisterAt(app,Programs,Desktop,Current(),WriteRecord);
         }
@@ -175,7 +227,7 @@ namespace Studio370 {
             bool published=false,writing=false,success=false;
             var values=new Dictionary<string,object> {
                 {"InstallLocation",app},{"DisplayName",Product.Name},{"Publisher","Fast Viewshed"},
-                {"DisplayVersion","3.7.0"},{"DisplayIcon",source},
+                {"DisplayVersion","3.7.1"},{"DisplayIcon",source},
                 {"UninstallString",Product.Quote(PowerShell)+" "+ShellArguments(app,"Uninstall")},
                 {"QuietUninstallString",Product.Quote(PowerShell)+" "+ShellArguments(app,"Uninstall")+" -Quiet"},
                 {"NoModify",1},{"NoRepair",1},{"EstimatedSize",2250000},

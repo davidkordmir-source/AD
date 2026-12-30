@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 # The installed directory may be moved or removed. Execute only the small
 # bundled maintenance helper from a unique local temporary directory.
-$work = Join-Path ([System.IO.Path]::GetTempPath()) ('FVS370-' + [Guid]::NewGuid().ToString('N'))
+$work = Join-Path ([System.IO.Path]::GetTempPath()) ('FVS371-' + [Guid]::NewGuid().ToString('N'))
 [void][System.IO.Directory]::CreateDirectory($work)
 $file = Join-Path $work 'Maintenance.exe'
 $code = 1

@@ -2,7 +2,7 @@
 using System;
 using System.IO;
 
-namespace Studio370 {
+namespace Studio371 {
     internal static class ExportResources {
         static void Write(string path, byte[] icon, byte[] logo, byte[] key) {
             Product.LocalOnly(path);
@@ -16,6 +16,11 @@ namespace Studio370 {
                     byte[] icon = Product.ReadSmall(args[1], 4 * 1024 * 1024);
                     // LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE.
                     Write(args[2], icon, Branding.Resource(args[3], 101), Branding.Resource(args[3], 102));
+                } else if (args.Length == 5 && args[0] == "launcher-logo") {
+                    Product.Check(String.Equals(Path.GetExtension(args[4]),".png",StringComparison.OrdinalIgnoreCase),
+                                  "A PNG is required.");
+                    Write(args[2],Product.ReadSmall(args[1],4*1024*1024),
+                          Product.ReadSmall(args[4],32*1024*1024),Branding.Resource(args[3],102));
                 } else if (args.Length == 5 && args[0] == "public") {
                     Product.Check(String.Equals(Path.GetExtension(args[3]), ".png", StringComparison.OrdinalIgnoreCase)
                         && String.Equals(Path.GetFileName(args[4]), "public_key.json", StringComparison.OrdinalIgnoreCase),

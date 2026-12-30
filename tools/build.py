@@ -1,4 +1,4 @@
-"""Build Fast Viewshed Studio Ultra 3.7.0 from the public source snapshot.
+"""Build Fast Viewshed Studio Ultra 3.7.1 from the public source snapshot.
 
 Python 3.11+, standard library. No previous installation, issuer secret or user data
 is used. Only 'download' uses the network. 'setup' requires the original *public*
@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import shutil
+import runpy
 import stat
 import struct
 import subprocess
@@ -23,12 +24,12 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WIN = ROOT / "packaging/windows"
-VERSION = "3.7.0"
-BASE = "0ce945a1572c68a8754b53efa1bc1b941e0d28cb"
+VERSION = "3.7.1"
+BASE = "aa94f803fd2932bc19485198f922dc7c3cef0407"
 RUNTIME = "84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38"
 ARCHIVE = "98f19110ce59195c77fef823ce6468c55c34d48a3d9750ea9a967da03ca4fc5e"
 DEP_LOCK = "dependencies/windows-x64.json"
-NAME = "FastViewshed-Studio-Ultra-3.7.0-Windows-x64-Setup.exe"
+NAME = "FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Setup.exe"
 PROTECTED = ("licensing.py", "desktop_customization.py")
 CHUNK = 1024 * 1024
 
@@ -87,7 +88,7 @@ def check():
     need(len(app) == 23 and "assets/admin_default.json" not in app, "Unexpected program inventory")
     info = read(ROOT / "app/BUILD.json")
     need(info["version"] == VERSION and info["base"] == BASE and info["licensing_required"] is True
-         and info["startup"] == "owner-3.6.15", "Wrong application metadata")
+         and info["startup"] == "studio-3.7.1", "Wrong application metadata")
     need((ROOT / "app/VERSION.txt").read_text().strip() == VERSION, "Wrong version file")
     launcher = (WIN / "FastViewshedLauncher.cs").read_text(encoding="utf-8")
     for name, ref in app.items():
@@ -124,7 +125,7 @@ def check():
         safe(n)
         need(n == "runtime_win64.zip" or n.startswith(("assets/", "THIRD_PARTY_LICENSES/")),
              "Unexpected external dependency")
-    need("assets/admin_default.json" not in lock and len(lock) == 118
+    need("assets/admin_default.json" not in lock and len(lock) == 116 and not {"assets/aircraft.ico", "assets/aircraft.png"}.intersection(lock)
          and len(set(x.casefold() for x in lock)) == len(lock)
          and lock["runtime_win64.zip"]["sha256"] == RUNTIME, "Unexpected dependency list")
     runtime = read(ROOT / "app/RUNTIME_MANIFEST.json")
@@ -245,7 +246,18 @@ def prepare(out, dependency, app, dep):
             transfer(stream, dest, ref)
     unpack_dependencies(dep, folder, dependency)
     verify_runtime(folder / "runtime_win64.zip")
+    # The old file name is retained for Qt compatibility. Artwork is compiled from source.
+    icon = folder / "assets/aircraft.ico"
+    mark = runpy.run_path(str(ROOT / "tools/topography.py"))
+    with icon.open("xb") as target:
+        target.write(mark["icon"]())
+    png = icon.with_suffix(".png")
+    with png.open("xb") as target:
+        target.write(mark["png"](256, 256, mark["pixels"](256)))
+    need(filehash(icon) == "2561300a259dbc325e43d2e52a9250a98abb81d768af0fc2688475821d68b295", "Terrain artwork differs from the pinned source")
     inventory = {**app, **dep["files"]}
+    for f in (icon, png):
+        inventory["assets/" + f.name] = {"size": f.stat().st_size, "sha256": filehash(f)}
     need(len(inventory) == 141, "Duplicate or missing package input")
     body = make_archive(out, inventory)
     write(out / "inventory.json", {"version": VERSION, "files": inventory, "payload_sha256": filehash(body)})
@@ -261,7 +273,12 @@ def host():
 
 
 def run(cmd, cwd):
-    subprocess.run([str(x) for x in cmd], cwd=cwd, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    # CREATE_NO_WINDOW otherwise discards compiler and test diagnostics on Windows.
+    result = subprocess.run([str(x) for x in cmd], cwd=cwd, creationflags=subprocess.CREATE_NO_WINDOW,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if result.stdout:
+        print(result.stdout.decode("utf-8", errors="replace").strip(), flush=True)
+    result.check_returncode()
 
 
 def compile_cs(directory, name, files, options=(), gui=False):
@@ -297,7 +314,7 @@ def setup(out, work, public_args):
     inputs = {**embedded, "License": out / "Payload/licensing.py",
               "Brand": out / "Payload/desktop_customization.py", "Gui": out / "Payload/FastViewshed_GUI.py",
               "Ui": out / "Payload/professional_ui.py"}
-    lines = ["namespace Studio370 { internal static class Pins {"]
+    lines = ["namespace Studio371 { internal static class Pins {"]
     for name, file in inputs.items():
         lines.append('public const string ' + name + ' = "' + filehash(file) + '";')
     lines.append("} }")
@@ -323,9 +340,13 @@ def setup(out, work, public_args):
 
 def require_public_inputs(cli):
     if cli.launcher:
-        need(not cli.logo, "Select a launcher or the original public key and PNG")
+        need(not cli.public_key, "Select only one public identity source")
         path = external(cli.launcher)
         need(path.name.lower() == "fastviewshed.exe" and path.is_file(), "Use an approved FastViewshed.exe")
+        if cli.logo:
+            logo = external(cli.logo)
+            need(logo.suffix.lower() == ".png" and logo.is_file(), "Choose a PNG for the startup screen")
+            return ["launcher-logo", path, logo]
         return ["launcher", path]
     need(cli.public_key and cli.logo, "The original public_key.json and a PNG are required")
     key = external(cli.public_key)

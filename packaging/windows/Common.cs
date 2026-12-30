@@ -1,4 +1,4 @@
-// Fast Viewshed Studio Ultra 3.7.0. Packaging code only. .NET Framework 4.7.2+.
+// Fast Viewshed Studio Ultra 3.7.1. Packaging code only. .NET Framework 4.7.2+.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -12,24 +12,24 @@ using System.Threading;
 
 [assembly: AssemblyTitle("Fast Viewshed Studio Ultra")]
 [assembly: AssemblyProduct("Fast Viewshed Studio Ultra")]
-[assembly: AssemblyVersion("3.7.0.0")]
-[assembly: AssemblyFileVersion("3.7.0.0")]
+[assembly: AssemblyVersion("3.7.1.0")]
+[assembly: AssemblyFileVersion("3.7.1.0")]
 
-namespace Studio370 {
+namespace Studio371 {
     internal static class Product {
-        public const string Name = "Fast Viewshed Studio Ultra 3.7.0";
-        public const string SetupName = "FastViewshed-Studio-Ultra-3.7.0-Windows-x64-Setup.exe";
+        public const string Name = "Fast Viewshed Studio Ultra 3.7.1";
+        public const string SetupName = "FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Setup.exe";
         public const string RuntimeHash = "84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38";
-        public const string Stamp = "FastViewshed-Studio-Ultra|3.7.0|x64|v1";
-        public const string StampFile = ".fvs370-install";
-        public const string Prefix = "FVS370-";
+        public const string Stamp = "FastViewshed-Studio-Ultra|3.7.1|x64|v1";
+        public const string StampFile = ".fvs371-install";
+        public const string Prefix = "FVS371-";
         public static readonly Encoding Utf8 = new UTF8Encoding(false, true);
         public static readonly bool Windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
         public static readonly string Root = DefaultRoot();
         static string DefaultRoot() {
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string standard = Path.Combine(local, "Programs", "FVS370");
-            return standard.Length <= 54 ? standard : Path.Combine(local, "FVS370");
+            string standard = Path.Combine(local, "Programs", "FVS371");
+            return standard.Length <= 54 ? standard : Path.Combine(local, "FVS371");
         }
         public static string Token() {
             return DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N").Substring(0, 5);
@@ -192,7 +192,7 @@ namespace Studio370 {
             Product.WriteNew(Path.Combine(folder, Product.StampFile), Product.Utf8.GetBytes(Product.Stamp));
         }
         static void Validate(string path) {
-            Product.Check(Owned(path), "The existing folder is not a managed 3.7.0 installation. No files replaced.");
+            Product.Check(Owned(path), "The existing folder is not a managed 3.7.1 installation. No files replaced.");
             Product.NoLinks(path);
         }
         public string NewStage() {
@@ -209,7 +209,7 @@ namespace Studio370 {
             if (!File.Exists(Journal)) return;
             Product.LocalOnly(Journal);
             string key = Product.Utf8.GetString(Product.ReadSmall(Journal, 128));
-            Product.Check(key == "new" || Regex.IsMatch(key, @"^FVS370-\d{17}-[a-f0-9]{5}$"),
+            Product.Check(key == "new" || Regex.IsMatch(key, @"^FVS371-\d{17}-[a-f0-9]{5}$"),
                           "Invalid recovery journal. Keep the backup folder intact.");
             string old = Path.Combine(Backups, key);
             Product.LocalOnly(old);
@@ -253,7 +253,7 @@ namespace Studio370 {
             for (int i = versions.Length - 1; i >= 0; --i) {
                 if (Owned(versions[i])) return versions[i];
             }
-            throw new InvalidOperationException("No previous 3.7.0 installation is available to restore.");
+            throw new InvalidOperationException("No previous 3.7.1 installation is available to restore.");
         }
     }
 }

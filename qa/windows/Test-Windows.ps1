@@ -11,24 +11,24 @@ Set-StrictMode -Version 2
 if (-not $DisposableProfile) { throw 'Use -DisposableProfile only on a fresh isolated Windows test account.' }
 if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitProcess) { throw 'Use 64-bit Windows PowerShell.' }
 $Setup = (Resolve-Path -LiteralPath $Setup).ProviderPath
-if (-not $Evidence) { $Evidence = Join-Path (Split-Path $Setup) ('Windows-3.7.0-' + [Guid]::NewGuid().ToString('N') + '.json') }
+if (-not $Evidence) { $Evidence = Join-Path (Split-Path $Setup) ('Windows-3.7.1-' + [Guid]::NewGuid().ToString('N') + '.json') }
 if (Test-Path -LiteralPath $Evidence) { throw 'Choose a new report name.' }
 $shaFile = $Setup + '.sha256'
 $expected = (Get-Content -LiteralPath $shaFile -Raw).Trim().Split(' ')[0]
 $actual = (Get-FileHash -LiteralPath $Setup -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($expected -notmatch '^[a-f0-9]{64}$' -or $actual -cne $expected) { throw 'Setup SHA256 mismatch.' }
-$folder = Join-Path $env:LOCALAPPDATA 'Programs\FVS370'
-if ($folder.Length -gt 54) { $folder = Join-Path $env:LOCALAPPDATA 'FVS370' }
+$folder = Join-Path $env:LOCALAPPDATA 'Programs\FVS371'
+if ($folder.Length -gt 54) { $folder = Join-Path $env:LOCALAPPDATA 'FVS371' }
 $app = Join-Path $folder 'App'
 $program = Join-Path $app 'FastViewshed.exe'
 $backup = Join-Path $folder 'Backups'
-$reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FastViewshedStudioUltra370'
-$name = 'Fast Viewshed Studio Ultra 3.7.0'
+$reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FastViewshedStudioUltra371'
+$name = 'Fast Viewshed Studio Ultra 3.7.1'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) ($name + '.exe')
 $desktopLink = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) ($name + '.lnk')
 $start = Join-Path ([Environment]::GetFolderPath('Programs')) ($name + '.lnk')
 $restore = Join-Path ([Environment]::GetFolderPath('Programs')) ($name + ' - Restore.lnk')
-$settings = Join-Path $env:APPDATA 'FastViewshedStudio\3.7.0'
+$settings = Join-Path $env:APPDATA 'FastViewshedStudio\3.7.1'
 $prior = Join-Path $env:LOCALAPPDATA 'Programs\FastViewshed'
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 foreach ($existing in @($reg,$desktop,$desktopLink,$start,$restore,$folder,$settings,$prior,
@@ -37,7 +37,7 @@ foreach ($existing in @($reg,$desktop,$desktopLink,$start,$restore,$folder,$sett
 }
 $checks = [ordered]@{
     product = $name
-    version = '3.7.0'
+    version = '3.7.1'
     host = 'Windows x64'
     windows_build = [Environment]::OSVersion.Version.Build
     setup_sha256 = $actual
@@ -76,7 +76,7 @@ function Invoke-FvsManagement([string]$Action) {
         ('"' + (Join-Path $app 'Manage.ps1') + '"'),'-Action',$Action,'-Quiet')
 }
 function Get-FvsBackup {
-    return @(Get-ChildItem -LiteralPath $backup -Directory | Where-Object { $_.Name -like 'FVS370-*' })
+    return @(Get-ChildItem -LiteralPath $backup -Directory | Where-Object { $_.Name -like 'FVS371-*' })
 }
 $stage = 'self-verification'
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ('fvs-test-' + [Guid]::NewGuid().ToString('N'))
@@ -86,10 +86,10 @@ try {
     $stage = 'fresh-install'
     Invoke-FvsProcess $Setup @('--quiet')
     Assert-Fvs (Test-Path -LiteralPath $program) 'No installed launcher.'
-    Assert-Fvs ([Diagnostics.FileVersionInfo]::GetVersionInfo($program).FileVersion -eq '3.7.0.0') 'Unexpected launcher version.'
-    Assert-Fvs ([Diagnostics.FileVersionInfo]::GetVersionInfo($Setup).FileVersion -eq '3.7.0.0') 'Unexpected setup version.'
-    Assert-Fvs ((Get-ItemProperty -LiteralPath $reg).DisplayVersion -eq '3.7.0') 'Unexpected uninstall version.'
-    Assert-Fvs ((Get-Content -LiteralPath (Join-Path $app 'VERSION.txt') -Raw).Trim() -eq '3.7.0') 'Wrong app version.'
+    Assert-Fvs ([Diagnostics.FileVersionInfo]::GetVersionInfo($program).FileVersion -eq '3.7.1.0') 'Unexpected launcher version.'
+    Assert-Fvs ([Diagnostics.FileVersionInfo]::GetVersionInfo($Setup).FileVersion -eq '3.7.1.0') 'Unexpected setup version.'
+    Assert-Fvs ((Get-ItemProperty -LiteralPath $reg).DisplayVersion -eq '3.7.1') 'Unexpected uninstall version.'
+    Assert-Fvs ((Get-Content -LiteralPath (Join-Path $app 'VERSION.txt') -Raw).Trim() -eq '3.7.1') 'Wrong app version.'
     Assert-Fvs ((Get-Content -LiteralPath (Join-Path $app 'RUNTIME_READY.json') -Raw | ConvertFrom-Json).status -eq 'passed') 'Runtime failed.'
     Assert-Fvs ((Get-FileHash -LiteralPath (Join-Path $app 'runtime_win64.zip')).Hash -eq '84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38') 'Wrong runtime.'
     Assert-Fvs ((Get-Content -LiteralPath (Join-Path $app 'licensing.py') -Raw) -match '(?m)^LICENSING_REQUIRED = True') 'Unlicensed output rejected.'

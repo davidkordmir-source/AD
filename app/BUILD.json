@@ -1,0 +1,9 @@
+{
+  "base": "0ce945a1572c68a8754b53efa1bc1b941e0d28cb",
+  "licensing_required": true,
+  "product": "Fast Viewshed Studio Ultra",
+  "startup": "owner-3.6.15",
+  "type": "standalone-candidate",
+  "version": "3.7.0",
+  "windows_installation_validation": "not_verified"
+}

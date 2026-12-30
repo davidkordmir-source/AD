@@ -1,0 +1,487 @@
+{
+  "files": {
+    "THIRD_PARTY_LICENSES/blosc/LICENSE.txt": {
+      "sha256": "22623131a9b9f6a86a4dc6b9bccbb1d2aeb390df86bca00fc727af24735c2fae",
+      "size": 1644
+    },
+    "THIRD_PARTY_LICENSES/bzip2/LICENSE": {
+      "sha256": "c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3",
+      "size": 1896
+    },
+    "THIRD_PARTY_LICENSES/ca-certificates/LICENSE": {
+      "sha256": "e93716da6b9c0d5a4a1df60fe695b370f0695603d21f6f83f053e42cfc10caf7",
+      "size": 989
+    },
+    "THIRD_PARTY_LICENSES/cairo/COPYING": {
+      "sha256": "67228a9f7c5f9b67c58f556f1be178f62da4d9e2e6285318d8c74d567255abdf",
+      "size": 1576
+    },
+    "THIRD_PARTY_LICENSES/cairo/COPYING-LGPL-2.1": {
+      "sha256": "9e9e8608c4cdda51a78cc3a385f4ec9a2e4c96d5ecad74ac8bca5fca3e563b7d",
+      "size": 26533
+    },
+    "THIRD_PARTY_LICENSES/cairo/COPYING-MPL-1.1": {
+      "sha256": "53692a2ed6c6a2c6ec9b32dd0b820dfae91e0a1fcdf625ca9ed0bdf8705fcc4f",
+      "size": 25755
+    },
+    "THIRD_PARTY_LICENSES/conda-pack/LICENSE.txt": {
+      "sha256": "b0e95f386b21798f8a7a459336b8f1262a9723998d16956f582a0cff58df9270",
+      "size": 1509
+    },
+    "THIRD_PARTY_LICENSES/double-conversion/LICENSE": {
+      "sha256": "4af93c12062c58058378de2397dc1c92bbff9ddfb1d583a01c84127557ce97ca",
+      "size": 1527
+    },
+    "THIRD_PARTY_LICENSES/font-ttf-dejavu-sans-mono/LICENSE": {
+      "sha256": "7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93",
+      "size": 8816
+    },
+    "THIRD_PARTY_LICENSES/font-ttf-inconsolata/OFL.txt": {
+      "sha256": "5d362a6f8690517fd9a5573128a081d8bbbb2f92714cf00556e08fbbe9600426",
+      "size": 4394
+    },
+    "THIRD_PARTY_LICENSES/font-ttf-source-code-pro/LICENSE.md": {
+      "sha256": "1036668c56392d012c81aa1c84cd8aacea3e767c52190f789d14857b3d0a5765",
+      "size": 4578
+    },
+    "THIRD_PARTY_LICENSES/font-ttf-ubuntu/LICENCE.txt": {
+      "sha256": "2f0015108d68627bd788d313f529c21ff4da2c2c42a5e1f3883acc83480f9002",
+      "size": 4673
+    },
+    "THIRD_PARTY_LICENSES/fontconfig/COPYING": {
+      "sha256": "51a51aa9823704fd90bccc616cdd17ebabb5b2b3e9cbde886ca02c7002288067",
+      "size": 8616
+    },
+    "THIRD_PARTY_LICENSES/fonts-conda-ecosystem/LICENSE.txt": {
+      "sha256": "e7e41b9bdcc1e5a3b3f897a084ae48ac2a1a50172edf1a9a29ad482e0c5e8341",
+      "size": 1488
+    },
+    "THIRD_PARTY_LICENSES/fonts-conda-forge/LICENSE.txt": {
+      "sha256": "e7e41b9bdcc1e5a3b3f897a084ae48ac2a1a50172edf1a9a29ad482e0c5e8341",
+      "size": 1488
+    },
+    "THIRD_PARTY_LICENSES/freetype/docs/FTL.TXT": {
+      "sha256": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+      "size": 6743
+    },
+    "THIRD_PARTY_LICENSES/freetype/docs/GPLv2.TXT": {
+      "sha256": "c4120c6752c910c299e3bd9cb3a46ff262c268303ca2069b61f92f10a5656c18",
+      "size": 17994
+    },
+    "THIRD_PARTY_LICENSES/freexl/COPYING": {
+      "sha256": "122e48ceeb04ac94ee94acd4e6841059096e14d89f258243ff50165b41d5e369",
+      "size": 25872
+    },
+    "THIRD_PARTY_LICENSES/gdal/LICENSE.TXT": {
+      "sha256": "1dae3468e81d00da56e2936f74d33b8b3ad09d726437f19ce209a5dabea41f77",
+      "size": 21841
+    },
+    "THIRD_PARTY_LICENSES/geos/COPYING": {
+      "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+      "size": 26530
+    },
+    "THIRD_PARTY_LICENSES/geotiff/LICENSE": {
+      "sha256": "a822a731a7ac4ba7d8f18fa0dc29db2e68a5dcfc315b46e4a4c8956720d55d93",
+      "size": 3634
+    },
+    "THIRD_PARTY_LICENSES/glib-tools/LICENSES/LGPL-2.1-or-later.txt": {
+      "sha256": "fa6f36630bb1e0c571d34b2bbdf188d08495c9dbf58f28cac112f303fc1f58fb",
+      "size": 25967
+    },
+    "THIRD_PARTY_LICENSES/glib/LICENSES/LGPL-2.1-or-later.txt": {
+      "sha256": "fa6f36630bb1e0c571d34b2bbdf188d08495c9dbf58f28cac112f303fc1f58fb",
+      "size": 25967
+    },
+    "THIRD_PARTY_LICENSES/graphite2/COPYING": {
+      "sha256": "2c272829ff23f182c8bf7ea12fedea69b0ae148663123ed5240c117cb129c9c1",
+      "size": 1235
+    },
+    "THIRD_PARTY_LICENSES/harfbuzz/COPYING": {
+      "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+      "size": 1971
+    },
+    "THIRD_PARTY_LICENSES/icu/LICENSE": {
+      "sha256": "e55522d81edc687a341a4411e0776e54ca654e90147f354a90458aaced4116af",
+      "size": 27718
+    },
+    "THIRD_PARTY_LICENSES/krb5/doc/notice.rst": {
+      "sha256": "35a540e57bd0c22f1a5c8262dac9f80b1b440ce249db8d2d02604c800149b52e",
+      "size": 62479
+    },
+    "THIRD_PARTY_LICENSES/lerc/LICENSE": {
+      "sha256": "77a8b761727c75e2167b15bfdf61b2c0bcf8792271228bebe80779106ad00671",
+      "size": 9198
+    },
+    "THIRD_PARTY_LICENSES/libarchive/COPYING": {
+      "sha256": "30e556b3959e3985d66efefec5eaac51d4995053caa1d3cffe6eb916f146f229",
+      "size": 3089
+    },
+    "THIRD_PARTY_LICENSES/libblas/LICENSE.txt": {
+      "sha256": "c52691f010a91c8ef71062f01d62dcef465fd14bd5ff8b47155cee2480c1d844",
+      "size": 1521
+    },
+    "THIRD_PARTY_LICENSES/libbrotlicommon/LICENSE": {
+      "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94",
+      "size": 1084
+    },
+    "THIRD_PARTY_LICENSES/libbrotlidec/LICENSE": {
+      "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94",
+      "size": 1084
+    },
+    "THIRD_PARTY_LICENSES/libbrotlienc/LICENSE": {
+      "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94",
+      "size": 1084
+    },
+    "THIRD_PARTY_LICENSES/libcblas/LICENSE.txt": {
+      "sha256": "c52691f010a91c8ef71062f01d62dcef465fd14bd5ff8b47155cee2480c1d844",
+      "size": 1521
+    },
+    "THIRD_PARTY_LICENSES/libclang13/clang/LICENSE.TXT": {
+      "sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+      "size": 15140
+    },
+    "THIRD_PARTY_LICENSES/libcurl/COPYING": {
+      "sha256": "82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681",
+      "size": 1088
+    },
+    "THIRD_PARTY_LICENSES/libdeflate/COPYING": {
+      "sha256": "4ad69099cb4374836fd27583d9991e2838cd86b6e4666ab26b2d32582c91e73a",
+      "size": 1078
+    },
+    "THIRD_PARTY_LICENSES/libexpat/COPYING": {
+      "sha256": "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87",
+      "size": 1144
+    },
+    "THIRD_PARTY_LICENSES/libffi/LICENSE": {
+      "sha256": "17b64dc60f3b6897a60f971e288b973f655c2edcdf08b25f3c3dd5549857881c",
+      "size": 1132
+    },
+    "THIRD_PARTY_LICENSES/libgdal-core/LICENSE.TXT": {
+      "sha256": "1dae3468e81d00da56e2936f74d33b8b3ad09d726437f19ce209a5dabea41f77",
+      "size": 21841
+    },
+    "THIRD_PARTY_LICENSES/libglib/LICENSES/LGPL-2.1-or-later.txt": {
+      "sha256": "fa6f36630bb1e0c571d34b2bbdf188d08495c9dbf58f28cac112f303fc1f58fb",
+      "size": 25967
+    },
+    "THIRD_PARTY_LICENSES/libharfbuzz-devel/COPYING": {
+      "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+      "size": 1971
+    },
+    "THIRD_PARTY_LICENSES/libharfbuzz/COPYING": {
+      "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+      "size": 1971
+    },
+    "THIRD_PARTY_LICENSES/libhwloc/COPYING": {
+      "sha256": "a7e03d1ccef79f9a6369f7b7385231e1656339e3292bbac1b7113782d0d384f4",
+      "size": 2724
+    },
+    "THIRD_PARTY_LICENSES/libiconv/COPYING.LIB": {
+      "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+      "size": 26419
+    },
+    "THIRD_PARTY_LICENSES/libintl-devel/COPYING": {
+      "sha256": "e79e9c8a0c85d735ff98185918ec94ed7d175efc377012787aebcf3b80f0d90b",
+      "size": 35151
+    },
+    "THIRD_PARTY_LICENSES/libintl/COPYING": {
+      "sha256": "e79e9c8a0c85d735ff98185918ec94ed7d175efc377012787aebcf3b80f0d90b",
+      "size": 35151
+    },
+    "THIRD_PARTY_LICENSES/libjpeg-turbo/LICENSE.md": {
+      "sha256": "ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579",
+      "size": 6077
+    },
+    "THIRD_PARTY_LICENSES/libkml/LICENSE": {
+      "sha256": "b7f75dd666d3831eb1143c8b86900db93a2e786d90ae8ac08671b16b66840ebd",
+      "size": 1439
+    },
+    "THIRD_PARTY_LICENSES/liblapack/LICENSE.txt": {
+      "sha256": "c52691f010a91c8ef71062f01d62dcef465fd14bd5ff8b47155cee2480c1d844",
+      "size": 1521
+    },
+    "THIRD_PARTY_LICENSES/liblzma/COPYING": {
+      "sha256": "616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8",
+      "size": 3119
+    },
+    "THIRD_PARTY_LICENSES/liblzma/COPYING.0BSD": {
+      "sha256": "0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1",
+      "size": 607
+    },
+    "THIRD_PARTY_LICENSES/libpng/LICENSE": {
+      "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526",
+      "size": 5345
+    },
+    "THIRD_PARTY_LICENSES/libpsl/LICENSE": {
+      "sha256": "e7c9f0d8498d28a360a7e8293ea70fd7bd952955b636938322c13d60a03b5a45",
+      "size": 1126
+    },
+    "THIRD_PARTY_LICENSES/libpython/LICENSE": {
+      "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
+      "size": 13936
+    },
+    "THIRD_PARTY_LICENSES/librttopo/COPYING": {
+      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+      "size": 18092
+    },
+    "THIRD_PARTY_LICENSES/libspatialite/COPYING": {
+      "sha256": "b81965482914858383484d7e63b5de1d0c4647fa7f527e78d4499e4a7b76aab5",
+      "size": 26152
+    },
+    "THIRD_PARTY_LICENSES/libssh2/COPYING": {
+      "sha256": "f7f9633cf9ff2f1333f3d7ce46973a8716a4d2a2815ad56f30d437d5fea7bafe",
+      "size": 1959
+    },
+    "THIRD_PARTY_LICENSES/libtiff/LICENSE.md": {
+      "sha256": "0e27c2382d7b8147972bbb746e04059a1152c8d0fda9d03ef1399d1a433c4ade",
+      "size": 2416
+    },
+    "THIRD_PARTY_LICENSES/libvulkan-loader/LICENSE.txt": {
+      "sha256": "43c0a37e6a0fa7ff3c843b3ec5a4fac84b712558ddac103fbd4c1649662a9ece",
+      "size": 11661
+    },
+    "THIRD_PARTY_LICENSES/libwebp-base/COPYING": {
+      "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf",
+      "size": 1496
+    },
+    "THIRD_PARTY_LICENSES/libwinpthread/COPYING.MinGW-w64/COPYING.MinGW-w64.txt": {
+      "sha256": "f38e6194bd3bfa1b654f118e5acefe0aead437bbe669eee43957ccc65a7127f1",
+      "size": 5905
+    },
+    "THIRD_PARTY_LICENSES/libwinpthread/mingw-w64-libraries/winpthreads/COPYING": {
+      "sha256": "63263614cdd29f2f93cba85e992f041b31f9fc7b4033692f31269489a8a1b177",
+      "size": 2883
+    },
+    "THIRD_PARTY_LICENSES/libxml2-16/Copyright": {
+      "sha256": "5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626",
+      "size": 1314
+    },
+    "THIRD_PARTY_LICENSES/libxml2-devel/Copyright": {
+      "sha256": "5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626",
+      "size": 1314
+    },
+    "THIRD_PARTY_LICENSES/libxml2/Copyright": {
+      "sha256": "5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626",
+      "size": 1314
+    },
+    "THIRD_PARTY_LICENSES/libxslt/Copyright": {
+      "sha256": "7e48e290b6bfccc2ec1b297023a1d77f2fd87417f71fbb9f50aabef40a851819",
+      "size": 2968
+    },
+    "THIRD_PARTY_LICENSES/libzlib/LICENSE": {
+      "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+      "size": 1002
+    },
+    "THIRD_PARTY_LICENSES/llvm-openmp/openmp/LICENSE.TXT": {
+      "sha256": "fdad1758a9e1f9d5a81e18879b3406772115edc92c24bfa36b70c654f325e8e4",
+      "size": 19741
+    },
+    "THIRD_PARTY_LICENSES/lz4-c/lib/LICENSE": {
+      "sha256": "8b58c446121a109ccf32edc094bba3010a3d85e4ee3702950db55e4d3e87736c",
+      "size": 1311
+    },
+    "THIRD_PARTY_LICENSES/lzo/COPYING": {
+      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+      "size": 18092
+    },
+    "THIRD_PARTY_LICENSES/minizip/LICENSE": {
+      "sha256": "675181c03fc1302a1c8554c00f7be9bb420c5dbc9dcc2013433cec144413de03",
+      "size": 877
+    },
+    "THIRD_PARTY_LICENSES/mkl/mkl/info/licenses/license.txt": {
+      "sha256": "7721633d0ddff43fae25ebfd405f8166a0ce730cbcec44f2f3ad9d5eb8ac9a6f",
+      "size": 4105
+    },
+    "THIRD_PARTY_LICENSES/mkl/mkl/info/licenses/tpp.txt": {
+      "sha256": "e7dad56601956b5f1fd3317420ad399136a6bfc1c3b9cb6d54eb358a6e1afea2",
+      "size": 63842
+    },
+    "THIRD_PARTY_LICENSES/numpy/LICENSE.txt": {
+      "sha256": "1be1df33863f97a7bc1c4d67980bd6c69c9a6fef0a5ee76e6ad6cb91e56e8491",
+      "size": 1543
+    },
+    "THIRD_PARTY_LICENSES/openssl/LICENSE.txt": {
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+      "size": 10175
+    },
+    "THIRD_PARTY_LICENSES/packaging/LICENSE": {
+      "sha256": "cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48",
+      "size": 197
+    },
+    "THIRD_PARTY_LICENSES/pcre2/COPYING": {
+      "sha256": "99272c55f3dcfa07a8a7e15a5c1a33096e4727de74241d65fa049fccfdd59507",
+      "size": 97
+    },
+    "THIRD_PARTY_LICENSES/pip/LICENSE.txt": {
+      "sha256": "634300a669d49aeae65b12c6c48c924c51a4cdf3d1ff086dc3456dc8bcaa2104",
+      "size": 1093
+    },
+    "THIRD_PARTY_LICENSES/pixman/COPYING": {
+      "sha256": "fac9270f0987b96ff4533fca3548c633e02083cbba4a0172a3b149b2e4019793",
+      "size": 2087
+    },
+    "THIRD_PARTY_LICENSES/proj/COPYING": {
+      "sha256": "6a8f30793e877d32e3f88b972f0970a051a3b5a26cd057d3993cb51e21c43319",
+      "size": 1784
+    },
+    "THIRD_PARTY_LICENSES/pyside6/LICENSES/LGPL-3.0-only.txt": {
+      "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+      "size": 7651
+    },
+    "THIRD_PARTY_LICENSES/python/LICENSE": {
+      "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
+      "size": 13936
+    },
+    "THIRD_PARTY_LICENSES/python_abi/LICENSE": {
+      "sha256": "44ef42d743263ebacf7f3d175a940c62959d75af9afd05ef016861e9b4bf2859",
+      "size": 1488
+    },
+    "THIRD_PARTY_LICENSES/qt6-main/LICENSES/LGPL-3.0-only.txt": {
+      "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+      "size": 7651
+    },
+    "THIRD_PARTY_LICENSES/setuptools/LICENSE": {
+      "sha256": "86da0f01aeae46348a3c3d465195dc1ceccde79f79e87769a64b8da04b2a4741",
+      "size": 1023
+    },
+    "THIRD_PARTY_LICENSES/snappy/COPYING": {
+      "sha256": "55172044f7e241207117448a4d9d6ba1d0925c8ad66b5d4c08c70adfa9cc3de6",
+      "size": 2645
+    },
+    "THIRD_PARTY_LICENSES/tbb/LICENSE.txt": {
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "size": 11357
+    },
+    "THIRD_PARTY_LICENSES/tbb/third-party-programs.txt": {
+      "sha256": "1634857eb058dce5278c57a832b8974190785145f4be9acdbdb511f3a0c4091c",
+      "size": 11631
+    },
+    "THIRD_PARTY_LICENSES/tk/tcl8.6.13/license.terms": {
+      "sha256": "c0a69a2bfd757361ec7e6143973b103c90409316b49e9c88db26ad6388e79f16",
+      "size": 2255
+    },
+    "THIRD_PARTY_LICENSES/tzdata/LICENSE": {
+      "sha256": "0613408568889f5739e5ae252b722a2659c02002839ad970a63dc5e9174b27cf",
+      "size": 252
+    },
+    "THIRD_PARTY_LICENSES/ucrt/LICENSE.txt": {
+      "sha256": "f4589c739597890dd40bccb6bf20632a99c228bdd20cfbf585b5b30c9e61b3fb",
+      "size": 29410
+    },
+    "THIRD_PARTY_LICENSES/uriparser/COPYING": {
+      "sha256": "287f09e6546a9610f949f89e8fb937cacfeabd7bfaa8c8a0c18312193bf04ad3",
+      "size": 1734
+    },
+    "THIRD_PARTY_LICENSES/vc14_runtime/LICENSE.DOCX": {
+      "sha256": "08651651a7602fc7c0e2763de0fde1ff9f868df2780597cd1775ee9d6441c783",
+      "size": 39553
+    },
+    "THIRD_PARTY_LICENSES/vc14_runtime/LICENSE.RTF": {
+      "sha256": "9020a331682370e8359e02c5e51762d375896d62f42e33aef331be83255036bc",
+      "size": 45
+    },
+    "THIRD_PARTY_LICENSES/vc14_runtime/LICENSE.TXT": {
+      "sha256": "cf89b37107c22cf8ce21043da1da143087b86ce7fd4556f91c25bc429533807e",
+      "size": 7590
+    },
+    "THIRD_PARTY_LICENSES/vcomp14/LICENSE.DOCX": {
+      "sha256": "08651651a7602fc7c0e2763de0fde1ff9f868df2780597cd1775ee9d6441c783",
+      "size": 39553
+    },
+    "THIRD_PARTY_LICENSES/vcomp14/LICENSE.RTF": {
+      "sha256": "9020a331682370e8359e02c5e51762d375896d62f42e33aef331be83255036bc",
+      "size": 45
+    },
+    "THIRD_PARTY_LICENSES/vcomp14/LICENSE.TXT": {
+      "sha256": "cf89b37107c22cf8ce21043da1da143087b86ce7fd4556f91c25bc429533807e",
+      "size": 7590
+    },
+    "THIRD_PARTY_LICENSES/wheel/LICENSE.txt": {
+      "sha256": "30c23618679108f3e8ea1d2a658c7ca417bdfc891c98ef1a89fa4ff0c9828654",
+      "size": 1107
+    },
+    "THIRD_PARTY_LICENSES/xerces-c/LICENSE": {
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "size": 11358
+    },
+    "THIRD_PARTY_LICENSES/zlib/LICENSE": {
+      "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+      "size": 1002
+    },
+    "THIRD_PARTY_LICENSES/zstd/LICENSE": {
+      "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+      "size": 1549
+    },
+    "assets/ODbL-1.0.txt": {
+      "sha256": "d18de7cac32f19c2f01375c01afff63a27ae54c19e9334684df8a6d7b5668c34",
+      "size": 25829
+    },
+    "assets/OSM_SOURCE.json": {
+      "sha256": "8faf6f99e98cf56b0372bc15356c122936ec4e329a9ed350b6d1758d43ed965c",
+      "size": 798
+    },
+    "assets/aircraft.ico": {
+      "sha256": "1d08a5ad7aca359f1613f9267758c3fa474f61e300fb04bf6c784d7ad0205be9",
+      "size": 133413
+    },
+    "assets/aircraft.png": {
+      "sha256": "83f7c8e6624b1c7142957abc86ffb944db3e48d5f75f39c5803f9851a36562c5",
+      "size": 1458365
+    },
+    "assets/default_map/SOURCE.txt": {
+      "sha256": "ac2066c6a00a4928e9fca0b5ac76421fb2b911542c535699e03db646cb88d062",
+      "size": 180
+    },
+    "assets/default_map/area.dbf": {
+      "sha256": "e02f740909197ab9f0f1d4d7cb6911145c9e40011cb9f4428dc8c57665f14b16",
+      "size": 304641
+    },
+    "assets/default_map/area.prj": {
+      "sha256": "46839eea963e7defdb7327e32a86b8cb008fc99f0814facb444868101b14ae90",
+      "size": 139
+    },
+    "assets/default_map/area.shp": {
+      "sha256": "888de942e3a971c3dd3c9384a0168bd784cff3963bf532ebb63f7b28c5ebb6b7",
+      "size": 8808752
+    },
+    "assets/default_map/area.shx": {
+      "sha256": "78b48fbe182a93fb8d986641a5bb0eb27bf5fa283dbc7d497017539f6c0f5fe2",
+      "size": 2140
+    },
+    "assets/default_map/point.dbf": {
+      "sha256": "3073e0de9fc9214a357a94182b25c6e67d59ea7ef29b882255b19e6ee5600964",
+      "size": 1408887
+    },
+    "assets/default_map/point.prj": {
+      "sha256": "46839eea963e7defdb7327e32a86b8cb008fc99f0814facb444868101b14ae90",
+      "size": 139
+    },
+    "assets/default_map/point.shp": {
+      "sha256": "194811df0a45a166456a1fbc00e4a8441fcdba6219245582ba430bff253ce567",
+      "size": 119240
+    },
+    "assets/default_map/point.shx": {
+      "sha256": "9259d7b01adce78a2cde022559a0d6608a633ef262d9b28a004cf3db68cd5b52",
+      "size": 34140
+    },
+    "assets/osm_countries.geojson.gz": {
+      "sha256": "8d102005b45f25f85c8324a804cf0c66df72595e55cdc1657d7510e433acf95c",
+      "size": 543253
+    },
+    "runtime_win64.zip": {
+      "sha256": "84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38",
+      "size": 562027167
+    }
+  },
+  "platform": "windows-x86_64",
+  "schema": 1,
+  "source": {
+    "asset_id": 704826655,
+    "bytes": 583294753,
+    "prefix": "FastViewshed_Private_Logo_Kit/Payload/",
+    "release_tag": "v3.6.2-private-kit",
+    "sha256": "98f19110ce59195c77fef823ce6468c55c34d48a3d9750ea9a967da03ca4fc5e",
+    "url": "https://github.com/davidkordmir-source/AD/releases/download/v3.6.2-private-kit/FastViewshed_Licensed_Private_Kit_v3.6.2.zip"
+  },
+  "version": "3.7.0"
+}

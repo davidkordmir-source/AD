@@ -1,28 +1,28 @@
 {
   "project": "Fast Viewshed Studio Ultra",
-  "current_version": "3.7.1",
-  "current_branch": "source/fast-viewshed-3.7.1",
-  "current_branch_url": "https://github.com/davidkordmir-source/AD/tree/source/fast-viewshed-3.7.1",
-  "current_commit": "3cd9a4cfa0c18364414fd6d96167f63879d97e39",
-  "current_commit_url": "https://github.com/davidkordmir-source/AD/commit/3cd9a4cfa0c18364414fd6d96167f63879d97e39",
-  "release_documentation": "https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/README.md",
-  "source_manifest": "https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/MANIFEST.json",
-  "build_guide": "https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/docs/BUILD_FA.md",
-  "test_report": "https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/docs/TESTS_FA.md",
-  "changelog": "https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/CHANGELOG.md",
-  "distribution_type": "offline_build_kit_prerelease",
+  "current_version": "3.7.2",
+  "current_branch": "source/fast-viewshed-3.7.2",
+  "current_branch_url": "https://github.com/davidkordmir-source/AD/tree/source/fast-viewshed-3.7.2",
+  "current_commit": "e3933675717c10eddd5cd44abd060b2b64026cae",
+  "current_commit_url": "https://github.com/davidkordmir-source/AD/commit/e3933675717c10eddd5cd44abd060b2b64026cae",
+  "release_documentation": "https://github.com/davidkordmir-source/AD/blob/e3933675717c10eddd5cd44abd060b2b64026cae/README.md",
+  "source_manifest": "https://github.com/davidkordmir-source/AD/blob/e3933675717c10eddd5cd44abd060b2b64026cae/MANIFEST.json",
+  "build_guide": "https://github.com/davidkordmir-source/AD/blob/e3933675717c10eddd5cd44abd060b2b64026cae/docs/BUILD_FA.md",
+  "test_report": "https://github.com/davidkordmir-source/AD/blob/e3933675717c10eddd5cd44abd060b2b64026cae/docs/TESTS_FA.md",
+  "changelog": "https://github.com/davidkordmir-source/AD/blob/e3933675717c10eddd5cd44abd060b2b64026cae/CHANGELOG.md",
+  "distribution_type": "offline_build_kit",
   "required_base_version": null,
-  "github_release_tag": "v3.7.1-rc.1",
-  "git_tag": "v3.7.1-rc.1",
+  "github_release_tag": "v3.7.2",
+  "git_tag": "v3.7.2",
   "public_installer": false,
-  "release_status": "prerelease_offline_build_kit",
-  "source_status": "source_with_pinned_dependencies",
-  "private_build_validation": "windows_x64_setup_self_check_passed",
-  "windows_installation_validation": "fresh_windows_server_2022_x64_synthetic_setup_passed_consumer_desktop_unverified",
+  "release_status": "official_offline_build_kit",
+  "source_status": "complete_public_source_with_pinned_dependencies",
+  "private_build_validation": "synthetic_builds_only_no_production_issuer_or_artwork",
+  "windows_installation_validation": "passed_isolated_server_2022_and_2025_x64_consumer_desktop_not_verified",
   "activation_validation": "synthetic_local_lifecycle_only_real_license_unverified",
-  "official_release": false,
-  "version_evidence": "ساخت عمومی از کیت منتشرشده و نصب در حساب موقت Windows Server 2022 x64 با ورودی آزمایشی تأیید شد. نصب تعاملی در Windows 10 و 11، نمایش در Settings و فعال‌سازی با مجوز واقعی مشتری هنوز تأیید نشده‌اند. فایل‌های اجرایی آزمایش‌شده امضای Authenticode ندارند.",
-  "source_note": "ساخت با کلید عمومی یا راه‌انداز مجاز صادرکنندهٔ اصلی و لوگوی PNG انجام می‌شود. ابزار شخصی مالک، دادهٔ فعال‌سازی و نصب‌کنندهٔ اختصاصی در انتشار عمومی قرار نمی‌گیرند.",
+  "official_release": true,
+  "version_evidence": "کیت ساخت آفلاین با ورودی‌های مصنوعی در ویندوز موقت بررسی شد. فعال‌سازی واقعی و رابط Settings در ویندوز ۱۰ و ۱۱ تأیید نشده‌اند.",
+  "source_note": "برای ساخت از ورودی عمومی مجاز صادرکنندهٔ اصلی و PNG محلی استفاده می‌شود. ابزار صدور و اطلاعات شخصی در این انتشار عمومی وجود ندارند.",
   "previous_distribution": {
     "version": "3.6.15",
     "branch": "codex/fast-viewshed-v3.6.15-download",
@@ -35,13 +35,13 @@
     "windows_installation_validation": "not_verified"
   },
   "latest_official_release": {
-    "version": "3.6.2",
-    "tag": "v3.6.2-private-kit",
-    "url": "https://github.com/davidkordmir-source/AD/releases/tag/v3.6.2-private-kit"
+    "version": "3.7.2",
+    "tag": "v3.7.2",
+    "url": "https://github.com/davidkordmir-source/AD/releases/tag/v3.7.2"
   },
   "metadata_updated_utc": "2026-12-30",
-  "maintenance": "Verify branch, tags, release status and complete buildable source before every release. Keep a versioned snapshot of the full updated source tree, required dependencies and build instructions (excluding credentials and personal data), not just patches. Update this manifest and README together.",
-  "license_guide": "https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/docs/LICENSE_FA.md",
+  "maintenance": "Preserve full source, dependencies, evidence and previous tags. Verify one current downloadable artifact and update README.md and CURRENT_VERSION.json together.",
+  "license_guide": "https://github.com/davidkordmir-source/AD/blob/e3933675717c10eddd5cd44abd060b2b64026cae/docs/LICENSE_FA.md",
   "previous_source_candidate": {
     "version": "3.7.0",
     "branch": "source/fast-viewshed-3.7.0",
@@ -49,38 +49,359 @@
     "status": "source_candidate_private_build",
     "documentation": "https://github.com/davidkordmir-source/AD/blob/aa94f803fd2932bc19485198f922dc7c3cef0407/README.md"
   },
-  "prerelease": {
+  "base_commit": "3cd9a4cfa0c18364414fd6d96167f63879d97e39",
+  "platform": "Windows x64",
+  "app_id": "FastViewshed.Studio.Ultra",
+  "previous_official_release": {
+    "version": "3.6.2",
+    "tag": "v3.6.2-private-kit",
+    "url": "https://github.com/davidkordmir-source/AD/releases/tag/v3.6.2-private-kit"
+  },
+  "previous_prerelease": {
+    "version": "3.7.1",
     "tag": "v3.7.1-rc.1",
+    "commit": "3cd9a4cfa0c18364414fd6d96167f63879d97e39",
     "url": "https://github.com/davidkordmir-source/AD/releases/tag/v3.7.1-rc.1",
-    "asset": "FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip",
-    "download": "https://github.com/davidkordmir-source/AD/releases/download/v3.7.1-rc.1/FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip",
-    "checksum_url": "https://github.com/davidkordmir-source/AD/releases/download/v3.7.1-rc.1/FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip.sha256",
-    "sha256": "0c1457f375b2793383ffff70f9708fabee79a855e1acaa4341b75ae3c83ec997",
-    "size": 575055563,
+    "status": "prerelease"
+  },
+  "kit": {
+    "asset": "FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip",
+    "asset_id": 972126881,
+    "sha256": "2b8cadca9927282c3c361c3e148c0dcbbc78c2cebd3a3a22a3420fcd26778f5d",
+    "size": 576272047,
+    "download": "https://github.com/davidkordmir-source/AD/releases/download/v3.7.2/FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip",
+    "manifest_sha256": "8cc6d160cd2d4c7eb9ec41307851456d3d40e305842d298ab5db37feb30010ce",
+    "build_exe_sha256": "f923a2347326908299f5035a6e758514567c44600c5c177dcec33faef2a4776c",
+    "owner_entry": "FVS-Studio/Build.exe",
+    "customer_setup": "FastViewshed-Setup.exe",
     "contains_runtime": true,
+    "contains_complete_public_source": true,
     "requires_authorized_public_issuer_input": true,
-    "publication_run": "https://github.com/davidkordmir-source/AD/actions/runs/52747726072",
-    "test_run": "https://github.com/davidkordmir-source/AD/actions/runs/52748401248/job/163258877491",
-    "windows_server_2022_x64": {
-      "version": "3.7.1",
-      "windows_build": 20348,
-      "status": "passed",
-      "activation_tested": false,
-      "analysis_ran": false,
-      "installation": true,
-      "start_shortcut": true,
-      "desktop_executable": true,
-      "no_desktop_shortcut": true,
-      "license_gate": true,
-      "repaired_and_backed_up": true,
-      "restored": true,
-      "uninstall": true,
-      "user_data_preserved": true,
-      "failure_stage": null,
-      "synthetic_inputs_only": true,
-      "interactive_windows_10_11_verified": false,
-      "production_setup_tested_on_runner": false
-    },
+    "contains_private_resources": false,
+    "requires_prior_installation": false,
     "authenticode_signed": false
+  },
+  "checks": {
+    "public_source_tree": "50c553fe5cfda7de3471fbfb1bef66d31fb6d09e",
+    "qa_commit": "4b201dc2c8fa62c940e0b84254eda1a672969ece",
+    "windows_validation": "https://github.com/davidkordmir-source/AD/actions/runs/52766930633",
+    "build_run": "https://github.com/davidkordmir-source/AD/actions/runs/52768756141",
+    "download_retest": "https://github.com/davidkordmir-source/AD/actions/runs/52769344190",
+    "clean_windows_profiles": true,
+    "scenarios": {
+      "370": {
+        "job": 163321581946,
+        "url": "https://github.com/davidkordmir-source/AD/actions/runs/52766930633/job/163321581946",
+        "windows_build": 20348,
+        "source": "3.7.0",
+        "passed": [
+          "installation",
+          "start_shortcut",
+          "desktop_executable",
+          "no_desktop_shortcut",
+          "license_gate",
+          "uninstall",
+          "user_data_preserved",
+          "single_identity",
+          "damaged_startup_refused",
+          "upgrade_and_return"
+        ],
+        "log_pass_markers": 19
+      },
+      "371": {
+        "job": 163321581765,
+        "url": "https://github.com/davidkordmir-source/AD/actions/runs/52766930633/job/163321581765",
+        "windows_build": 26100,
+        "source": "3.7.1",
+        "passed": [
+          "installation",
+          "start_shortcut",
+          "desktop_executable",
+          "no_desktop_shortcut",
+          "license_gate",
+          "uninstall",
+          "user_data_preserved",
+          "single_identity",
+          "damaged_startup_refused",
+          "upgrade_and_return"
+        ],
+        "log_pass_markers": 21
+      },
+      "clean": {
+        "job": 163321581833,
+        "url": "https://github.com/davidkordmir-source/AD/actions/runs/52766930633/job/163321581833",
+        "windows_build": 20348,
+        "source": "fresh",
+        "passed": [
+          "installation",
+          "start_shortcut",
+          "desktop_executable",
+          "no_desktop_shortcut",
+          "license_gate",
+          "uninstall",
+          "user_data_preserved",
+          "single_identity",
+          "damaged_startup_refused",
+          "live_activation_window",
+          "repaired_and_backed_up",
+          "restored",
+          "settings_and_account_ui",
+          "same_issuer_only"
+        ],
+        "log_pass_markers": 168
+      },
+      "pair": {
+        "job": 163321581466,
+        "url": "https://github.com/davidkordmir-source/AD/actions/runs/52766930633/job/163321581466",
+        "windows_build": 20348,
+        "source": "3.7.0+3.7.1",
+        "passed": [
+          "installation",
+          "start_shortcut",
+          "desktop_executable",
+          "no_desktop_shortcut",
+          "license_gate",
+          "uninstall",
+          "user_data_preserved",
+          "single_identity",
+          "damaged_startup_refused",
+          "upgrade_and_return",
+          "consolidated_two_versions"
+        ],
+        "log_pass_markers": 28
+      },
+      "custom": {
+        "job": 163321581764,
+        "url": "https://github.com/davidkordmir-source/AD/actions/runs/52766930633/job/163321581764",
+        "windows_build": 26100,
+        "source": "fresh",
+        "passed": [
+          "installation",
+          "start_shortcut",
+          "desktop_executable",
+          "no_desktop_shortcut",
+          "license_gate",
+          "uninstall",
+          "user_data_preserved",
+          "single_identity",
+          "damaged_startup_refused",
+          "live_activation_window",
+          "repaired_and_backed_up",
+          "restored",
+          "non_latin_path"
+        ],
+        "log_pass_markers": 16
+      }
+    },
+    "release_download_checks": {
+      "test (custom)": {
+        "job": 163329819709,
+        "url": "https://github.com/davidkordmir-source/AD/actions/runs/52769344190/job/163329819709",
+        "windows_build": 26100,
+        "passed": true,
+        "matched_scenario": "custom",
+        "archive_id": 18248921602,
+        "archive_sha256": "8e6bd4ee4f62cc835caa6dd7588a9e3f9b46f96faa43ef2f6eadfc0de11ba1bb",
+        "images": 0
+      },
+      "test (clean)": {
+        "job": 163329820249,
+        "url": "https://github.com/davidkordmir-source/AD/actions/runs/52769344190/job/163329820249",
+        "windows_build": 20348,
+        "passed": true,
+        "matched_scenario": "clean",
+        "archive_id": 18248689687,
+        "archive_sha256": "caca86dc9e4994b33c03a4f86598268ce07e98a28367b4b4f96778fe025aa156",
+        "images": 63
+      }
+    },
+    "verified_download_sha256": "2b8cadca9927282c3c361c3e148c0dcbbc78c2cebd3a3a22a3420fcd26778f5d",
+    "byte_identical_cross_platform_zip": true,
+    "bundled_sources_match_tag": true,
+    "source_file_count": 75,
+    "redistributed_dependency_files": 116,
+    "offline_kit_file_count": 194,
+    "runtime_archive_entries": 22844,
+    "runtime_crc_verified": true,
+    "rebuilt_offline_from_release_source_and_dependencies": true,
+    "developer_compiler_cache_required_for_public_kit_rebuild": true,
+    "real_customer_activation": false,
+    "production_owner_inputs": false,
+    "analysis_ran": false,
+    "desktop_windows_10_11_ui_verified": false,
+    "synthetic_license_cases": [
+      "limited",
+      "unlimited",
+      "wrong_device",
+      "expiry_retained",
+      "local_deactivation_confirmation",
+      "expired_reimport_rejected"
+    ],
+    "dpi_percent": [
+      100,
+      125,
+      150,
+      200
+    ],
+    "failure_review": [
+      {
+        "issue": "Installer identity and version-suffixed registrations",
+        "resolution": "Use one app identifier, one managed desktop EXE, and a single Start entry. Preserve registered predecessors from the same issuer in backups."
+      },
+      {
+        "issue": "Unclassified Build.exe error in an early Windows trial",
+        "observed_in": [
+          52760315454
+        ],
+        "resolution": "Added non-sensitive stage and error diagnostics. The cause of the early failure could not be determined from its log."
+      },
+      {
+        "issue": "Windows refused to move a busy staging directory (80070005 at stage 97)",
+        "observed_in": [
+          52763559927
+        ],
+        "resolution": "Copy the verified setup into an independent destination, recheck its SHA-256, and publish the completed file set with a bounded rename retry."
+      },
+      {
+        "issue": "The runtime dependency check could not locate its data through the absolute Persian path",
+        "observed_in": [
+          52764542865,
+          52765070912
+        ],
+        "resolution": "Resolve bundled dependency directories relative to the installed application working directory. Recheck through the native setup wizard."
+      },
+      {
+        "issue": "Windows Script Host rejected a Persian Start target (80070057 at stage 95)",
+        "observed_in": [
+          52765643057,
+          52766308806
+        ],
+        "resolution": "Save and verify the Unicode path using IShellLinkW. Read the target and arguments independently through Shell.Application."
+      },
+      {
+        "issue": "Long titles, license text width, and failed preference saves",
+        "observed_in": [
+          52761808783
+        ],
+        "resolution": "Check actual Windows glyph metrics and navigation at reduced widths. Keep both memory and disk unchanged when a settings save fails."
+      },
+      {
+        "issue": "Test assumptions about a first backup and a locked rename",
+        "observed_in": [
+          52760315454,
+          52764542865
+        ],
+        "resolution": "Check for missing backups on a new install and verify a native denial before testing a retry."
+      }
+    ],
+    "observed_ui": {
+      "native_windows_ui": true,
+      "owner_no_args": true,
+      "non_latin_kit_and_png_paths": true,
+      "offline_owner_build_button": true,
+      "installation_wizard": true,
+      "desktop_no_args": true,
+      "activation_dialog": true,
+      "synthetic_branding": true,
+      "large_caption_and_licensing_access": true,
+      "settings_write_failure_and_recovery": true,
+      "icon_sizes": 10
+    },
+    "synthetic_artwork": {
+      "transparent_canvas_px": [
+        2200,
+        1860
+      ],
+      "logo_box_logical_px": [
+        364,
+        206
+      ],
+      "observed_bounds_px": {
+        "Startup-square-100": [
+          206,
+          206
+        ],
+        "Startup-square-125": [
+          257,
+          256
+        ],
+        "Startup-square-150": [
+          308,
+          308
+        ],
+        "Startup-square-200": [
+          412,
+          412
+        ],
+        "Startup-wide-125": [
+          455,
+          136
+        ],
+        "Preview": [
+          206,
+          206
+        ]
+      },
+      "images_per_clean_run": 63,
+      "repeat_identical_png_count": 62,
+      "differing_capture": [
+        "Account-1/Workspace-1024.png"
+      ],
+      "observed_difference": "The two 1024-pixel workspace captures differed in a subset of labels on the public background map. The header, account, wizard, icon and startup comparisons passed. No analytical tests were performed."
+    },
+    "scope_comparison": {
+      "unchanged_method_bodies": 308,
+      "unchanged_modules": 6
+    },
+    "windows_evidence": {
+      "retention_days": 45,
+      "artifacts": {
+        "370": {
+          "name": "370",
+          "job": 163321581946,
+          "artifact": 18248111591,
+          "sha256": "9687a15cf792c838c9f2a64cac88fdd876351eb2aec0ced3c4994fb41e5fcff9",
+          "bytes": 583,
+          "synthetic_images": 0,
+          "report_matches": true
+        },
+        "371": {
+          "name": "371",
+          "job": 163321581765,
+          "artifact": 18248805304,
+          "sha256": "cd76e6c613eefdb1ba3eca150b1b2a0326cdd5c97af593688c0859ac6833ba55",
+          "bytes": 583,
+          "synthetic_images": 0,
+          "report_matches": true
+        },
+        "clean": {
+          "name": "clean",
+          "job": 163321581833,
+          "artifact": 18247998832,
+          "sha256": "39242b579b125a765d731356f576237377288449a28e8b194da3e436afcc1647",
+          "bytes": 6598785,
+          "synthetic_images": 63,
+          "report_matches": true
+        },
+        "pair": {
+          "name": "pair",
+          "job": 163321581466,
+          "artifact": 18248261054,
+          "sha256": "8cc3d085e3ae58c62453b3bef297aef3b4a046be5de6619cfbdcef7a3a4b5479",
+          "bytes": 589,
+          "synthetic_images": 0,
+          "report_matches": true
+        },
+        "custom": {
+          "name": "custom",
+          "job": 163321581764,
+          "artifact": 18247272539,
+          "sha256": "734dfe6de88812ded3a6d6191accc9d2776006e9b937e0886ee04ca5a5ce72d3",
+          "bytes": 591,
+          "synthetic_images": 0,
+          "report_matches": true
+        }
+      }
+    }
   }
 }

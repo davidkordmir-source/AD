@@ -82,6 +82,26 @@ internal static class OwnerTests {
                   Field<Button>(form,"open").Enabled,"Only one verified customer output is expected");
             Check(Directory.GetDirectories(Path.GetDirectoryName(file),".session-*").Length==0,"Build left workspace");
             Capture(form,Path.Combine(views,"Owner-result.png"));
+            var setup=Assembly.LoadFile(Path.Combine(result,"FastViewshed-Setup.exe"));
+            var legacy=Path.Combine(views,"FastViewshed.exe");
+            using(var source=setup.GetManifestResourceStream("Launcher"))
+            using(var target=new FileStream(legacy,FileMode.CreateNew,FileAccess.Write))source.CopyTo(target);
+            using(var repeat=(Form)Activator.CreateInstance(type,true)) {
+                Run(repeat,"SelectPublic",legacy);
+                Check(Convert.ToBase64String(Field<byte[]>(repeat,"verifier"))==
+                      Convert.ToBase64String(Field<byte[]>(form,"verifier")),"Round-trip public resource differs");
+                var original=Field<byte[]>(repeat,"original");
+                Check(original!=null && Field<Button>(repeat,"use").Enabled && Field<Button>(repeat,"start").Enabled,
+                      "Original artwork not available");
+                Run(repeat,"SelectImage",Path.Combine(Path.GetDirectoryName(picture),"wide.png"));
+                Check(Field<byte[]>(repeat,"logo")!=original,"Alternate PNG did not replace the opening");
+                repeat.ShowInTaskbar=false;repeat.StartPosition=FormStartPosition.Manual;
+                repeat.Location=new Point(-20000,-20000);repeat.Show();Application.DoEvents();
+                Field<Button>(repeat,"use").PerformClick();
+                Check(Field<byte[]>(repeat,"logo")==original,"Original image not restored");
+                repeat.Close();
+            }
+            Console.WriteLine("PASS public-only FastViewshed.exe input, original startup image, change and restore PNG");
             form.Close();
             Console.WriteLine("PASS real Build button, responsive event loop, verified output only, workspace cleanup");
         }

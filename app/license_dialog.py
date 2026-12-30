@@ -11,7 +11,7 @@ from professional_ui import STYLE
 def license_summary(payload):
     expires = payload.get('display_expires_at', payload['expires_at'])
     try:
-        duration = 'نامحدود' if expires is None else 'تا ' + datetime.fromtimestamp(expires).strftime('%Y-%m-%d %H:%M')
+        duration = 'نامحدود' if expires is None else 'تا \u200e' + datetime.fromtimestamp(expires).strftime('%Y-%m-%d %H:%M') + '\u200e'
     except (ValueError, OSError, OverflowError):
         duration = 'اعتبار زمان‌دار'
     return payload['customer'] + ' — ' + duration
@@ -130,15 +130,41 @@ def enforce_runtime_license(window, guard):
     window._license_exit_requested = False
     window._license_check_busy = False
     window.license_label.setTextFormat(QtCore.Qt.PlainText)
-    window.license_label.setMinimumWidth(0)
-    window.license_label.setMaximumWidth(166)
-    window.license_label.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
+    window.license_label.setAlignment(QtCore.Qt.AlignCenter)
+    window.license_label.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
+
+    class ResponsiveStatus(QtCore.QObject):
+        def update(self):
+            header = window.header
+            badge = window.license_label
+            wide = getattr(window, '_license_caption', '')
+            if not wide:
+                return
+            # Keep the action reachable on smaller windows and show the
+            # complete date in its tooltip even if only a short badge fits.
+            available = header.width() - header.layout().sizeHint().width()
+            if not badge.isHidden():
+                available += badge.sizeHint().width() + header.layout().spacing()
+            text = wide if available >= badge.fontMetrics().horizontalAdvance(wide) + 22 else '●  فعال'
+            badge.setText(text)
+            badge.setVisible(available >= badge.fontMetrics().horizontalAdvance(text) + 18)
+
+        def eventFilter(self, sender, event):
+            if event.type() in (QtCore.QEvent.Resize, QtCore.QEvent.Show, QtCore.QEvent.FontChange):
+                QtCore.QTimer.singleShot(0, self.update)
+            return False
+    window._license_caption = ''
+    window._license_style = ResponsiveStatus(window)
+    window.header.installEventFilter(window._license_style)
 
     def show_status(payload):
         status = license_summary(payload)
         window.license_label.setToolTip('<span>' + escape(status) + '</span>')
         window.license_label.setAccessibleName(status)
-        window.license_label.setText('فعال  •  ' + status.rsplit(' — ', 1)[-1])
+        window._license_caption = '●  ' + status.rsplit(' — ', 1)[-1]
+        window.license_management.setToolTip('تغییر مجوز این دستگاه  (Ctrl+Shift+L)\n' +
+                                               status.rsplit(' — ', 1)[-1])
+        window._license_style.update()
     window.show_license_status = show_status
     timer = QtCore.QTimer(window)
     timer.setInterval(15000)
@@ -148,6 +174,8 @@ def enforce_runtime_license(window, guard):
         timer.stop()
         window.cancel_event.set()
         window.centralWidget().setEnabled(False)
+        window._license_caption = ''
+        window.license_management.setToolTip('فعال‌سازی لازم است')
         window.license_label.setText('فعال‌سازی لازم است')
         window.license_label.setToolTip('')
         window.license_label.setAccessibleName('فعال‌سازی لازم است')
@@ -226,7 +254,8 @@ def enforce_runtime_license(window, guard):
         if not window._license_check_busy:
             timer.start()
 
-    manage = QtWidgets.QPushButton('مدیریت لایسنس')
+    manage = QtWidgets.QPushButton('مدیریت لایسنس  ▾')
+    manage.setObjectName('licenseMenu')
     manage.setAccessibleName('مدیریت لایسنس این دستگاه')
     manage.setToolTip('غیرفعال‌سازی لایسنس فعلی و وارد کردن لایسنس جدید')
     menu = QtWidgets.QMenu(manage)

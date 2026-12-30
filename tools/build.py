@@ -304,7 +304,9 @@ def public_tools(out):
 def setup(out, work, public_args):
     icon = out / "Payload/assets/aircraft.ico"
     resource = work / "ExportResources.exe"
+    print("FVS resource", flush=True)
     run([resource, public_args[0], icon, work / "Launcher.res", *public_args[1:]], work)
+    print("FVS launcher", flush=True)
     launcher = compile_cs(work, "FastViewshed.exe", ["FastViewshedLauncher.cs"],
                           ["/win32res:Launcher.res"], gui=True)
     run([resource, "verify", launcher, icon], work)
@@ -321,8 +323,10 @@ def setup(out, work, public_args):
     pins.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     options = ["/win32icon:" + str(icon)]
     options.extend("/resource:" + str(path) + "," + name for name, path in embedded.items())
+    print("FVS installer", flush=True)
     exe = compile_cs(work, NAME, ["Common.cs", "Platform.cs", "Upgrade.cs", "Branding.cs", "ShellIdentity.cs", "Inventory.cs", "Wizard.cs", "Setup.cs", pins],
                      options, gui=True)
+    print("FVS verification", flush=True)
     run([exe, "--verify"], work)
     package = out / "Customer"
     package.mkdir()
@@ -330,6 +334,7 @@ def setup(out, work, public_args):
     checksum = filehash(exe)
     with exe.open("rb") as src:
         transfer(src, install, {"size": exe.stat().st_size, "sha256": checksum})
+    print("FVS output", flush=True)
     run([install, "--verify"], package)
     with (package / (NAME + ".sha256")).open("xb") as f:
         f.write((checksum + "  " + NAME + "\r\n").encode("ascii"))
@@ -391,6 +396,11 @@ if __name__ == "__main__":
     try:
         main()
     except subprocess.CalledProcessError as exc:
+        print("FVS child-error", flush=True)
         sys.exit("Build step failed, exit code " + str(exc.returncode))
     except (ValueError, OSError, KeyError, zipfile.BadZipFile) as exc:
+        if isinstance(exc, OSError):
+            print("FVS io-" + str(getattr(exc, "winerror", 0) or 0), flush=True)
+        else:
+            print("FVS data-error", flush=True)
         sys.exit("Build stopped: " + str(exc))

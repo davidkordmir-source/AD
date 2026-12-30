@@ -206,7 +206,11 @@ namespace Studio {
                 try {
                     if(identity)SelectPublic(dialog.FileName);else SelectImage(dialog.FileName);
                 } catch(Exception ex) {
-                    if(identity){ verifier=null;original=null;use.Enabled=false;keyStatus.Text="فایل معتبر دیگری انتخاب کنید."; }
+                    if(identity) {
+                        verifier=null;original=null;logo=null;use.Enabled=false;UpdatePreview();
+                        keyStatus.Text="فایل معتبر دیگری انتخاب کنید.";
+                        imageStatus.Text="تصویر شروع را برای همین صادرکننده از نو انتخاب کنید.";
+                    }
                     else { logo=null;UpdatePreview();imageStatus.Text="تصویر خوانده نشد."; }
                     start.Enabled=false;
                     SetState(Offline.SafeError(ex),true);

@@ -34,8 +34,14 @@ function Invoke-Tool([string[]]$argv) {
     if ($LASTEXITCODE -ne 0) { throw ('Failed test: ' + (Split-Path $argv[0] -Leaf)) }
 }
 function Invoke-Builder([string]$Cli,[int]$Expected=0) {
-    $proc = Start-Process -FilePath $builder -ArgumentList $Cli -WorkingDirectory $kit -Wait -PassThru
-    if ($proc.ExitCode -ne $Expected) { throw ('Unexpected Build.exe status ' + $proc.ExitCode) }
+    $trace = Join-Path $root ('stage-' + [Guid]::NewGuid().ToString('N') + '.txt')
+    $proc = Start-Process -FilePath $builder -ArgumentList $Cli -WorkingDirectory $kit -Wait -PassThru -RedirectStandardError $trace
+    if ($proc.ExitCode -ne $Expected) {
+        foreach ($line in [IO.File]::ReadAllLines($trace)) {
+            if ($line -cmatch '^FVS-(STAGE [0-9]{1,3}|ERROR [A-Za-z]+ [0-9A-F]{8})$') { Write-Output $line }
+        }
+        throw ('Unexpected Build.exe status ' + $proc.ExitCode)
+    }
 }
 function New-TestPublic([string]$path) {
     $temporary = [Security.Cryptography.RSACng]::new(3072)

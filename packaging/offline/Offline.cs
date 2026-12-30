@@ -93,6 +93,13 @@ namespace Studio {
         static string Q(string input) { return Product.Quote(input); }
 
         internal static string Build(byte[] publicData, byte[] png, Action<int,string> progress) {
+            bool created;
+            using(var gate=new System.Threading.Mutex(false,"FastViewshed.StudioUltra.OwnerBuild",out created)) {
+                Product.Check(created,"یک خروجی دیگر در حال ساخت است. پس از پایان آن دوباره تلاش کنید.");
+                return BuildAlone(publicData,png,progress);
+            }
+        }
+        static string BuildAlone(byte[] publicData,byte[] png,Action<int,string> progress) {
             bool prepare = (publicData==null && png==null);
             Product.Check(prepare || (publicData!=null && png!=null),"ابتدا تأییدکنندهٔ عمومی و تصویر شروع را انتخاب کنید.");
             progress(3,"بررسی فایل‌های کیت");
@@ -141,15 +148,32 @@ namespace Studio {
                     child.StartInfo=start;
                     child.ErrorDataReceived+=delegate { }; // Do not copy arbitrary paths into logs.
                     child.Start(); child.BeginErrorReadLine();
-                    string line; int checkedCopies=0;
+                    // Accept only fixed stage labels and numeric compiler diagnostics.
+                    // Do not copy arbitrary filenames or untrusted input into UI errors or logs.
+                    string line,step="بررسی ورودی‌ها",code="";
+                    int checkedCopies=0;
                     while((line=child.StandardOutput.ReadLine())!=null) {
-                        if(line.StartsWith("PASS all "))progress(43,"تهیهٔ بستهٔ مستقل");
-                        else if(line.StartsWith("PASS 142 "))progress(57,"ساخت ابزار نگهداری");
-                        else if(line.StartsWith("PASS Windows "))progress(65,"ساخت نصب‌کنندهٔ ۶۴ بیتی");
-                        else if(line.StartsWith("PASS 3."))progress(++checkedCopies==1?79:91,"کنترل صحت نسخهٔ مشتری");
+                        if(line.StartsWith("PASS all "))progress(43,step="تهیهٔ بستهٔ مستقل");
+                        else if(line.StartsWith("PASS 142 "))progress(57,step="ساخت ابزار نگهداری");
+                        else if(line.StartsWith("PASS Windows "))progress(63,step="کنترل منابع عمومی");
+                        else if(line=="FVS resource")progress(64,step="آماده‌سازی نشان و تصویر شروع");
+                        else if(line=="FVS launcher")progress(66,step="ساخت راه‌انداز برنامه");
+                        else if(line=="FVS installer")progress(69,step="ساخت نصب‌کنندهٔ ۶۴ بیتی");
+                        else if(line=="FVS verification")progress(74,step="آزمون سلامت نصب‌کننده");
+                        else if(line=="FVS output")progress(84,step="بررسی نسخهٔ خروجی مشتری");
+                        else if(line.StartsWith("PASS 3."))progress(++checkedCopies==1?79:91,step="کنترل صحت نسخهٔ مشتری");
+                        else if(line=="FVS io-112")code="فضای آزاد کافی نیست.";
+                        else if(line=="FVS io-32"||line=="FVS io-33")code="یک فایل هنوز باز است.";
+                        else if(line=="FVS io-5")code="دسترسی به فایل مجاز نیست.";
+                        else if(line=="FVS io-206")code="مسیر را کوتاه‌تر کنید.";
+                        else {
+                            var error=System.Text.RegularExpressions.Regex.Match(line,@"\berror (CS[0-9]{4})\b");
+                            if(error.Success)code=error.Groups[1].Value;
+                        }
                     }
                     child.WaitForExit();
-                    Product.Check(child.ExitCode==0,"تأیید خروجی کامل نشد. کیت، فضای خالی و کامپایلر ‎.NET ویندوز را بررسی کنید.");
+                    Product.Check(child.ExitCode==0,"خطا در مرحلهٔ «"+step+"». "+(code==""?
+                        "فضای خالی، کیت و ‎.NET ویندوز را بررسی کنید.":code));
                 }
                 if(prepare) { progress(100,"کنترل کیت تکمیل شد"); return null; }
                 progress(94,"تطبیق هش نصب‌کننده");
@@ -181,7 +205,9 @@ namespace Studio {
                     using(var window=new OwnerWindow()) Application.Run(window);
                     return 0;
                 }
-                Action<int,string> ignored=delegate {};
+                Action<int,string> ignored=delegate(int stage,string message) {
+                    Console.Error.WriteLine("FVS-STAGE "+stage);
+                };
                 if(args.Length==1 && args[0]=="--prepare")Build(null,null,ignored);
                 else if(args.Length==3 && args[0]=="--setup" &&
                     String.Equals(Path.GetExtension(args[2]),".png",StringComparison.OrdinalIgnoreCase))
@@ -189,6 +215,7 @@ namespace Studio {
                 else return 2;
                 return 0;
             } catch(Exception ex) {
+                if(!ui)Console.Error.WriteLine("FVS-ERROR "+ex.GetType().Name+" "+ex.HResult.ToString("X8"));
                 if(ui)MessageBox.Show(SafeError(ex),Product.Name,MessageBoxButtons.OK,MessageBoxIcon.Error,
                     MessageBoxDefaultButton.Button1,MessageBoxOptions.RightAlign|MessageBoxOptions.RtlReading);
                 return 1;

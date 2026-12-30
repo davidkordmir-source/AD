@@ -841,9 +841,25 @@ try:
     from professional_ui import VectorTiles, ProfessionalMapMixin, SampleSpacingBox, ground_preview_size, STYLE, StudioHeader, StudioQueue, StudioSummary, studio_run_style, load_local_relief, ElevationLegend, HeightDisplayDialog
 
     WORKSPACE_STYLE = """
-    QFrame#workspaceHeader,QFrame#workspaceFooter,QLabel#workspaceStatus {background:#101b1e;border:0;color:#c6ddd6;}
-    QPushButton#workspaceNav {padding:8px 7px;background:transparent;border:0;color:#adcbc1;}
-    QPushButton#workspaceNav:checked {background:#243e39;color:#b5eddd;border-radius:6px;}
+    QFrame#workspaceHeader,QFrame#workspaceFooter,QLabel#workspaceStatus {background:#0a2335;border:0;color:#c9dfeb;}
+    QFrame#workspaceHeader {border-bottom:1px solid #1c4055;}
+    QFrame#workspaceHeader QPushButton,QFrame#workspaceHeader QToolButton {
+        background:#123248;border:1px solid #28516a;border-radius:7px;color:#dcebf4;padding:8px 11px;}
+    QFrame#workspaceHeader QPushButton:hover,QFrame#workspaceHeader QToolButton:hover,
+    QFrame#workspaceHeader QPushButton:focus,QFrame#workspaceHeader QToolButton:focus {
+        border-color:#76dbc9;background:#15455e;color:#ffffff;}
+    QFrame#workspaceHeader QPushButton:checked,QFrame#workspaceHeader QToolButton:checked {
+        background:#134844;border-color:#397f7f;color:#c1fff2;}
+    QFrame#workspaceHeader QPushButton::menu-indicator,QFrame#workspaceHeader QToolButton::menu-indicator {
+        image:none;width:0;height:0;}
+    QFrame#workspaceHeader QPushButton#workspaceNav {
+        padding:8px 7px;background:transparent;border:1px solid transparent;color:#bbd4e1;}
+    QFrame#workspaceHeader QPushButton#workspaceNav:checked {
+        background:#184744;border-color:#2b665f;color:#b5eddd;border-radius:7px;}
+    QFrame#workspaceHeader QPushButton#workspaceNav:hover,QFrame#workspaceHeader QPushButton#workspaceNav:focus {
+        border-color:#65c8b8;color:#e6fffb;}
+    QFrame#workspaceHeader QLabel#licenseBadge {font-size:12px;color:#85e1cc;padding:0 3px;}
+    QFrame#workspaceHeader QPushButton#licenseMenu {color:#b6f2e9;border-color:#286360;background:#113d40;}
     QFrame#workspaceMapTools {background:transparent;border:0;}
     QFrame#workspaceMapTools QToolButton {background:rgba(20,43,38,235);border:1px solid #49635b;color:#effbf4;border-radius:9px;font-size:19px;padding:0;}
     QFrame#workspaceMapTools QToolButton:checked {background:#9be5d2;color:#123329;}
@@ -1670,7 +1686,7 @@ try:
             header.setObjectName('workspaceHeader')
             header_row = QtWidgets.QHBoxLayout(header)
             header_row.setContentsMargins(16, 7, 16, 7)
-            header_row.setSpacing(10)
+            header_row.setSpacing(7)
             self.heading = QtWidgets.QLabel()
             self.heading.setObjectName('title')
             self.heading.setToolTip(f'{APP_NAME} · {APP_VERSION}')
@@ -1687,7 +1703,7 @@ try:
             mark.setFixedSize(32, 32)
             header_row.addWidget(mark)
             header_row.addWidget(self.heading)
-            header_row.addSpacing(15)
+            header_row.addSpacing(7)
             self.workspace_nav = QtWidgets.QHBoxLayout()
             self.workspace_nav.setSpacing(2)
             header_row.addLayout(self.workspace_nav)
@@ -3181,6 +3197,13 @@ try:
                 event.accept()
 
     def fast_main():
+        def write_startup_report(filename, result):
+            # A diagnostic run cannot replace a previous report or any existing document.
+            output = Path(filename)
+            if output.suffix.lower() != '.json' or not output.is_absolute() or output.is_symlink():
+                raise ValueError('Invalid report destination')
+            with output.open('x', encoding='utf-8') as stream:
+                json.dump(result, stream, indent=2)
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
         app.setApplicationName(APP_NAME)
         app.setApplicationDisplayName(APP_NAME)
@@ -3202,7 +3225,7 @@ try:
                 dialog = ActivationDialog(guard, str(exc))
                 report_path = os.environ.get('FAST_VIEWSHED_SMOKE_REPORT')
                 if report_path:
-                    Path(report_path).write_text(json.dumps(dict(status='license_required', gui_visible=False, activation_required=True)), encoding='utf-8')
+                    write_startup_report(report_path, dict(status='license_required', gui_visible=False, activation_required=True))
                     QtCore.QTimer.singleShot(150, dialog.reject)
                 if dialog.exec() != QtWidgets.QDialog.Accepted:
                     return 0
@@ -3243,8 +3266,14 @@ try:
         if report_path:
 
             def report_ready():
-                report = dict(status='passed', executable=sys.executable, version=APP_VERSION, gui_visible=window.isVisible(), icon_loaded=not window.windowIcon().isNull(), offline_map_countries=255, offline_map_points=4255, map_features=window.map_view.boundary_count, highlighted_groups=len(window.primary_groups), combined_naming_controls=True, custom_map_import=True, password_protected_personalization=True, splash_shown=splash_was_shown, country_labels=len(window.map_view.country_labels), visible_country_labels=len(getattr(window.map_view, 'visible_country_labels', [])), professional_theme=True, license_required=licensing.LICENSING_REQUIRED, license_active=guard is not None)
-                Path(report_path).write_text(json.dumps(report, indent=2), encoding='utf-8')
+                report = dict(status='passed', version=APP_VERSION, gui_visible=window.isVisible(),
+                              icon_loaded=not window.windowIcon().isNull(), splash_shown=splash_was_shown,
+                              license_required=licensing.LICENSING_REQUIRED, license_active=guard is not None)
+                try:
+                    write_startup_report(report_path, report)
+                except (OSError, ValueError):
+                    app.exit(1)
+                    return
                 window.close()
             QtCore.QTimer.singleShot(1200, report_ready)
         return app.exec()

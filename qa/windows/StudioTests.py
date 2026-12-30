@@ -220,6 +220,9 @@ def account(root, prefs):
             assert window.license_management.isVisible() and window.header.isVisible()
             assert window.header.rect().contains(window.license_management.geometry())
             assert window.license_management.width() >= window.license_management.sizeHint().width()
+            if width >= 1200:
+                assert window.license_label.isVisible() and '●' in window.license_label.text()
+                assert window.license_label.width() >= window.license_label.fontMetrics().horizontalAdvance(window.license_label.text())
             assert window.thread is None and window.map_thread is None and window.detail_thread is None
             assert not window.workflow.active
     assert window.license_management.menu().actions()[0] == window.license_deactivate_action

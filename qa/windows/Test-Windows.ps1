@@ -89,6 +89,7 @@ function Invoke-FvsManagement([string]$Action) {
         ('"' + (Join-Path $app 'Manage.ps1') + '"'),'-Action',$Action,'-Quiet')
 }
 function Get-FvsBackup {
+    if (-not (Test-Path -LiteralPath $backup -PathType Container)) { return @() }
     return @(Get-ChildItem -LiteralPath $backup -Directory | Where-Object { $_.Name -like 'FVSStudio-*' })
 }
 $stage = 'self-verification'

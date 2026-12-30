@@ -1,90 +1,76 @@
-name: Publish verified Fast Viewshed 3.7.1 offline kit (RC1)
+name: Verify Fast Viewshed 3.7.1 RC1 on disposable Windows x64
 on:
   push:
     branches: ['publish/fast-viewshed-3.7.1-rc.1']
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  publish:
+  verify:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == '3cd9a4cfa0c18364414fd6d96167f63879d97e39' &&
+      github.event.before == 'cad249f5fc878f796bec144109a6935133d8cc6f' &&
       github.event.forced == false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    permissions:
-      contents: write
-    env:
-      SOURCE: '3cd9a4cfa0c18364414fd6d96167f63879d97e39'
-      MANIFEST: '5e14711cb7a8ac80e3a440cefac698dd7f00fbb72e4aaa2482b50c3d26139196'
-      KIT_SHA256: '0c1457f375b2793383ffff70f9708fabee79a855e1acaa4341b75ae3c83ec997'
-      KIT: 'FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip'
-      TAG: 'v3.7.1-rc.1'
-      REPO: 'davidkordmir-source/AD'
+    runs-on: windows-2022
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: powershell
     steps:
-      - name: Fetch the exact reviewed public source without credentials
-        shell: bash
-        run: |
-          set -euo pipefail
-          git init -q source
-          git -C source -c core.autocrlf=false fetch -q --depth=1 --no-tags "https://github.com/$REPO.git" "$SOURCE"
-          git -C source -c core.autocrlf=false checkout -q --detach FETCH_HEAD
-          test "$(git -C source rev-parse HEAD)" = "$SOURCE"
-          echo "$MANIFEST  source/MANIFEST.json" | sha256sum --check --strict
-          python3 -I -B - <<'PY'
-          from pathlib import Path
-          import hashlib, json
-          root = Path("source").resolve()
-          files = json.loads((root / "MANIFEST.json").read_bytes())["files"]
-          for n, ref in files.items():
-              p = root / n
-              assert p.resolve() == p and p.is_relative_to(root) and p.is_file()
-              assert p.stat().st_size == ref["size"]
-              assert hashlib.sha256(p.read_bytes()).hexdigest() == ref["sha256"]
-          PY
-      - name: Build the public allowlist and match the previously tested ZIP byte for byte
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -I -B source/qa/check.py
-          python3 -I -B source/tools/build.py download --to dependencies.zip
-          python3 -I -B source/tools/release.py --dependencies dependencies.zip --out dist
-          python3 -I -B source/tools/release.py --verify "dist/$KIT"
-          printf '%s  %s\n' "$KIT_SHA256" "$KIT" > "expected.sha256"
-          cmp expected.sha256 "dist/$KIT.sha256"
-          (cd dist && sha256sum --check --strict ../expected.sha256)
-      - name: Create only the new RC1 pre-release at the reviewed source commit
-        shell: bash
+      - name: Download the public RC1 and verify the complete file and source manifest
         env:
-          GH_TOKEN: ${{ github.token }}
+          HOSTED: ${{ runner.environment }}
         run: |
-          set -euo pipefail
-          test "$(gh api "repos/$REPO/git/matching-refs/tags/$TAG" --jq length)" = 0
-          test "$(gh api "repos/$REPO/git/ref/heads/source/fast-viewshed-3.7.1" --jq .object.sha)" = "$SOURCE"
-          cat > release.md <<'RELEASE_NOTE'
-          ## Fast Viewshed Studio Ultra 3.7.1 • Windows x64
-          
-          **پیش‌انتشار کیت ساخت آفلاین** برای ساخت نصب‌کنندهٔ مستقل با منابع عمومی مجاز صادرکنندهٔ اصلی. این بسته مجوز، تصویر اختصاصی یا ابزار صدور مالک را در خود ندارد. فایل‌های اجرایی ساخته‌شده در این آزمون امضای Authenticode ندارند. نصب روی ویندوز پاک و فعال‌سازی واقعی مشتری هنوز تأیید نشده‌اند.
-          
-          ۱. فایل **FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip** و فایل هش همراه آن را از قسمت Assets دریافت کنید. پوشه‌ها را در یک مسیر کوتاه محلی باز کنید.
-          ۲. از ریشهٔ کیت، `Build_Offline.bat` را اجرا کنید. برای بررسی بدون منابع صادرکننده، `Build_Offline.bat --prepare` را بزنید. نسخهٔ قبلی یا نصب جداگانهٔ پایتون لازم نیست.
-          ۳. برای ساخت نهایی، تأییدکنندهٔ عمومی اصلی و تصویر PNG مجاز خود را از خارج کیت مشخص کنید. فقط نصب‌کننده و فایل هش در پوشهٔ Customer را به مشتری بدهید.
-          
-          - آیکون ثابت توپوگرافی و نمایش بزرگ لوگوی صفحهٔ آغاز با حفظ تناسب
-          - نصب‌کنندهٔ فارسی با انتخاب مسیر، نمایش پیشرفت، رسیدگی به خطا و بازگشت
-          - راه‌انداز واقعی دسکتاپ، ثبت در Start و Installed apps و حفظ فایل‌های دیگر
-          - غیرفعال‌سازی محلی لایسنس با تأیید و انتخاب فایل معتبر دیگر، همراه با حفظ سوابق قبلی
-          
-          [سورس دقیق](https://github.com/davidkordmir-source/AD/tree/3cd9a4cfa0c18364414fd6d96167f63879d97e39) · [راهنمای ساخت](https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/docs/BUILD_FA.md) · [مدیریت لایسنس](https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/docs/LICENSE_FA.md) · [وضعیت آزمون‌ها](https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/docs/TESTS_FA.md)
-          
-          **SHA-256 کیت کامل**  
-          `0c1457f375b2793383ffff70f9708fabee79a855e1acaa4341b75ae3c83ec997`
-          
-          **SHA-256 فهرست سورس**  
-          `5e14711cb7a8ac80e3a440cefac698dd7f00fbb72e4aaa2482b50c3d26139196`
-          
-          آرشیوهای خودکار Source code در GitHub فقط سورس را دارند. برای ساخت بدون اینترنت از فایل Windows-x64-Offline-Kit.zip استفاده کنید.
-          RELEASE_NOTE
-          gh release create "$TAG" "dist/$KIT" "dist/$KIT.sha256" --repo "$REPO" --target "$SOURCE" \
-            --prerelease --latest=false --title 'Fast Viewshed Studio Ultra 3.7.1 RC1 · Offline build kit · Windows x64' --notes-file release.md
-          gh release view "$TAG" --repo "$REPO" --json url,isPrerelease,assets --jq '{url,isPrerelease,files:[.assets[].name]}'
+          $ErrorActionPreference = 'Stop'
+          if ($env:HOSTED -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or ![Environment]::Is64BitProcess) { throw 'Disposable hosted x64 Windows required' }
+          $url = 'https://github.com/davidkordmir-source/AD/releases/download/v3.7.1-rc.1/FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip'
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'public.zip'
+          & curl.exe --silent --fail --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --output $zip $url
+          if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $zip).Length -ne 575055563) { throw 'Incomplete public download' }
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne '0c1457f375b2793383ffff70f9708fabee79a855e1acaa4341b75ae3c83ec997') { throw 'Unexpected package' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::ExtractToDirectory($zip,$env:GITHUB_WORKSPACE)
+          $manifest = '.\FVS-3.7.1-Offline\Source\MANIFEST.json'
+          if ((Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash -ne '5e14711cb7a8ac80e3a440cefac698dd7f00fbb72e4aaa2482b50c3d26139196') { throw 'Unexpected source manifest' }
+          Write-Output 'PASS full SHA-256 of downloaded offline kit and source manifest'
+      - name: Use the released offline BAT with disposable public data and a synthetic splash
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $work = $env:GITHUB_WORKSPACE
+          # Negative test fixture only. A fresh in-memory verifier is disposed
+          # immediately after the public-only export. No license is ever issued.
+          $temporary = [System.Security.Cryptography.RSACng]::new(3072)
+          try { $data = $temporary.ExportParameters($false) } finally { $temporary.Dispose() }
+          $fixture = [ordered]@{version=1; product='FastViewshed'; algorithm='RSA3072-SHA256'; modulus=[Convert]::ToBase64String($data.Modulus); exponent=[Convert]::ToBase64String($data.Exponent)}
+          $inputPath = Join-Path $work 'public_key.json'
+          $fixture | ConvertTo-Json -Compress | Set-Content -LiteralPath $inputPath -Encoding ASCII
+          Add-Type -AssemblyName System.Drawing
+          $logo = Join-Path $work 'synthetic.png'
+          $bitmap = [System.Drawing.Bitmap]::new(1250,950)
+          $g = [System.Drawing.Graphics]::FromImage($bitmap)
+          try {
+            $g.FillRectangle([System.Drawing.Brushes]::Teal,450,410,350,130)
+            $g.FillEllipse([System.Drawing.Brushes]::White,575,425,100,100)
+            $bitmap.Save($logo,[System.Drawing.Imaging.ImageFormat]::Png)
+          } finally { $g.Dispose(); $bitmap.Dispose() }
+          & .\FVS-3.7.1-Offline\Build_Offline.bat --setup $inputPath $logo
+          if ($LASTEXITCODE -ne 0) { throw 'Offline build failed' }
+          Write-Output 'PASS original offline BAT. Test build stays in the disposable VM.'
+      - name: Install, register, launch to the license gate, repair, restore and uninstall
+        env:
+          HOSTED: ${{ runner.environment }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:HOSTED -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') { throw 'Hosted Windows only' }
+          $setup = @(Get-Item -Path '.\FVS-3.7.1-Offline\Builds\Build-*\Customer\FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Setup.exe')
+          if ($setup.Count -ne 1) { throw 'Expected exactly one synthetic installer' }
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'test-result.json'
+          try {
+            & .\FVS-3.7.1-Offline\Source\qa\windows\Test-Windows.ps1 -Setup $setup[0].FullName -DisposableProfile -Evidence $evidence
+          } finally {
+            if (Test-Path -LiteralPath $evidence) {
+              $report = Get-Content -LiteralPath $evidence -Raw | ConvertFrom-Json
+              $result = $report | Select-Object version,windows_build,status,activation_tested,analysis_ran,installation,start_shortcut,desktop_executable,no_desktop_shortcut,license_gate,repaired_and_backed_up,restored,uninstall,user_data_preserved,failure_stage
+              Write-Output ('FVS-WINDOWS-QA ' + ($result | ConvertTo-Json -Compress))
+            }
+          }
+          if ($report.status -ne 'passed' -or $report.activation_tested -or $report.analysis_ran) { throw 'Windows checks incomplete' }
+          Write-Output 'PASS desktop EXE, Start and uninstall registration, license gate, backup, repair, restore, uninstall, data preservation'

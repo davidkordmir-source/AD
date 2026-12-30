@@ -1,15 +1,19 @@
 """Activation UI and periodic enforcement for the licensed Windows application."""
 from datetime import datetime
 import json
+from html import escape
 from pathlib import Path
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 from licensing import LicenseError
 from professional_ui import STYLE
 
 
 def license_summary(payload):
     expires = payload.get('display_expires_at', payload['expires_at'])
-    duration = 'نامحدود' if expires is None else 'تا ' + datetime.fromtimestamp(expires).strftime('%Y-%m-%d %H:%M')
+    try:
+        duration = 'نامحدود' if expires is None else 'تا ' + datetime.fromtimestamp(expires).strftime('%Y-%m-%d %H:%M')
+    except (ValueError, OSError, OverflowError):
+        duration = 'اعتبار زمان‌دار'
     return payload['customer'] + ' — ' + duration
 
 
@@ -17,35 +21,57 @@ class ActivationDialog(QtWidgets.QDialog):
     def __init__(self, guard, message='', parent=None):
         super().__init__(parent)
         self.guard = guard
-        self.setWindowTitle('فعال‌سازی Fast Viewshed')
+        self.setWindowTitle('فعال‌سازی  •  Fast Viewshed Studio Ultra')
         self.setLayoutDirection(QtCore.Qt.RightToLeft)
         self.setStyleSheet(STYLE)
-        self.resize(620, 360)
+        area = self.screen().availableGeometry()
+        self.resize(min(598, area.width() - 30), min(476, area.height() - 70))
         layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(24, 22, 24, 22)
+        layout.setSpacing(11)
+        brand = QtWidgets.QHBoxLayout()
+        icon = QtWidgets.QLabel()
+        icon.setPixmap(self.windowIcon().pixmap(QtCore.QSize(42, 42), self.devicePixelRatioF()))
+        brand.addWidget(icon)
+        name = QtWidgets.QLabel('Fast Viewshed Studio Ultra')
+        name.setStyleSheet('font-size:16px;font-weight:600;color:#83e0cf')
+        brand.addWidget(name)
+        brand.addStretch()
+        mark = QtWidgets.QLabel('مجوز آفلاین')
+        mark.setStyleSheet('color:#c1d4dc')
+        brand.addWidget(mark)
+        layout.addLayout(brand)
         title = QtWidgets.QLabel('فعال‌سازی برای این دستگاه')
         title.setObjectName('title')
         layout.addWidget(title)
-        text = QtWidgets.QLabel('فایل درخواست را برای صادرکننده بفرستید و فایل لایسنس دریافتی را وارد کنید.\nمدت لایسنس جدید از اولین فعال‌سازی روی همین دستگاه شروع می‌شود؛ ورود دوباره آن را تمدید نمی‌کند.')
+        text = QtWidgets.QLabel('اگر فایل مجوز را دارید، آن را از دکمهٔ ورود انتخاب کنید. در غیر این صورت درخواست این دستگاه را ذخیره و خصوصی برای صادرکننده بفرستید. ورود دوبارهٔ همان فایل مدت مجوز را تمدید نمی‌کند.')
         text.setWordWrap(True)
         layout.addWidget(text)
         identity = QtWidgets.QLineEdit(guard.device)
         identity.setReadOnly(True)
+        identity.setAccessibleName('شناسهٔ همین دستگاه')
         identity.setLayoutDirection(QtCore.Qt.LeftToRight)
         layout.addWidget(identity)
         self.message = QtWidgets.QLabel(message)
         self.message.setWordWrap(True)
+        self.message.setTextFormat(QtCore.Qt.PlainText)
+        self.message.setAccessibleName('وضعیت فعال‌سازی')
         layout.addWidget(self.message)
         save = QtWidgets.QPushButton('ذخیرهٔ درخواست فعال‌سازی…')
         save.clicked.connect(self.save_request)
-        layout.addWidget(save)
+        actions = QtWidgets.QHBoxLayout()
+        actions.addWidget(save)
         copy = QtWidgets.QPushButton('کپی شناسهٔ دستگاه')
         copy.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(guard.device))
-        layout.addWidget(copy)
+        actions.addWidget(copy)
+        layout.addLayout(actions)
         activate = QtWidgets.QPushButton('وارد کردن فایل لایسنس جدید…')
         activate.setAccessibleName('وارد کردن فایل لایسنس جدید')
         self.import_button = activate
         activate.setObjectName('run')
         activate.clicked.connect(self.choose_license)
+        activate.setMinimumHeight(44)
+        activate.setDefault(True)
         layout.addWidget(activate)
         close = QtWidgets.QPushButton('خروج')
         close.clicked.connect(self.reject)
@@ -54,11 +80,30 @@ class ActivationDialog(QtWidgets.QDialog):
     def save_request(self):
         filename, _ = QtWidgets.QFileDialog.getSaveFileName(self, 'ذخیرهٔ درخواست', 'FastViewshed.fvrequest', 'Activation request (*.fvrequest)')
         if filename:
-            try:
-                Path(filename).write_text(json.dumps(self.guard.request(), indent=2), encoding='utf-8')
-                self.message.setText('درخواست ذخیره شد؛ همین فایل را برای صادرکننده بفرستید.')
-            except OSError as exc:
-                self.message.setText(str(exc))
+            self.export_request(filename)
+
+    def export_request(self, filename):
+        path = Path(filename)
+        if not path.suffix:
+            path = path.with_suffix('.fvrequest')
+            if path.exists():
+                self.message.setText('نام این درخواست قبلاً استفاده شده است. نام دیگری انتخاب کنید.')
+                return False
+        if path.suffix.casefold() != '.fvrequest' or path.is_symlink():
+            self.message.setText('نام فایل درخواست باید به .fvrequest ختم شود.')
+            return False
+        stream = QtCore.QSaveFile(str(path))
+        stream.setDirectWriteFallback(False)
+        try:
+            payload = json.dumps(self.guard.request(), indent=2).encode('utf-8')
+            if not stream.open(QtCore.QIODevice.WriteOnly) or stream.write(payload) != len(payload) or not stream.commit():
+                raise OSError()
+        except (OSError, LicenseError):
+            stream.cancelWriting()
+            self.message.setText('درخواست ذخیره نشد. یک پوشهٔ محلی با دسترسی نوشتن انتخاب کنید.')
+            return False
+        self.message.setText('درخواست ذخیره شد. آن را به‌صورت خصوصی برای صادرکننده بفرستید.')
+        return True
 
     def choose_license(self):
         filename, _ = QtWidgets.QFileDialog.getOpenFileName(self, 'فایل لایسنس', '', 'Fast Viewshed license (*.fvlicense)')
@@ -66,13 +111,17 @@ class ActivationDialog(QtWidgets.QDialog):
             self.import_license(filename)
 
     def import_license(self, filename):
+        if Path(filename).suffix.casefold() != '.fvlicense':
+            self.message.setText('فایل مجوز با پسوند .fvlicense را انتخاب کنید. درخواست دستگاه، مجوز نیست.')
+            return False
         try:
             payload = self.guard.activate(filename)
             self.message.setText('فعال شد: ' + license_summary(payload))
             self.accept()
             return True
-        except (OSError, LicenseError) as exc:
-            self.message.setText(str(exc))
+        except (OSError, LicenseError, RecursionError, UnicodeError) as exc:
+            self.message.setText(str(exc) if isinstance(exc, LicenseError)
+                                 else 'خواندن فایل مجوز ممکن نیست. فایل و دسترسی پوشه را بررسی کنید.')
             return False
 
 
@@ -80,6 +129,17 @@ def enforce_runtime_license(window, guard):
     window.license_guard = guard
     window._license_exit_requested = False
     window._license_check_busy = False
+    window.license_label.setTextFormat(QtCore.Qt.PlainText)
+    window.license_label.setMinimumWidth(0)
+    window.license_label.setMaximumWidth(166)
+    window.license_label.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
+
+    def show_status(payload):
+        status = license_summary(payload)
+        window.license_label.setToolTip('<span>' + escape(status) + '</span>')
+        window.license_label.setAccessibleName(status)
+        window.license_label.setText('فعال  •  ' + status.rsplit(' — ', 1)[-1])
+    window.show_license_status = show_status
     timer = QtCore.QTimer(window)
     timer.setInterval(15000)
 
@@ -89,6 +149,8 @@ def enforce_runtime_license(window, guard):
         window.cancel_event.set()
         window.centralWidget().setEnabled(False)
         window.license_label.setText('فعال‌سازی لازم است')
+        window.license_label.setToolTip('')
+        window.license_label.setAccessibleName('فعال‌سازی لازم است')
         while True:
             dialog = ActivationDialog(guard, message, window)
             result = dialog.exec()
@@ -103,7 +165,7 @@ def enforce_runtime_license(window, guard):
             except LicenseError as exc:
                 message = str(exc)
                 continue
-            window.license_label.setText('لایسنس فعال: ' + license_summary(payload))
+            show_status(payload)
             window.centralWidget().setEnabled(True)
             window._license_check_busy = False
             timer.start()
@@ -172,6 +234,11 @@ def enforce_runtime_license(window, guard):
     retire_action = menu.addAction('غیرفعال‌سازی لایسنس فعلی…')
     retire_action.triggered.connect(deactivate)
     manage.setMenu(menu)
+    # Remain reachable when the header is hidden in full-screen mode.
+    shortcut = QtGui.QShortcut(QtGui.QKeySequence('Ctrl+Shift+L'), window)
+    shortcut.activated.connect(deactivate)
+    manage.setToolTip(manage.toolTip() + '  (Ctrl+Shift+L)')
+    window.license_shortcut = shortcut
     layout = window.header.layout()
     layout.insertWidget(layout.indexOf(window.license_label) + 1, manage)
     window.license_management = manage

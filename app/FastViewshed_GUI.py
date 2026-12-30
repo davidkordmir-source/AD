@@ -8,7 +8,9 @@ from pathlib import Path
 import sys
 import tempfile
 import traceback
-APP_VERSION = '3.7.1'
+APP_VERSION = '3.7.2'
+APP_NAME = 'Fast Viewshed Studio Ultra'
+APP_ID = 'FastViewshed.Studio.Ultra'
 os.environ['PROJ_NETWORK'] = 'OFF'
 _fast_log_stream = None
 _fast_log_path = None
@@ -22,7 +24,7 @@ def enable_fast_logging():
     descriptor, name = tempfile.mkstemp(prefix='fast_', suffix='.log', dir=str(folder))
     _fast_log_path = Path(name)
     _fast_log_stream = os.fdopen(descriptor, 'a', encoding='utf-8', buffering=1)
-    _fast_log_stream.write(f'Python: {sys.version}\nExecutable: {sys.executable}\n')
+    _fast_log_stream.write(f'{APP_NAME} {APP_VERSION}\n')
     faulthandler.enable(file=_fast_log_stream, all_threads=True)
     logger = logging.getLogger('fast_viewshed')
     logger.setLevel(logging.INFO)
@@ -34,17 +36,22 @@ def enable_fast_logging():
     return _fast_log_path
 
 def fast_startup_error(exc):
-    path = enable_fast_logging()
-    detail = ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))
-    logging.getLogger('fast_viewshed').error(detail)
-    if sys.stderr is not None:
-        sys.stderr.write(detail + '\nLog: ' + str(path) + '\n')
-    if os.name == 'nt':
+    # No filenames, device identifiers, selected licenses or document contents in logs.
+    notice = 'برنامه آماده نشد. فایل نصب همان صادرکننده را باز کنید و «ترمیم» را بزنید.'
+    if type(exc).__name__ == 'ProfileError':
+        notice = str(exc)
+    elif isinstance(exc, PermissionError):
+        notice = 'ویندوز اجازهٔ دسترسی نداد. پوشهٔ تنظیمات و دسترسی حساب فعلی را بررسی کنید.'
+    elif type(exc).__name__ == 'LicenseError':
+        notice = 'اعتبارسنجی مجوز انجام نشد. از صادرکنندهٔ اصلی کمک بگیرید. سوابق خود را حذف نکنید.'
+    logging.getLogger('fast_viewshed').error('Startup failed (%s)', type(exc).__name__)
+    if os.name == 'nt' and not os.environ.get('FAST_VIEWSHED_SMOKE_REPORT'):
         try:
             import ctypes
-            ctypes.windll.user32.MessageBoxW(None, f'{exc}\n\nLog: {path}', 'Fast Viewshed startup error', 16)
+            ctypes.windll.user32.MessageBoxW(None, notice, APP_NAME, 16 | 0x80000 | 0x100000)
         except Exception:
             pass
+
 try:
     if __name__ == '__main__':
         enable_fast_logging()
@@ -1612,9 +1619,10 @@ try:
             self.detail_pending = False
             self._close_after_map = False
             self._close_after_analysis = False
-            self.setWindowTitle(f'Fast Viewshed Studio {APP_VERSION} | دیدپذیری قطاعی آفلاین')
-            self.resize(1490, 880)
-            self.setMinimumSize(940, 650)
+            self.setWindowTitle(f'{APP_NAME}  •  {APP_VERSION}')
+            space = self.screen().availableGeometry()
+            self.setMinimumSize(min(940, max(640, space.width() - 32)), min(650, max(460, space.height() - 80)))
+            self.resize(min(1490, space.width() - 24), min(880, space.height() - 72))
             self.setLayoutDirection(QtCore.Qt.RightToLeft)
             self.thread = None
             self.worker = None
@@ -1643,7 +1651,8 @@ try:
             self.map_view.verticalScrollBar().valueChanged.connect(self.schedule_detail)
             self.base_style = self.styleSheet()
             self.apply_personalization()
-            saved_map = self.preferences.data.get('map')
+            from studio_profile import previous_document
+            saved_map = previous_document(self.preferences.data.get('map'))
             if saved_map:
                 QtCore.QTimer.singleShot(0, lambda: self.start_map_load(saved_map['path'], saved_map.get('layer'), saved_map.get('source_epsg'), persist=False, relief=saved_map.get('relief', False)))
             icon = application_asset('aircraft.ico')
@@ -1664,9 +1673,16 @@ try:
             header_row.setSpacing(10)
             self.heading = QtWidgets.QLabel()
             self.heading.setObjectName('title')
-            self.heading.setToolTip(f'Fast Viewshed Studio · {APP_VERSION}')
-            mark = QtWidgets.QLabel('FV')
-            mark.setObjectName('workspaceMonogram')
+            self.heading.setToolTip(f'{APP_NAME} · {APP_VERSION}')
+            self.heading.setTextFormat(QtCore.Qt.PlainText)
+            self.heading.setMaximumWidth(220)
+            self.heading.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
+            mark = QtWidgets.QLabel()
+            brand = application_asset('aircraft.ico')
+            if brand:
+                mark.setPixmap(QtGui.QIcon(str(brand)).pixmap(QtCore.QSize(32, 32), self.devicePixelRatioF()))
+            mark.setAccessibleName(APP_NAME)
+            mark.setObjectName('studioIdentity')
             mark.setAlignment(QtCore.Qt.AlignCenter)
             mark.setFixedSize(32, 32)
             header_row.addWidget(mark)
@@ -2326,7 +2342,9 @@ try:
         def apply_personalization(self):
             ui = self.preferences.ui
             title = ui['title']
-            self.heading.setText(f'Fast Viewshed  /  {APP_VERSION}' if title.startswith('دیدپذیری قطاعی — ورودی و خروجی Shapefile') else title)
+            caption = 'Fast Viewshed' if title.startswith('دیدپذیری قطاعی — ورودی و خروجی Shapefile') else title
+            self.heading.setText(self.heading.fontMetrics().elidedText(caption, QtCore.Qt.ElideRight, 210))
+            self.heading.setToolTip(f'{APP_NAME} · {APP_VERSION}' if caption == 'Fast Viewshed' else caption)
             self.setStyleSheet(self.base_style + f"\nQWidget {{font-size:{ui['font_size']}px;}}\n" + studio_run_style(ui['accent']))
             self.map_view.apply_map_style(ui)
             self.image.setStyleSheet('background:#0b1c2c;border:1px solid #375d76;border-radius:8px;')
@@ -3164,7 +3182,8 @@ try:
 
     def fast_main():
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
-        app.setApplicationName('FastSectorViewshed')
+        app.setApplicationName(APP_NAME)
+        app.setApplicationDisplayName(APP_NAME)
         app.setApplicationVersion(APP_VERSION)
         app.setFont(QtGui.QFont('Segoe UI', 10))
         icon = application_asset('aircraft.ico')
@@ -3172,7 +3191,7 @@ try:
             app.setWindowIcon(QtGui.QIcon(str(icon)))
         if os.name == 'nt':
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('FastViewshed.Desktop')
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
             app._desktop_mutex = ctypes.windll.kernel32.CreateMutexW(None, False, 'FastViewshed.Desktop.Running')
         guard = licensing.LicenseGuard() if licensing.LICENSING_REQUIRED else None
         license_payload = None
@@ -3199,7 +3218,7 @@ try:
             window = FastWindow(preferences)
             if guard is not None:
                 enforce_runtime_license(window, guard)
-                window.license_label.setText('لایسنس فعال: ' + license_summary(license_payload))
+                window.show_license_status(license_payload)
             window._fast_app_reference = app
             app._startup_splash = splash
         except Exception:

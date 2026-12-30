@@ -1,0 +1,84 @@
+name: Studio 3.7.2 Windows verification 1
+on:
+  push:
+    branches: ['qa/fast-viewshed-3.7.2']
+permissions: {}
+jobs:
+  test:
+    if: >-
+      github.repository == 'davidkordmir-source/AD' &&
+      github.event.before == '3cd9a4cfa0c18364414fd6d96167f63879d97e39' &&
+      github.event.forced == false
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ["clean","370","371"]
+    runs-on: ${{ matrix.scenario == '371' && 'windows-2025' || 'windows-2022' }}
+    timeout-minutes: 52
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Verify the exact source and public dependency archive
+        env:
+          HOSTED: ${{ runner.environment }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:HOSTED -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or ![Environment]::Is64BitProcess) { throw 'Disposable hosted x64 Windows required.' }
+          & git -c core.autocrlf=false init --quiet source
+          & git -C source fetch --quiet --no-tags --depth=1 https://github.com/davidkordmir-source/AD.git $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
+          & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
+          if ($LASTEXITCODE -or (& git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong source commit.' }
+          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne 'fadc3e626e824bbb5ea71e93dba87c51263343007210178a2f7268b4a896b96d') { throw 'Wrong manifest.' }
+          $inputs = Get-Content -LiteralPath .\source\MANIFEST.json -Raw | ConvertFrom-Json
+          foreach ($file in $inputs.files.PSObject.Properties) {
+            if ((Get-FileHash -LiteralPath (Join-Path 'source' $file.Name)).Hash -ne $file.Value.sha256) { throw 'Source file mismatch.' }
+          }
+          $url = 'https://github.com/davidkordmir-source/AD/releases/download/v3.7.1-rc.1/FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip'
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'public.zip'
+          & curl.exe --silent --fail --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --output $zip $url
+          if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $zip).Length -ne 575055563) { throw 'Incomplete public download.' }
+          if ((Get-FileHash -LiteralPath $zip).Hash -ne '0c1457f375b2793383ffff70f9708fabee79a855e1acaa4341b75ae3c83ec997') { throw 'Wrong reference kit.' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::ExtractToDirectory($zip,$env:GITHUB_WORKSPACE)
+          [IO.File]::Delete($zip)
+          Write-Output 'PASS source, public reference kit and pinned manifest'
+      - name: Compile, reconstruct and verify the redistributable ZIP
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & python -I -B .\source\tools\builder.py --cache .\cache --download
+          if ($LASTEXITCODE) { throw 'Development cache failed.' }
+          & python -I -B .\source\tools\release.py --dependencies .\FVS-3.7.1-Offline\Dependencies --out .\first --cache .\cache
+          if ($LASTEXITCODE) { throw 'Archive build failed.' }
+          $first = (Get-FileHash '.\first\FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip').Hash.ToLowerInvariant()
+          if ($env:SCENARIO -eq 'clean') {
+            & python -I -B .\source\tools\release.py --dependencies .\FVS-3.7.1-Offline\Dependencies --out .\repeat --cache .\cache
+            if ($LASTEXITCODE -or (Get-FileHash '.\repeat\FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip').Hash -ne $first) { throw 'Independent archive reproduction failed.' }
+            [IO.File]::Delete((Join-Path $env:GITHUB_WORKSPACE 'repeat\FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip'))
+            Write-Output 'PASS byte-identical archive from two independent builds'
+          }
+          Write-Output ('FVS-DIST ' + $first)
+      - name: Test the delivered kit, install, launch, preserve licensed access controls and uninstall
+        env:
+          HOSTED: ${{ runner.environment }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\source\qa\windows\Run-Hosted.ps1 -Scenario $env:SCENARIO -KitZip (Resolve-Path '.\first\FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip').ProviderPath -Baseline (Resolve-Path '.\FVS-3.7.1-Offline').ProviderPath
+      - name: Keep synthetic interface images and non-identifying result flags
+        if: always() && runner.environment == 'github-hosted'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-${{ matrix.scenario }}-evidence
+          path: |
+            QA-*/Evidence.json
+            QA-clean/Views/Owner/*.png
+            QA-clean/Views/Wizard/*.png
+            QA-clean/Views/Opening/*.png
+            QA-clean/Views/Account-*/*.png
+            QA-clean/Views/Samples/*-100.png
+          if-no-files-found: warn
+          retention-days: 45

@@ -14,7 +14,7 @@ def main():
     folder.mkdir(parents=True)
     mark = folder / "Terrain.ico"
     mark.write_bytes(runpy.run_path(str(ROOT / "tools/topography.py"))["icon"]())
-    files = ["Common.cs", "Inventory.cs", "Platform.cs", "Wizard.cs", ROOT / "qa/windows/WizardTests.cs"]
+    files = ["Common.cs", "Inventory.cs", "Platform.cs", "Upgrade.cs", "Branding.cs", "ShellIdentity.cs", "Wizard.cs", ROOT / "qa/windows/WizardTests.cs"]
     exe = build["compile_cs"](folder, "WizardTests.exe", files, ["/win32icon:" + str(mark)])
     build["run"]([exe, folder], folder)
 

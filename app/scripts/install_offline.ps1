@@ -73,7 +73,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Local runtime validation failed. Keep the console output for troubleshooting.' }
     @{ path = $runtimePath; sha256 = $manifest.sha256; version = $manifest.version; used_preextracted_runtime = $prepared; initialization_seconds = $started.Elapsed.TotalSeconds } |
         ConvertTo-Json | Set-Content -LiteralPath $markerPath -Encoding UTF8
-    Write-Host 'Offline installation verified. Run_Fast_Viewshed.bat opens the GUI.'
+    Write-Host 'Offline installation verified. Open Fast Viewshed Studio Ultra from Start.'
     exit 0
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red

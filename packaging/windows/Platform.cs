@@ -8,9 +8,9 @@ using System.Text;
 using System.Threading;
 using Microsoft.Win32;
 
-namespace Studio371 {
-    internal static class Platform {
-        const string Uninstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FastViewshedStudioUltra371";
+namespace Studio {
+    internal static partial class Platform {
+        const string Uninstall = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FastViewshedStudioUltra";
         static string Programs { get { return Environment.GetFolderPath(Environment.SpecialFolder.Programs); } }
         static string Desktop { get { return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory); } }
         static string PowerShell { get { return Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"); } }
@@ -18,11 +18,17 @@ namespace Studio371 {
             return "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File " +
                 Product.Quote(Path.Combine(app, "Manage.ps1")) + " -Action " + action;
         }
+        public static IDisposable InstallGate() {
+            bool created;
+            var gate=new Mutex(false,"FastViewshed.StudioUltra.Maintenance",out created);
+            if(!created){gate.Dispose();throw new InvalidOperationException("نصب یا نگهداری دیگری در جریان است. کمی بعد دوباره تلاش کنید.");}
+            return gate;
+        }
         public static void CheckNotRunning() {
-            foreach (string name in new[] { "FastViewshed.Desktop.Running", "FastViewshed.Studio371.Running" }) {
+            foreach (string name in new[] { "FastViewshed.Desktop.Running", "FastViewshed.StudioUltra.Running", "FastViewshed.Studio370.Running", "FastViewshed.Studio371.Running" }) {
                 try {
                     using (var gate = Mutex.OpenExisting(name)) {
-                        throw new InvalidOperationException("Close Fast Viewshed before continuing.");
+                        throw new InvalidOperationException("برنامه و پنجره‌های قبلی آن را ببندید و دوباره تلاش کنید.");
                     }
                 } catch (WaitHandleCannotBeOpenedException) {}
             }
@@ -38,14 +44,14 @@ namespace Studio371 {
             info.EnvironmentVariables.Remove("PYTHONPATH");
             using (var proc = Process.Start(info)) {
                 proc.WaitForExit();
-                Product.Check(proc.ExitCode == 0, "Offline validation failed. See the installation log in the retained program folder.");
+                Product.Check(proc.ExitCode == 0, "آماده‌سازی آفلاین کامل نشد. فضای آزاد و دسترسی پوشه را بررسی و از بستهٔ معتبر دوباره نصب کنید.");
             }
         }
         public static void Initialize(string app) {
             Run(app, @".\Install_Fast_Viewshed.bat --quiet");
             Run(app, @".\Check_Package.bat");
             Product.Check(File.Exists(Path.Combine(app, "runtime_offline", ".offline-ready.json")) &&
-                          File.Exists(Path.Combine(app, "RUNTIME_READY.json")), "Offline runtime is not ready.");
+                          File.Exists(Path.Combine(app, "RUNTIME_READY.json")), "محیط اجرای آفلاین آماده نشد. بسته و فضای دیسک را بررسی کنید.");
         }
 
         static object Com(object obj, string property, BindingFlags flags, params object[] args) {
@@ -55,7 +61,7 @@ namespace Studio371 {
             return Path.Combine(folder, Product.Name + suffix + ".lnk");
         }
         static string[] Links(string programs) {
-            return new[] { Shortcut(programs, ""), Shortcut(programs, " - Restore") };
+            return new[] { Shortcut(programs, "") };
         }
         static string Target(string app, int index) {
             return index == 1 ? PowerShell : Path.Combine(app, "FastViewshed.exe");
@@ -75,7 +81,7 @@ namespace Studio371 {
         }
         static void Link(string file, string app, int index) {
             if (File.Exists(file)) {
-                Product.Check(Ours(file, app, index), "A different shortcut uses this name. It was not overwritten.");
+                Product.Check(Ours(file, app, index), "این نام در فهرست شروع به فایل دیگری تعلق دارد. فایل قبلی دست‌نخورده ماند.");
                 return;
             }
             Product.Check(!String.IsNullOrEmpty(Path.GetDirectoryName(file)), "Missing Windows shell folder.");
@@ -95,8 +101,8 @@ namespace Studio371 {
         // The paths are derived from Windows known folders. A registration stores only
         // a slot and a digest, never a path supplied to a delete or launch operation.
         static string DesktopFile(string folder,int slot) {
-            Product.Check(slot==0 || slot==1,"Unexpected desktop slot.");
-            return Path.Combine(folder, Product.Name+(slot==1 ? " (App)" : "")+".exe");
+            Product.Check(slot==0,"Unexpected desktop registration.");
+            return Path.Combine(folder, Product.Name+".exe");
         }
         static string Lookup(Dictionary<string,object> values,string key) {
             object item;
@@ -111,7 +117,7 @@ namespace Studio371 {
         }
         static string[] Fields = { "InstallLocation","DisplayName","Publisher","DisplayVersion","DisplayIcon",
            "UninstallString","QuietUninstallString","NoModify","NoRepair","EstimatedSize",
-           "DesktopFileSHA256","DesktopFileSlot","ManagedStart0","ManagedStart1" };
+           "DesktopFileSHA256","DesktopFileSlot","ManagedStart0","PublicVerifierHash" };
         static Dictionary<string,object> Current() {
             using(var key=Registry.CurrentUser.OpenSubKey(Uninstall)) {
                 if(key==null)return null;
@@ -124,7 +130,15 @@ namespace Studio371 {
             }
         }
         static void WriteRecord(Dictionary<string,object> next) {
-            if(next==null) { Registry.CurrentUser.DeleteSubKey(Uninstall,false);return; }
+            if(next==null) {
+                using(var existing=Registry.CurrentUser.OpenSubKey(Uninstall)) {
+                    if(existing==null)return;
+                    Product.Check(existing.SubKeyCount==0,"ورودی ویندوز شامل اطلاعات ناشناخته است.");
+                    foreach(var field in existing.GetValueNames())
+                        Product.Check(Array.IndexOf(Fields,field)>=0,"ورودی ویندوز متعلق به نصب دیگری است.");
+                }
+                Registry.CurrentUser.DeleteSubKey(Uninstall,false);return;
+            }
             using(var key=Registry.CurrentUser.CreateSubKey(Uninstall)) {
                 foreach(var name in Fields) {
                     object value;
@@ -135,11 +149,11 @@ namespace Studio371 {
         }
         static void CheckRecord(string app,Dictionary<string,object> record) {
             Product.Check(record==null || String.Equals(Lookup(record,"InstallLocation"),app,
-                StringComparison.OrdinalIgnoreCase),"Unrelated registration. No changes made.");
+                StringComparison.OrdinalIgnoreCase),"نشانی ثبت‌شده با نصب فعلی مطابقت ندارد. فایل‌ها تغییر نکردند.");
         }
         static void ShellFolders(string programs,string desktop) {
             Product.Check(!String.IsNullOrWhiteSpace(programs) && !String.IsNullOrWhiteSpace(desktop)
-                && Path.IsPathRooted(programs) && Path.IsPathRooted(desktop),"Missing Windows shell folders.");
+                && Path.IsPathRooted(programs) && Path.IsPathRooted(desktop),"پوشهٔ دسکتاپ یا منوی شروع در دسترس این حساب نیست.");
             Product.LocalOnly(programs);
             Product.LocalOnly(desktop);
             string start=Path.GetFullPath(programs).TrimEnd('\\')+"\\";
@@ -154,16 +168,16 @@ namespace Studio371 {
                 "یک مسیر کوتاه روی دیسک محلی انتخاب کنید. طول مسیر نهایی باید حداکثر ۵۴ نویسه باشد.");
             string full=Path.GetFullPath(folder);
             Product.Check(String.Equals(full,folder,StringComparison.OrdinalIgnoreCase) &&
-                String.Equals(Path.GetFileName(full),"FVS371",StringComparison.OrdinalIgnoreCase)
+                String.Equals(Path.GetFileName(full),Product.HomeName,StringComparison.OrdinalIgnoreCase)
                 && new DriveInfo(Path.GetPathRoot(full)).DriveType==DriveType.Fixed && !File.Exists(full),
-                "پوشهٔ نصب باید روی دیسک ثابت محلی و با نام FVS371 باشد.");
+                "پوشهٔ نصب باید روی دیسک ثابت محلی و با نام FVSStudio باشد.");
             Product.LocalOnly(full);
             return full;
         }
         internal static string RegisteredRoot(Dictionary<string,object> record) {
             if(record==null)return null;
             string app=Lookup(record,"InstallLocation");
-            Product.Check(Lookup(record,"DisplayVersion")=="3.7.1" && Lookup(record,"DisplayName")==Product.Name &&
+            Product.Check(Lookup(record,"DisplayVersion")==Product.Version && Lookup(record,"DisplayName")==Product.Name &&
                 !String.IsNullOrEmpty(app) && String.Equals(Path.GetFileName(app),"App",StringComparison.OrdinalIgnoreCase),
                 "مشخصات ثبت ویندوز با این نسخه سازگار نیست. فایل‌ها تغییر نکردند.");
             string root=ValidateRoot(Path.GetDirectoryName(app));
@@ -177,15 +191,32 @@ namespace Studio371 {
             string clean=Path.GetFullPath(parent);
             if(!String.Equals(Path.GetPathRoot(clean),clean,StringComparison.OrdinalIgnoreCase))
                 clean=clean.TrimEnd('\\');
-            return ValidateRoot(String.Equals(Path.GetFileName(clean),"FVS371",StringComparison.OrdinalIgnoreCase)
-                ? clean : Path.Combine(clean,"FVS371"));
+            return ValidateRoot(String.Equals(Path.GetFileName(clean),"FVSStudio",StringComparison.OrdinalIgnoreCase)
+                ? clean : Path.Combine(clean,Product.HomeName));
         }
         internal static void Preflight(string home,string registered) {
             ValidateRoot(home);
             Product.Check(registered==null || String.Equals(registered,home,StringComparison.OrdinalIgnoreCase),
                 "این نسخه قبلاً در مسیر دیگری نصب شده است. ابتدا محل ثبت‌شده را بررسی کنید.");
-            if(!Directory.Exists(home))return;
+            ShellFolders(Programs,Desktop);
+            var entry=DesktopFile(Desktop,0);
+            var link=Links(Programs)[0];
+            var snapshot=Current();
             var app=Path.Combine(home,"App");
+            Product.Check((!File.Exists(entry) && !Directory.Exists(entry)) || OurDesktop(entry,0,snapshot),
+                "نام برنامه روی دسکتاپ به فایل دیگری تعلق دارد. ابتدا نام فایل دیگر را تغییر دهید.");
+            Product.Check((!File.Exists(link) && !Directory.Exists(link)) ||
+                (Lookup(snapshot,"ManagedStart0")=="1" && Ours(link,app,0)),
+                "یک ورودی دیگر با همین نام در منوی شروع وجود دارد. فایل قبلی حفظ شد.");
+            foreach(var version in new[]{"370","371"}) {
+                var info=Original(version);
+                if(info==null)continue;
+                var legacy=RequireOldHome(Path.GetDirectoryName(Lookup(info,"InstallLocation")),version);
+                Product.Check(!(home+"\\").StartsWith(legacy+"\\",StringComparison.OrdinalIgnoreCase) &&
+                    !(legacy+"\\").StartsWith(home+"\\",StringComparison.OrdinalIgnoreCase),
+                    "پوشهٔ جدید باید جدا از مسیر نصب قبلی باشد.");
+            }
+            if(!Directory.Exists(home))return;
             Product.LocalOnly(app);
             if(Directory.Exists(app)) {
                 Product.Check(Store.Owned(app),"در این محل فایل‌هایی متعلق به نصب دیگری وجود دارد.");
@@ -212,32 +243,31 @@ namespace Studio371 {
             Product.Check(Inventory.Read(app)["FastViewshed.exe"]==digest,"Launcher differs from the installed inventory.");
             string[] files=Links(programs);
             var newlyCreated=new List<int>();
-            int slot=-1;
-            bool replacing=false;
-            for(int i=0;i<2;i++) {
-                var candidate=DesktopFile(desktop,i);
-                if(OurDesktop(candidate,i,prior)) {slot=i;replacing=true;break;}
-                if(slot<0 && !File.Exists(candidate) && !Directory.Exists(candidate))slot=i;
-            }
-            Product.Check(slot>=0,"Both desktop application names are occupied. Existing files were preserved.");
-            Directory.CreateDirectory(desktop);
+            const int slot=0;
             string target=DesktopFile(desktop,slot);
+            bool replacing=OurDesktop(target,slot,prior);
+            Product.Check(replacing || (!File.Exists(target) && !Directory.Exists(target)),
+                "نام برنامه روی دسکتاپ به فایل دیگری تعلق دارد. برای جلوگیری از ایجاد دو آیکون، ابتدا نام فایل دیگر را تغییر دهید.");
+            Directory.CreateDirectory(desktop);
             string stage=Path.Combine(desktop,".fvs-"+Guid.NewGuid().ToString("N")+".tmp");
             string hold=stage+".previous";
             bool published=false,writing=false,success=false;
             var values=new Dictionary<string,object> {
-                {"InstallLocation",app},{"DisplayName",Product.Name},{"Publisher","Fast Viewshed"},
-                {"DisplayVersion","3.7.1"},{"DisplayIcon",source},
+                {"InstallLocation",app},{"DisplayName",Product.Name},{"Publisher",Product.Name},
+                {"DisplayVersion",Product.Version},{"DisplayIcon",source},
                 {"UninstallString",Product.Quote(PowerShell)+" "+ShellArguments(app,"Uninstall")},
                 {"QuietUninstallString",Product.Quote(PowerShell)+" "+ShellArguments(app,"Uninstall")+" -Quiet"},
                 {"NoModify",1},{"NoRepair",1},{"EstimatedSize",2250000},
-                {"DesktopFileSHA256",digest},{"DesktopFileSlot",slot}
+                {"DesktopFileSHA256",digest},{"DesktopFileSlot",slot},{"PublicVerifierHash",Issuer(app)}
             };
             try {
                 for(int i=0;i<files.Length;i++) {
                     bool make=!File.Exists(files[i]);
+                    Product.Check(make || Lookup(prior,"ManagedStart"+i)=="1",
+                        "ورودی منوی شروع به این نصب تعلق ندارد. فایل قبلی حفظ شد.");
                     Link(files[i],app,i);
                     if(make)newlyCreated.Add(i);
+                    ShellIdentity.Assign(files[i]);
                     values["ManagedStart"+i]=(make || Lookup(prior,"ManagedStart"+i)=="1")?1:0;
                 }
                 if(!replacing || Lookup(prior,"DesktopFileSHA256")!=digest) {
@@ -280,23 +310,29 @@ namespace Studio371 {
             Dictionary<string,object> prior,Action<Dictionary<string,object>> save) {
             CheckRecord(app,prior); ShellFolders(programs,desktop);
             if(prior==null)return;
-            var files=Links(programs);
-            for(int i=0;i<files.Length;i++)
-                if(Lookup(prior,"ManagedStart"+i)=="1" && Ours(files[i],app,i))File.Delete(files[i]);
-            for(int i=0;i<2;i++) {
-                string file=DesktopFile(desktop,i);
-                if(!OurDesktop(file,i,prior))continue;
-                string temp=Path.Combine(desktop,".fvs-"+Guid.NewGuid().ToString("N")+".retired");
-                File.Move(file,temp);
-                try {
-                    Product.Check(OurDesktop(temp,i,prior),"The desktop file changed during removal.");
-                    File.Delete(temp);
-                } catch {
-                    if(File.Exists(temp) && !File.Exists(file))File.Move(temp,file);
-                    throw;
+            var link=Links(programs)[0];
+            var exe=DesktopFile(desktop,0);
+            var tag="."+Guid.NewGuid().ToString("N")+".retired";
+            string heldLink=link+tag, heldExe=exe+tag;
+            string linkHash=null;bool stagedLink=false,stagedExe=false;
+            try {
+                if(Lookup(prior,"ManagedStart0")=="1" && Ours(link,app,0)) {
+                    linkHash=Product.Hash(link);
+                    File.Move(link,heldLink);stagedLink=true;
+                    Product.Check(Product.Hash(heldLink)==linkHash,"ورودی منوی شروع تغییر کرده است.");
                 }
+                if(OurDesktop(exe,0,prior)) {
+                    File.Move(exe,heldExe);stagedExe=true;
+                    Product.Check(OurDesktop(heldExe,0,prior),"فایل دسکتاپ هنگام حذف تغییر کرد.");
+                }
+                save(null);
+            } catch {
+                if(stagedExe && File.Exists(heldExe) && !File.Exists(exe))File.Move(heldExe,exe);
+                if(stagedLink && File.Exists(heldLink) && !File.Exists(link))File.Move(heldLink,link);
+                throw;
             }
-            save(null);
+            if(stagedExe)DiscardCopy(heldExe,Lookup(prior,"DesktopFileSHA256"));
+            if(stagedLink)DiscardCopy(heldLink,linkHash);
         }
         // Only published application modules. No settings, license state, customer
         // data, saved results, or owner material are scanned or copied.

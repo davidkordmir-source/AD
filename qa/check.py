@@ -47,12 +47,12 @@ def guards(tmp):
     print("PASS 17 packaging rejection checks plus valid copy", flush=True)
 
 
-def previous_ui_fixture(work):
+def previous_ui_fixture(work, legacy):
     # Recreate two inert text fixtures from unchanged code and the previous version string.
     folder = work / "fixture"
     folder.mkdir()
     for name, expected in ORIGINAL_UI.items():
-        text = (ROOT / "app" / name).read_text(encoding="utf-8-sig")
+        text = (legacy / "app" / name).read_text(encoding="utf-8-sig")
         build.need(text.count("3.7.1") == 1, "Unexpected UI version")
         data = text.replace("3.7.1", "3.6.15").encode("utf-8")
         build.need(hashlib.sha256(data).hexdigest() == expected, "Previous UI identity differs")
@@ -66,6 +66,7 @@ def main():
     ap.add_argument("--setup", type=Path, help="Optional locally built, trusted Setup executable")
     ap.add_argument("--sha256", help="Independently verified digest for the same executable")
     ap.add_argument("--scratch", type=Path, help="Existing short local folder with at least 6 GiB free")
+    ap.add_argument("--baseline", type=Path, help="Verified 3.7.1 source folder to repeat the archived UI backup fixture")
     args = ap.parse_args()
     full = any((args.setup, args.sha256, args.scratch))
     if full and not all((args.windows, args.setup, args.sha256, args.scratch)):
@@ -79,15 +80,15 @@ def main():
         build.need(scratch.is_dir() and len(str(scratch)) <= 39, "Choose a shorter local scratch folder")
         build.need(exe.name == build.NAME and build.filehash(exe) == args.sha256.lower(),
                    "Unexpected Setup name or SHA-256")
-    with tempfile.TemporaryDirectory(prefix="fvs371-") as d:
+    with tempfile.TemporaryDirectory(prefix="fvs-studio-") as d:
         work = build.external(Path(d))
         guards(work)
         if not args.windows:
             return
-        files = ["Common.cs", "Inventory.cs", "Platform.cs"]
+        files = ["Common.cs", "Inventory.cs", "Platform.cs", "Upgrade.cs", "Branding.cs", "ShellIdentity.cs"]
         tests = build.compile_cs(work, "FileTests.exe", [*files, WINDOWS / "FileTests.cs"])
-        fixture = previous_ui_fixture(work)
-        build.run([tests, fixture], work)
+        fixtures = [previous_ui_fixture(work, args.baseline.resolve())] if args.baseline else []
+        build.run([tests, *fixtures], work)
         if full:
             test = build.compile_cs(work, "FullPayload.exe", [*files, WINDOWS / "FullPayload.cs"])
             build.run([test, exe, args.sha256.lower(), scratch], work)

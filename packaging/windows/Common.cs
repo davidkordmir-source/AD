@@ -1,4 +1,4 @@
-// Fast Viewshed Studio Ultra 3.7.1. Packaging code only. .NET Framework 4.7.2+.
+// Fast Viewshed Studio Ultra. Packaging code only. .NET Framework 4.7.2+.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -12,24 +12,27 @@ using System.Threading;
 
 [assembly: AssemblyTitle("Fast Viewshed Studio Ultra")]
 [assembly: AssemblyProduct("Fast Viewshed Studio Ultra")]
-[assembly: AssemblyVersion("3.7.1.0")]
-[assembly: AssemblyFileVersion("3.7.1.0")]
+[assembly: AssemblyVersion("3.7.2.0")]
+[assembly: AssemblyFileVersion("3.7.2.0")]
 
-namespace Studio371 {
+namespace Studio {
     internal static class Product {
-        public const string Name = "Fast Viewshed Studio Ultra 3.7.1";
-        public const string SetupName = "FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Setup.exe";
+        public const string Name = "Fast Viewshed Studio Ultra";
+        public const string Version = "3.7.2";
+        public const string HomeName = "FVSStudio";
+        public const string AppId = "FastViewshed.Studio.Ultra";
+        public const string SetupName = "FastViewshed-Setup.exe";
         public const string RuntimeHash = "84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38";
-        public const string Stamp = "FastViewshed-Studio-Ultra|3.7.1|x64|v1";
-        public const string StampFile = ".fvs371-install";
-        public const string Prefix = "FVS371-";
+        public const string Stamp = "FastViewshed-Studio-Ultra|stable|x64|v2";
+        public const string StampFile = ".fvs-install";
+        public const string Prefix = "FVSStudio-";
         public static readonly Encoding Utf8 = new UTF8Encoding(false, true);
         public static readonly bool Windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
         public static readonly string Root = DefaultRoot();
         static string DefaultRoot() {
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string standard = Path.Combine(local, "Programs", "FVS371");
-            return standard.Length <= 54 ? standard : Path.Combine(local, "FVS371");
+            string standard = Path.Combine(local, "Programs", HomeName);
+            return standard.Length <= 54 ? standard : Path.Combine(local, HomeName);
         }
         public static string Token() {
             return DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", System.Globalization.CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N").Substring(0, 5);
@@ -152,12 +155,12 @@ namespace Studio371 {
                     available = checked(Int64.Parse(fields[3]) * 1024);
                 }
             }
-            Check(available >= required, "Insufficient free disk space. Keep at least " +
-                 ((required + 1073741823) / 1073741824) + " GB free on the destination drive.");
+            Check(available >= required, "فضای خالی دیسک کافی نیست. حداقل فضای لازم " +
+                 ((required + 1073741823) / 1073741824) + " گیگابایت است.");
         }
     }
 
-    // Only the version-specific App directory moves. User settings, licensing
+    // Only the managed App directory moves. User settings, licensing
     // history, older versions and Documents never belong to this transaction.
     internal sealed class Store {
         public readonly string Home, App, Backups;
@@ -192,7 +195,7 @@ namespace Studio371 {
             Product.WriteNew(Path.Combine(folder, Product.StampFile), Product.Utf8.GetBytes(Product.Stamp));
         }
         static void Validate(string path) {
-            Product.Check(Owned(path), "The existing folder is not a managed 3.7.1 installation. No files replaced.");
+            Product.Check(Owned(path), "The existing folder is not a managed 3.7.2 installation. No files replaced.");
             Product.NoLinks(path);
         }
         public string NewStage() {
@@ -209,7 +212,7 @@ namespace Studio371 {
             if (!File.Exists(Journal)) return;
             Product.LocalOnly(Journal);
             string key = Product.Utf8.GetString(Product.ReadSmall(Journal, 128));
-            Product.Check(key == "new" || Regex.IsMatch(key, @"^FVS371-\d{17}-[a-f0-9]{5}$"),
+            Product.Check(key == "new" || Regex.IsMatch(key, @"^FVSStudio-\d{17}-[a-f0-9]{5}$"),
                           "Invalid recovery journal. Keep the backup folder intact.");
             string old = Path.Combine(Backups, key);
             Product.LocalOnly(old);
@@ -245,7 +248,7 @@ namespace Studio371 {
                 throw;
             }
         }
-        public string Latest() {
+        public string FindLatest() {
             Product.LocalOnly(Backups);
             var versions = Directory.Exists(Backups)
                 ? Directory.GetDirectories(Backups, Product.Prefix + "*") : new string[0];
@@ -253,7 +256,12 @@ namespace Studio371 {
             for (int i = versions.Length - 1; i >= 0; --i) {
                 if (Owned(versions[i])) return versions[i];
             }
-            throw new InvalidOperationException("No previous 3.7.1 installation is available to restore.");
+            return null;
+        }
+        public string Latest() {
+            var backup=FindLatest();
+            if(backup!=null)return backup;
+            throw new InvalidOperationException("نسخهٔ پشتیبان معتبر پیدا نشد.");
         }
     }
 }

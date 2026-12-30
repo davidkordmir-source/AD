@@ -16,6 +16,7 @@ import numpy as np
 from osgeo import gdal, ogr, osr
 from PySide6 import QtCore, QtGui, QtWidgets
 from professional_ui import MAP_DEFAULTS
+from studio_profile import display_settings, location, read_profile, save_profile, validate_admin
 
 DEFAULTS = dict(title='دیدپذیری قطاعی — ورودی و خروجی Shapefile', font_size=12,
                 **MAP_DEFAULTS, logo='')
@@ -69,31 +70,18 @@ class Preferences:
         self.branding_folder = Path(branding_folder) if branding_folder is not None else Path(__file__).resolve().parent / 'Branding'
         self.folder = Path(folder or os.environ.get('FAST_VIEWSHED_PROFILE') or
                            (Path(QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.GenericDataLocation)) / 'FastViewshed'))
-        self.path = self.folder / 'desktop_settings.json'
-        self.data = {}
-        if self.path.exists():
-            # Do not treat damaged password settings as an unconfigured account.
-            self.data = json.loads(self.path.read_text(encoding='utf-8'))
-            if not isinstance(self.data, dict):
-                raise ValueError('فایل تنظیمات شخصی معتبر نیست.')
+        self.path = location(self.folder)
+        inherited = location(self.folder, inherit=folder is None)
+        self.data = read_profile(inherited)
         default_admin = Path(__file__).parent / 'assets' / 'admin_default.json'
         if not self.configured and default_admin.is_file():
-            self.data['admin'] = json.loads(default_admin.read_text(encoding='utf-8'))
+            self.data['admin'] = validate_admin(json.loads(default_admin.read_text(encoding='utf-8-sig')))
             self.save()
         self.failures = 0
         self.locked_until = 0
 
     def save(self):
-        self.folder.mkdir(parents=True, exist_ok=True)
-        fd, name = tempfile.mkstemp(prefix='settings_', suffix='.tmp', dir=self.folder)
-        try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as out:
-                json.dump(self.data, out, ensure_ascii=False, indent=2)
-            os.chmod(name, 0o600)
-            os.replace(name, self.path)
-        finally:
-            if os.path.exists(name):
-                os.unlink(name)
+        save_profile(self.path, self.data)
 
     @property
     def configured(self):
@@ -103,9 +91,11 @@ class Preferences:
         if len(password) < 5:
             raise ValueError('رمز حداقل ۵ نویسه داشته باشد.')
         salt = secrets.token_bytes(32)
-        self.data['admin'] = dict(salt=salt.hex(), iterations=600000,
-                                  hash=hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 600000).hex())
-        self.save()
+        record = dict(salt=salt.hex(), iterations=600000,
+                      hash=hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 600000).hex())
+        updated = {**self.data, 'admin': record}
+        save_profile(self.path, updated)
+        self.data = updated
 
     def verify(self, password):
         if time.monotonic() < self.locked_until:
@@ -130,7 +120,7 @@ class Preferences:
 
     @property
     def ui(self):
-        ui = {**DEFAULTS, **self.data.get('ui', {})}
+        ui = display_settings(DEFAULTS, self.data.get('ui', {}))
         for key, previous in dict(accent='#146e87', map_line='#7c97a6',
                                   map_fill='#fafcfd', map_background='#eaf2f6').items():
             if ui.get(key) == previous:
@@ -408,8 +398,8 @@ class PersonalizationDialog(QtWidgets.QDialog):
         logo = QtWidgets.QPushButton('انتخاب لوگوی همراه برنامه…')
         self.logo_button = logo
         if preferences.logo_locked:
-            self.logo_label.setText('لوگوی ثابت داخل برنامه')
-            logo.setText('لوگوی این نسخه ثابت است 🔒')
+            self.logo_label.setText('تصویر انتخابی مالک')
+            logo.setText('فقط هنگام ساخت بسته')
             logo.setEnabled(False)
         logo.clicked.connect(self.choose_logo)
         form.addRow(logo)
@@ -420,7 +410,7 @@ class PersonalizationDialog(QtWidgets.QDialog):
         self.confirm_password.setEchoMode(QtWidgets.QLineEdit.Password)
         form.addRow('رمز جدید مدیر (حداقل ۵ نویسه)', self.new_password)
         form.addRow('تکرار رمز جدید', self.confirm_password)
-        note = QtWidgets.QLabel('لوگوی این نسخه داخل برنامه قرار دارد و در این بخش قابل تعویض نیست.' if preferences.logo_locked else 'لوگو در پوشهٔ Branding کنار برنامه ذخیره می‌شود و از اجرای بعد در صفحهٔ شروع دیده می‌شود. برای انتقال، کل پوشهٔ برنامه را کپی کنید. رمز فقط از بخش شخصی‌سازی داخل برنامه محافظت می‌کند، نه از دسترسی مستقیم به فایل‌ها.')
+        note = QtWidgets.QLabel('لوگوی صفحهٔ شروع در ابزار ساخت مالک انتخاب می‌شود. آیکون برنامه ثابت است.' if preferences.logo_locked else 'لوگو در پوشهٔ Branding کنار برنامه ذخیره می‌شود و از اجرای بعد در صفحهٔ شروع دیده می‌شود. برای انتقال، کل پوشهٔ برنامه را کپی کنید. رمز فقط از بخش شخصی‌سازی داخل برنامه محافظت می‌کند، نه از دسترسی مستقیم به فایل‌ها.')
         note.setWordWrap(True)
         form.addRow(note)
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel)

@@ -11,6 +11,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("directory", type=Path)
 parser.add_argument("--program", type=Path, help="A disposable app directory with a test launcher")
 parser.add_argument("--format", choices=("square", "wide", "tall"), default="square")
+parser.add_argument("--art", type=Path, help="Directory containing the padded synthetic PNGs")
+parser.add_argument("--preview", type=Path, help="Full-size preview from the owner window")
 ns = parser.parse_args()
 directory = ns.directory.resolve()
 directory.mkdir(parents=True, exist_ok=True)
@@ -63,7 +65,7 @@ def background(factor, image):
     out.fill(C.Qt.transparent)
     out.setDevicePixelRatio(factor)
     painter = G.QPainter(out)
-    landscape(painter, image, "3.7.1")
+    landscape(painter, image, "3.7.2")
     frame(painter, 0, True, False)
     painter.end()
     return out
@@ -111,6 +113,20 @@ else:
     assert (program/"FastViewshed.exe").is_file()
     embedded = G.QImage.fromData(launcher_resource(101))
     expected = fixture(ns.format)
+    if ns.art:
+        import numpy as np
+        source = G.QImage(str(ns.art / (ns.format + ".png"))).convertToFormat(G.QImage.Format_RGBA8888)
+        assert source.size() == C.QSize(2200, 1860)
+        pixels = np.frombuffer(source.constBits(), dtype=np.uint8).reshape(1860, 2200, 4)
+        y, x = np.where(pixels[:, :, 3] != 0)
+        clipped = source.copy(int(x.min()), int(y.min()), int(x.max()-x.min()+1), int(y.max()-y.min()+1))
+        assert clipped.size() == expected.size()
+        expected = clipped
+    if ns.preview:
+        preview = G.QImage(str(ns.preview))
+        assert preview.size() == C.QSize(WIDTH, HEIGHT)
+        validate(embedded, preview, ns.format, 1.)
+        print("PASS matching owner preview and runtime logo bounds")
     assert embedded.size() == expected.size()
     for x in range(expected.width()):
         for y in range(expected.height()):
@@ -119,7 +135,7 @@ else:
     with tempfile.TemporaryDirectory(prefix="fvs-splash-") as tmp:
         prefs = Preferences(folder=Path(tmp))
         assert prefs.logo_locked and prefs.embedded_logo == launcher_resource(101)
-        widget = create_splash(prefs, program/"assets/aircraft.png", "3.7.1")
+        widget = create_splash(prefs, program/"assets/aircraft.png", "3.7.2")
         widget.setFixedSize(WIDTH, HEIGHT)
         widget.show()
         app.processEvents()

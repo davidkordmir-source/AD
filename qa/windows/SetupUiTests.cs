@@ -1,0 +1,69 @@
+// Real installer entry and WinForms event loop on an ephemeral hosted Windows runner.
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Windows.Forms;
+
+internal static class SetupUiTests {
+    const BindingFlags Member=BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Instance;
+    static T Read<T>(Form form,string field) {
+        return (T)form.GetType().GetField(field,Member).GetValue(form);
+    }
+    static void Check(bool ok,string message) {
+        if(!ok)throw new InvalidOperationException(message);
+    }
+    [STAThread] static int Main(string[] args) {
+        Check(args.Length==3 && args[2]=="--disposable-profile" &&
+              Environment.GetEnvironmentVariable("HOSTED")=="github-hosted" &&
+              Environment.GetEnvironmentVariable("RUNNER_OS")=="Windows" &&
+              Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true","Use a hosted disposable runner");
+        string file=Path.GetFullPath(args[0]);
+        using(var sha=SHA256.Create())using(var stream=File.OpenRead(file))
+            Check(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant()==args[1],
+                  "Setup digest mismatch");
+        var exe=Assembly.LoadFile(file);
+        Check(exe.GetName().Version.ToString()=="3.7.2.0" && exe.EntryPoint.DeclaringType.FullName=="Studio.Setup",
+              "Unexpected installer entry point");
+        bool first=false,finished=false;
+        int ticks=0,high=0;
+        var clock=Stopwatch.StartNew();
+        using(var timer=new Timer()) {
+            EventHandler ready=null;
+            ready=delegate {
+                if(Application.OpenForms.Count!=1)return;
+                var form=Application.OpenForms[0];
+                Check(form.GetType().FullName=="Studio.Wizard" && Read<int>(form,"page")==0,"Wizard not ready");
+                Application.Idle-=ready;
+                Console.WriteLine("PASS real installer entry, visible form and automatic path");
+                timer.Interval=150;
+                timer.Tick+=delegate {
+                    var page=Read<int>(form,"page");
+                    if(page==1) {
+                        ++ticks;
+                        int progress=Read<int>(form,"progress");
+                        if(high<progress) {
+                            high=progress;Console.WriteLine("SETUP progress "+progress);
+                        }
+                        if(clock.Elapsed.TotalMinutes>23)Environment.Exit(5);
+                    } else if(page==2) {
+                        timer.Stop();
+                        finished=Read<Button>(form,"launch").Visible;
+                        ((Button)form.AcceptButton).PerformClick();
+                    } else if(page==3) {
+                        timer.Stop();form.Close();
+                    }
+                };
+                first=form.Visible && ((Button)form.AcceptButton).Enabled;
+                ((Button)form.AcceptButton).PerformClick();
+                timer.Start();
+            };
+            Application.Idle+=ready;
+            int code=(int)exe.EntryPoint.Invoke(null,new object[]{new string[0]});
+            Check(code==0 && first && finished && high>=43 && ticks>3,"Setup UI did not complete");
+            Console.WriteLine("PASS actual installer main and buttons, responsive progress and completion, no automatic launch");
+        }
+        return 0;
+    }
+}

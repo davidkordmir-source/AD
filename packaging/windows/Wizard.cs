@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace Studio371 {
+namespace Studio {
     internal sealed class Wizard : Form {
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr mode);
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -24,6 +24,39 @@ namespace Studio371 {
         readonly string[] stages={"محل نصب","نصب برنامه","پایان"};
         readonly string[] details={"انتخاب پوشه و بررسی فضا","آماده‌سازی و ثبت در ویندوز","بررسی نتیجه"};
         readonly bool fixedPath;
+        bool upgrading,restoring;
+        Func<string,Action<int,string>,string> restoreAction;
+        readonly SoftButton restore=new SoftButton(),launch=new SoftButton();
+        readonly System.Windows.Forms.Timer elapsed=new System.Windows.Forms.Timer();
+        readonly System.Diagnostics.Stopwatch duration=new System.Diagnostics.Stopwatch();
+        string step="";
+        internal void ConfigureExisting(bool previous,Func<string,Action<int,string>,string> rollback) {
+            upgrading=previous;restoreAction=rollback;
+            Present(0,"");
+        }
+        void TimeLabel() {
+            int seconds=(int)duration.Elapsed.TotalSeconds;
+            status.Text=step+"    •    "+Fa(seconds/60)+" دقیقه و "+Fa(seconds%60)+" ثانیه";
+            status.AccessibleName=status.Text;
+        }
+        void OpenStudio() {
+            try {
+                var home=Platform.ExistingRoot();
+                Product.Check(home!=null && home==selected,"نشانی نصب تغییر کرده است.");
+                var dir=Path.Combine(home,"App");
+                var file=Path.Combine(dir,"FastViewshed.exe");
+                Product.LocalOnly(file);
+                Product.Check(Store.Owned(dir) && Inventory.Read(dir)["FastViewshed.exe"]==Product.Hash(file),
+                    "کنترل فایل اجرایی ناموفق بود.");
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) {
+                    WorkingDirectory=dir, UseShellExecute=false
+                });
+                Close();
+            } catch(Exception) {
+                MessageBox.Show(this,"برنامه باز نشد. فایل نصب را برای ترمیم دوباره باز کنید.",Product.Name,
+                                  MessageBoxButtons.OK,MessageBoxIcon.Error);
+            }
+        }
         readonly Label heading=new Label(), intro=new Label(), status=new Label(),
             pathTitle=new Label(), description=new Label(), percent=new Label();
         readonly TextBox path=new TextBox(), detailBox=new TextBox();
@@ -110,7 +143,7 @@ namespace Studio371 {
             Controls.Add(b);
         }
         public Wizard(string initial,bool existing) {
-            Text="نصب Fast Viewshed Studio Ultra 3.7.1";
+            Text="نصب Fast Viewshed Studio Ultra";
             AccessibleName=Text;
             FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
             StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.None;
@@ -130,12 +163,23 @@ namespace Studio371 {
             ButtonStyle(browse,"انتخاب پوشه",1,false);
             ButtonStyle(primary,"شروع نصب",2,true);
             ButtonStyle(secondary,"انصراف",3,false);
+            ButtonStyle(restore,"بازگردانی",4,false);
+            ButtonStyle(launch,"اجرای برنامه",4,false);
+            elapsed.Interval=1000;
+            elapsed.Tick+=delegate{if(busy)TimeLabel();};
+            restore.Click+=delegate {
+                if(!busy && restoreAction!=null && MessageBox.Show(this,
+                    "به نصب پشتیبان بازگردید؟ از فایل‌های نسخهٔ فعلی نیز پشتیبان گرفته می‌شود.",
+                    Product.Name,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2,
+                    MessageBoxOptions.RightAlign|MessageBoxOptions.RtlReading)==DialogResult.Yes)StartInstall(true);
+            };
+            launch.Click+=delegate{OpenStudio();};
             hints.SetToolTip(browse,"انتخاب محل نصب با کلید F4");
             accessibleBar.AccessibleName="درصد تکمیل نصب";
             accessibleBar.TabStop=false;accessibleBar.RightToLeft=RightToLeft.Yes;
             accessibleBar.RightToLeftLayout=false;
             Controls.Add(accessibleBar);
-            primary.Click+=delegate {if(page==2)Close();else if(page==3)Present(0,"");else StartInstall();};
+            primary.Click+=delegate {if(page==2)Close();else if(page==3)Present(0,"");else StartInstall(false);};
             secondary.Click+=delegate {if(!busy)Close();};
             browse.Click+=delegate {Pick();};
             FormClosing+=delegate(object o,FormClosingEventArgs e){if(busy)e.Cancel=true;};
@@ -168,6 +212,8 @@ namespace Studio371 {
             Place(percent,42,183,90,35,21,true);
             Place(primary,442,495,192,48,17,true);
             Place(secondary,42,495,112,48,16,true);
+            Place(restore,175,495,145,48,16,true);
+            Place(launch,42,495,192,48,16,true);
             Place(detailBox,65,233,547,112,15,false);
             accessibleBar.Bounds=new Rectangle(U(46),U(239),U(585),U(12));
             ResumeLayout(false);Invalidate(true);
@@ -195,7 +241,7 @@ namespace Studio371 {
         }
         void Pick() {
             using(var d=new FolderBrowserDialog()) {
-                d.Description="پوشهٔ مقصد را انتخاب کنید. برنامه داخل زیرپوشهٔ FVS371 نصب می‌شود.";
+                d.Description="پوشهٔ مقصد را انتخاب کنید. برنامه داخل زیرپوشهٔ FVSStudio نصب می‌شود.";
                 var parent=Path.GetDirectoryName(selected);
                 if(Directory.Exists(parent))d.SelectedPath=parent;
                 if(d.ShowDialog(this)!=DialogResult.OK)return;
@@ -210,6 +256,10 @@ namespace Studio371 {
         }
         internal void Present(int phase,string note) {
             page=phase;busy=page==1;
+            if(!busy){elapsed.Stop();duration.Stop();}
+            if(page==0)restoring=false;
+            restore.Visible=page==0 && restoreAction!=null;
+            launch.Visible=page==2 && !restoring;
             bool ready=page==0, done=page==2, failed=page==3;
             path.Visible=browse.Visible=ready;
             browse.Enabled=!fixedPath && ready;
@@ -218,30 +268,31 @@ namespace Studio371 {
             accessibleBar.Visible=percent.Visible=busy;
             status.ForeColor=failed?Alert:Teal;
             if(ready) {
-                heading.Text=fixedPath?"بازنصب برنامه":"محل نصب را انتخاب کنید";
-                intro.Text=fixedPath?"از نصب فعلی پیش از جایگزینی پشتیبان گرفته می‌شود.":
+                heading.Text=upgrading?"ارتقای برنامه":(fixedPath?"ترمیم برنامه":"محل نصب را انتخاب کنید");
+                intro.Text=upgrading?"نسخهٔ قبلی حفظ می‌شود و تنها یک ورودی برنامه روی دسکتاپ و در منوی شروع می‌ماند.":
+                    fixedPath?"از نصب فعلی پیش از جایگزینی پشتیبان گرفته می‌شود.":
                     "برنامه برای حساب فعلی ویندوز نصب می‌شود. می‌توانید مسیر پیشنهادی را تغییر دهید.";
                 pathTitle.Text="مسیر نهایی نصب";
                 path.Text=selected;path.SelectionStart=0;path.SelectionLength=0;
                 hints.SetToolTip(path,selected);
                 status.Text="حداقل ۴ گیگابایت فضای خالی لازم است";
                 description.Text="نصب آفلاین، بدون نیاز به نسخه‌های قبلی\r\n\r\nفایل اجرایی روی دسکتاپ و ثبت در فهرست برنامه‌های ویندوز";
-                primary.Text=fixedPath?"شروع بازنصب":"شروع نصب";
+                primary.Text=upgrading?"شروع ارتقا":(fixedPath?"ترمیم":"شروع نصب");
                 browse.Text=fixedPath?"مسیر نصب فعلی":"انتخاب پوشه";
             } else if(busy) {
-                heading.Text="در حال نصب برنامه";
+                heading.Text=restoring?"در حال بازگردانی":(upgrading?"در حال ارتقا":"در حال نصب برنامه");
                 intro.Text="تا پایان بررسی و ثبت فایل‌ها، این پنجره را باز نگه دارید.";
                 pathTitle.Text="پیشرفت نصب";
-                status.Text=note;
+                step=note;TimeLabel();
                 description.Text="نصب بدون اینترنت انجام می‌شود. سرعت آماده‌سازی به دیسک و توان رایانه بستگی دارد.";
                 percent.Text=Fa(progress)+"٪";accessibleBar.Value=progress;
             } else {
-                heading.Text=done?"نصب با موفقیت انجام شد":"نصب کامل نشد";
+                heading.Text=done?(restoring?"بازگردانی انجام شد":"نصب با موفقیت انجام شد"):"عملیات کامل نشد";
                 intro.Text=done?"برنامه را از منوی شروع یا فایل اجرایی روی دسکتاپ باز کنید.":
                     "جزئیات زیر را بررسی کنید. پس از رفع مشکل می‌توانید به مرحلهٔ انتخاب مسیر برگردید.";
-                pathTitle.Text=done?"محل نصب و پشتیبان":"جزئیات خطا";
+                pathTitle.Text=done?(restoring?"پشتیبان پیش از بازگشت":"محل نصب و پشتیبان"):"جزئیات خطا";
                 detailBox.RightToLeft=done?RightToLeft.No:RightToLeft.Yes;
-                detailBox.Text=done?Path.Combine(selected,"App")+(String.IsNullOrEmpty(note)?"":"\r\n\r\nBackup   "+note):note;
+                detailBox.Text=done?(restoring?note:Path.Combine(selected,"App")+(String.IsNullOrEmpty(note)?"":"\r\n\r\nBackup   "+note)):note;
                 detailBox.SelectionStart=0;
                 status.Text="";
                 description.Text=done?"برای اجرای برنامه به مجوز معتبر همین دستگاه نیاز دارید.":
@@ -261,16 +312,19 @@ namespace Studio371 {
             progress=Math.Max(0,Math.Min(100,value));
             accessibleBar.Value=progress;accessibleBar.Invalidate();
             percent.Text=Fa(progress)+"٪";
-            status.Text=message;status.AccessibleName=message;
+            step=message;TimeLabel();
             Invalidate();
         }
-        void StartInstall() {
+        void StartInstall(bool rollback) {
             if(busy || page!=0 || InstallAction==null)return;
-            progress=0;Present(1,"بررسی مسیر و فضای دیسک");
+            restoring=rollback;
+            var action=rollback?restoreAction:InstallAction;
+            if(action==null)return;
+            duration.Restart();elapsed.Start();progress=0;Present(1,"بررسی مسیر و فضای دیسک");
             string location=selected;
             var worker=new Thread(new ThreadStart(delegate {
                 try {
-                    string saved=InstallAction(location,Report);
+                    string saved=action(location,Report);
                     BeginInvoke(new Action(delegate {Result=0;Present(2,saved);}));
                 } catch(Exception ex) {
                     BeginInvoke(new Action(delegate {Result=1;Present(3,ex.Message);}));
@@ -324,8 +378,8 @@ namespace Studio371 {
                 DrawText(g,stages[i],705,y-6,145,32,17,Color.White,true,Rtl);
                 DrawText(g,error?"نیاز به بررسی":details[i],702,y+24,148,24,12.5f,secondaryColor,false,Rtl);
             }
-            DrawText(g,"3.7.1    /    WINDOWS x64",706,503,199,31,13,Color.White,true,ltr);
-            DrawText(g,"FAST VIEWSHED    /    3.7.1",44,24,296,27,13,Teal,true,ltr);
+            DrawText(g,"3.7.2    /    WINDOWS x64",706,503,199,31,13,Color.White,true,ltr);
+            DrawText(g,"FAST VIEWSHED    /    3.7.2",44,24,296,27,13,Teal,true,ltr);
             DrawText(g,"نصب آفلاین",414,20,218,32,15,Teal,true,Rtl);
             if(page==0 || page>=2)Surface(g,44,219,590,page==0?70:138,12,Paper);
             if(page==0) {
@@ -337,7 +391,7 @@ namespace Studio371 {
             using(var rule=new Pen(Line,Math.Max(1,scale)))g.DrawLine(rule,0,U(469),U(Rail),U(469));
         }
         protected override void Dispose(bool disposing) {
-            if(disposing){hints.Dispose();if(mark!=null)mark.Dispose();}
+            if(disposing){elapsed.Dispose();hints.Dispose();if(mark!=null)mark.Dispose();}
             base.Dispose(disposing);
         }
     }

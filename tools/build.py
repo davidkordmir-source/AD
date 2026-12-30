@@ -1,4 +1,4 @@
-"""Build Fast Viewshed Studio Ultra 3.7.1 from the public source snapshot.
+"""Build Fast Viewshed Studio Ultra from the public source snapshot.
 
 Python 3.11+, standard library. No previous installation, issuer secret or user data
 is used. Only 'download' uses the network. 'setup' requires the original *public*
@@ -24,12 +24,12 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WIN = ROOT / "packaging/windows"
-VERSION = "3.7.1"
-BASE = "aa94f803fd2932bc19485198f922dc7c3cef0407"
+VERSION = "3.7.2"
+BASE = "3cd9a4cfa0c18364414fd6d96167f63879d97e39"
 RUNTIME = "84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38"
 ARCHIVE = "98f19110ce59195c77fef823ce6468c55c34d48a3d9750ea9a967da03ca4fc5e"
 DEP_LOCK = "dependencies/windows-x64.json"
-NAME = "FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Setup.exe"
+NAME = "FastViewshed-Setup.exe"
 PROTECTED = ("licensing.py", "desktop_customization.py")
 CHUNK = 1024 * 1024
 
@@ -85,16 +85,15 @@ def check():
         seen.add(name.casefold())
         match(file, ref)
     app = {n[4:]: ref for n, ref in files.items() if n.startswith("app/")}
-    need(len(app) == 23 and "assets/admin_default.json" not in app, "Unexpected program inventory")
+    need(len(app) == 24 and "assets/admin_default.json" not in app, "Unexpected program inventory")
     info = read(ROOT / "app/BUILD.json")
     need(info["version"] == VERSION and info["base"] == BASE and info["licensing_required"] is True
-         and info["startup"] == "studio-3.7.1", "Wrong application metadata")
+         and info["startup"] == "studio-3.7.2", "Wrong application metadata")
     need((ROOT / "app/VERSION.txt").read_text().strip() == VERSION, "Wrong version file")
     launcher = (WIN / "FastViewshedLauncher.cs").read_text(encoding="utf-8")
     for name, ref in app.items():
-        if name.endswith((".bat", ".py", ".ps1")) or name == "VERSION.txt":
-            pin = '{"' + name + '","' + ref["sha256"] + '"}'
-            need(launcher.count(pin) == 1, "Launcher startup pin differs: " + name)
+        pin = '{"' + name + '","' + ref["sha256"] + '"}'
+        need(launcher.count(pin) == 1, "Launcher startup pin differs: " + name)
     modules = {Path(name).stem for name in app if name.endswith(".py") and "/" not in name}
     allowed = modules | set(sys.stdlib_module_names) | {"numpy", "PySide6", "osgeo"}
     for name in app:
@@ -258,10 +257,10 @@ def prepare(out, dependency, app, dep):
     inventory = {**app, **dep["files"]}
     for f in (icon, png):
         inventory["assets/" + f.name] = {"size": f.stat().st_size, "sha256": filehash(f)}
-    need(len(inventory) == 141, "Duplicate or missing package input")
+    need(len(inventory) == 142, "Duplicate or missing package input")
     body = make_archive(out, inventory)
     write(out / "inventory.json", {"version": VERSION, "files": inventory, "payload_sha256": filehash(body)})
-    print("PASS 141 verified public payload files. This stage contains no issuer resources.")
+    print("PASS 142 verified public payload files. This stage contains no issuer resources.")
     return out
 
 
@@ -296,7 +295,7 @@ def public_tools(out):
     work.mkdir()
     icon = out / "Payload/assets/aircraft.ico"
     compile_cs(work, "ExportResources.exe", ["Common.cs", "Branding.cs", "ExportResources.cs"])
-    compile_cs(work, "Maintenance.exe", ["Common.cs", "Inventory.cs", "Platform.cs", "Maintenance.cs"],
+    compile_cs(work, "Maintenance.exe", ["Common.cs", "Inventory.cs", "Platform.cs", "Upgrade.cs", "Branding.cs", "ShellIdentity.cs", "Maintenance.cs"],
                ["/win32icon:" + str(icon)], gui=True)
     print("PASS Windows x64 resource and maintenance tools built without issuer inputs")
     return work
@@ -314,7 +313,7 @@ def setup(out, work, public_args):
     inputs = {**embedded, "License": out / "Payload/licensing.py",
               "Brand": out / "Payload/desktop_customization.py", "Gui": out / "Payload/FastViewshed_GUI.py",
               "Ui": out / "Payload/professional_ui.py"}
-    lines = ["namespace Studio371 { internal static class Pins {"]
+    lines = ["namespace Studio { internal static class Pins {"]
     for name, file in inputs.items():
         lines.append('public const string ' + name + ' = "' + filehash(file) + '";')
     lines.append("} }")
@@ -322,7 +321,7 @@ def setup(out, work, public_args):
     pins.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     options = ["/win32icon:" + str(icon)]
     options.extend("/resource:" + str(path) + "," + name for name, path in embedded.items())
-    exe = compile_cs(work, NAME, ["Common.cs", "Platform.cs", "Inventory.cs", "Wizard.cs", "Setup.cs", pins],
+    exe = compile_cs(work, NAME, ["Common.cs", "Platform.cs", "Upgrade.cs", "Branding.cs", "ShellIdentity.cs", "Inventory.cs", "Wizard.cs", "Setup.cs", pins],
                      options, gui=True)
     run([exe, "--verify"], work)
     package = out / "Customer"

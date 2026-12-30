@@ -109,7 +109,7 @@ def verify_license(document, key, device, now, macs=()):
         return payload
     except LicenseError:
         raise
-    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+    except (KeyError, TypeError, ValueError, OverflowError, AttributeError, RecursionError) as exc:
         raise LicenseError('فایل لایسنس معتبر نیست.') from exc
 
 
@@ -261,7 +261,7 @@ class LicenseGuard:
                             continue
                     activations[identifier] = dict(record)
             return dict(last_seen=max((item['last_seen'] for item in values), default=0), activations=activations, clock_sample=sample)
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+        except (OSError, ValueError, KeyError, TypeError, RecursionError, AttributeError) as exc:
             raise LicenseError('اطلاعات محافظت‌شدهٔ فعال‌سازی آسیب دیده است؛ با صادرکننده تماس بگیرید.') from exc
 
     def trusted_now(self, state=None, unlimited=False, allow_rebase=False):
@@ -343,7 +343,7 @@ class LicenseGuard:
         raw = path.read_bytes()
         try:
             document = json.loads(raw)
-        except (ValueError, UnicodeError) as exc:
+        except (ValueError, UnicodeError, RecursionError) as exc:
             raise LicenseError('فایل انتخاب‌شده لایسنس معتبر نیست.') from exc
         state = self.state()
         now = self.authenticated_time(document, state, activating=True)
@@ -397,7 +397,7 @@ class LicenseGuard:
                 raise
             self.remember(now, state)
             return payload
-        except (OSError, ValueError, TypeError) as exc:
+        except (OSError, ValueError, TypeError, RecursionError, AttributeError) as exc:
             if isinstance(exc, LicenseError):
                 raise
             raise LicenseError('فعال‌سازی خوانده نشد؛ فایل لایسنس معتبر را دوباره وارد کنید.') from exc

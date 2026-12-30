@@ -1,0 +1,249 @@
+"""Empty workspace, display preferences and disposable account UI. No GIS computation or user data."""
+import argparse
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+import threading
+from unittest.mock import patch
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('evidence', type=Path)
+parser.add_argument('--program', type=Path)
+args = parser.parse_args()
+if not __debug__:
+    raise RuntimeError('Assertions must be enabled.')
+program = (args.program or Path(__file__).resolve().parents[2] / 'app').resolve()
+out = args.evidence.resolve()
+out.mkdir(parents=True, exist_ok=False)
+os.environ.update(QT_QPA_PLATFORM='offscreen', PROJ_NETWORK='OFF', FAST_VIEWSHED_REDUCE_MOTION='1')
+sys.path.insert(0, str(program))
+from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
+from licensing import LicenseGuard, LicenseError, LICENSING_REQUIRED
+from license_dialog import ActivationDialog, enforce_runtime_license
+from desktop_customization import Preferences, REQUIRE_EMBEDDED_LOGO
+from studio_profile import ProfileError, read_profile, save_profile, previous_document, location, NAME
+import studio_profile
+
+app = W.QApplication([])
+app.setQuitOnLastWindowClosed(False)
+if args.program:
+    app.setWindowIcon(G.QIcon(str(program / 'assets/aircraft.ico')))
+    assert not app.windowIcon().isNull()
+assert LICENSING_REQUIRED and REQUIRE_EMBEDDED_LOGO and app.platformName() == 'offscreen'
+
+
+def synthetic_claims():
+    if os.name == 'nt':
+        shell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
+        data = subprocess.check_output([str(shell), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+                                        '-File', str(Path(__file__).with_name('DisposableClaims.ps1'))],
+                                       stderr=subprocess.DEVNULL, timeout=40)
+        return json.loads(data)
+    return json.load(sys.stdin)
+
+
+def reject(fn, kind=LicenseError):
+    try:
+        fn()
+    except kind as exc:
+        return exc
+    raise AssertionError('Expected rejection')
+
+
+def preferences(root):
+    folder = root / 'FastViewshedStudio'
+    current = folder / 'Current'
+    os.environ['FAST_VIEWSHED_PROFILE'] = str(current)
+    stale = folder / '3.7.1' / NAME
+    stale.parent.mkdir(parents=True)
+    img = G.QImage(180, 120, G.QImage.Format_ARGB32)
+    img.fill(G.QColor('#2476a4'))
+    image = root / 'neutral.png'
+    assert img.save(str(image))
+    older = Preferences(folder=stale.parent, embedded_logo=image.read_bytes())
+    password = secrets.token_urlsafe(18)
+    older.set_password(password)
+    older.data['ui'] = dict(title='Fast Viewshed', font_size=2500, accent='url(file)', map_fill='#6789a0')
+    older.data['map'] = dict(path=str(root / 'absent'))
+    older.save()
+    old = stale.read_bytes()
+    assert password.encode() not in old and location(current, inherit=True) == stale
+    prefs = Preferences(embedded_logo=image.read_bytes())
+    assert prefs.path == current / NAME and prefs.verify(password) and not prefs.verify(password + '!')
+    assert prefs.ui['font_size'] == 12 and prefs.ui['accent'] != 'url(file)' and prefs.ui['map_fill'] == '#6789a0'
+    assert previous_document(prefs.data['map']) is None
+    for value in (None, [], {}, {'path': 3}, {'path': 'bad\0file'}, {'path': 'relative'}):
+        assert previous_document(value) is None
+    assert not prefs.path.exists()
+    prefs.save()
+    assert stale.read_bytes() == old and prefs.configured and prefs.logo_locked
+    original = prefs.path.read_bytes()
+    with patch.object(studio_profile.os, 'replace', side_effect=PermissionError()):
+        reject(lambda: prefs.set_password(secrets.token_urlsafe(24)), PermissionError)
+    assert prefs.verify(password) and original == prefs.path.read_bytes() and not list(current.glob('*.tmp'))
+    for broken in (b'{', b'[]', b'\xff', b'{"ui":NaN}', b'{"admin":null,"admin":{}}', b'{"admin":null}', b'{"admin":{"iterations":0}}',
+                   b'[' * 1500 + b']' * 1500, b' ' * (1024 * 1024 + 1)):
+        prefs.path.write_bytes(broken)
+        reject(lambda: Preferences(embedded_logo=image.read_bytes()), ProfileError)
+        assert prefs.path.read_bytes() == broken and stale.read_bytes() == old
+    prefs.path.write_bytes(original)
+    print('PASS inherited preferences, no reset, corrupt and oversized input, invalid optional settings, atomic write failure')
+    return prefs
+
+
+def preview(widget, name):
+    app.processEvents()
+    assert widget.isVisible()
+    image = widget.grab().toImage()
+    assert not image.isNull() and image.save(str(out / (name + '.png')), 'PNG')
+
+
+def fixture_window(prefs):
+    if args.program:
+        import FastViewshed_GUI as gui
+        assert gui.APP_VERSION == '3.7.2' and gui.APP_ID == 'FastViewshed.Studio.Ultra'
+        window = gui.FastWindow(prefs)
+        assert not window.windowIcon().isNull() and window.windowTitle().startswith(gui.APP_NAME)
+        assert window.thread is None and window.map_thread is None
+        return window
+    window = W.QMainWindow()
+    window.thread = None
+    window.cancel_event = threading.Event()
+    window.header = W.QFrame()
+    window.setCentralWidget(window.header)
+    window.license_label = W.QLabel()
+    W.QHBoxLayout(window.header).addWidget(window.license_label)
+    return window
+
+
+def use_menu(window, guard, approve, replacement=None):
+    # Click the real default-cancel dialog, observe the locked main window, then
+    # choose a test document through the same import slot as the file picker.
+    observed, errors = [], []
+    def tick():
+        modal = app.activeModalWidget()
+        try:
+            if isinstance(modal, W.QMessageBox) and not observed:
+                assert modal.defaultButton() == modal.escapeButton()
+                assert modal.buttonRole(modal.defaultButton()) == W.QMessageBox.RejectRole
+                observed.append('confirm')
+                if approve:
+                    next(b for b in modal.buttons() if modal.buttonRole(b) == W.QMessageBox.DestructiveRole).click()
+                else:
+                    modal.defaultButton().click()
+            elif isinstance(modal, ActivationDialog) and observed == ['confirm']:
+                assert approve and not window.centralWidget().isEnabled()
+                assert window._license_check_busy and not guard.active_path.exists() and guard.state_path.exists()
+                reject(guard.check)
+                observed.append('locked')
+                if replacement is None:
+                    modal.reject()
+                else:
+                    with patch.object(W.QFileDialog, 'getOpenFileName', return_value=(str(replacement), '')):
+                        modal.import_button.click()
+                    assert modal.result() == W.QDialog.Accepted
+        except Exception as exc:
+            errors.append(exc)
+            modal.reject()
+    driver = C.QTimer()
+    driver.timeout.connect(tick)
+    driver.start(30)
+    def expire():
+        errors.append(TimeoutError('Confirmation step stalled'))
+        if app.activeModalWidget():
+            app.activeModalWidget().reject()
+    timeout = C.QTimer()
+    timeout.setSingleShot(True)
+    timeout.timeout.connect(expire)
+    timeout.start(5000)
+    window.license_deactivate_action.trigger()
+    driver.stop()
+    timeout.stop()
+    if errors:
+        raise errors[0]
+    assert observed == (['confirm', 'locked'] if approve else ['confirm'])
+
+
+def account(root, prefs):
+    docs = synthetic_claims()
+    assert set(docs) == {'public', 'term', 'unlimited', 'clash', 'other', 'mac'}
+    clock = [1_600_000_000]
+    guard = LicenseGuard(key=docs['public'], folder=root / 'test-only', device='QA-NONDEVICE-ONLY',
+                         macs=[], clock=lambda: clock[0], monotonic=lambda: 0)
+    assert not guard.use_registry and guard.folder.parent == root
+    reject(guard.check)
+    dialog = ActivationDialog(guard, 'یک فایل معتبر برای همین دستگاه انتخاب کنید.')
+    dialog.show()
+    preview(dialog, 'Activation')
+    assert dialog.layoutDirection() == C.Qt.RightToLeft and dialog.import_button.isDefault()
+    assert not dialog.export_request(root / 'wrong.txt') and not dialog.export_request(root / 'absent' / 'file.fvrequest')
+    with patch.object(W.QFileDialog, 'getSaveFileName', return_value=(str(root / 'fixture'), '')):
+        dialog.save_request()
+    request = root / 'fixture.fvrequest'
+    assert json.loads(request.read_bytes()) == guard.request()
+    assert not dialog.import_license(request) and not dialog.export_request(root / 'fixture')
+    invalid = root / 'invalid.fvlicense'
+    for bad in (b'{}', b'\xff', b'[' * 1600 + b']' * 1600, b'x' * 32769, b'bad', b'[]'):
+        invalid.write_bytes(bad)
+        assert not dialog.import_license(invalid) and not guard.active_path.exists()
+    def item(name):
+        return root / (name + '.fvlicense')
+    for name in ('term', 'unlimited', 'clash', 'other', 'mac'):
+        item(name).write_text(json.dumps(docs[name]), encoding='ascii')
+    tampered = dict(docs['term'], signature=docs['other']['signature'])
+    invalid.write_text(json.dumps(tampered), encoding='ascii')
+    for wrong in (invalid, item('other'), item('mac'), root / 'missing.fvlicense'):
+        assert not dialog.import_license(wrong) and not guard.active_path.exists()
+    assert dialog.import_license(item('term'))
+    active = guard.check()
+    assert active['expires_at'] == clock[0] + 2*86400
+    if os.name == 'nt':
+        assert b'QA-NONDEVICE-ONLY' not in guard.state_path.read_bytes()
+    reject(lambda: guard.activate(item('clash')))
+    reject(lambda: guard.deactivate(active['license_id']))
+    reject(lambda: guard.deactivate('wrong', confirmed=True))
+    assert guard.check() == active
+    print('PASS offline request and account import, format, size, signature, device, MAC, stale selection and explicit approval')
+    window = fixture_window(prefs)
+    enforce_runtime_license(window, guard)
+    window.show_license_status(active)
+    window.show()
+    app.processEvents()
+    if args.program:
+        for width, height in ((1366, 768), (1024, 720), (940, 650)):
+            window.resize(width, height)
+            preview(window, 'Workspace-' + str(width))
+            assert window.license_management.isVisible() and window.header.isVisible()
+            assert window.header.rect().contains(window.license_management.geometry())
+            assert window.license_management.width() >= window.license_management.sizeHint().width()
+            assert window.thread is None and window.map_thread is None and window.detail_thread is None
+            assert not window.workflow.active
+    assert window.license_management.menu().actions()[0] == window.license_deactivate_action
+    use_menu(window, guard, False)
+    assert guard.check() == active and window.centralWidget().isEnabled()
+    clock[0] += 86400
+    use_menu(window, guard, True, item('unlimited'))
+    assert guard.check()['expires_at'] is None and window.centralWidget().isEnabled()
+    assert window._license_timer.isActive() and not window._license_check_busy
+    assert len(list(guard.folder.glob('inactive-*.saved'))) == 1
+    use_menu(window, guard, True, item('term'))
+    assert guard.check()['expires_at'] == active['expires_at']
+    assert len(guard.state()['activations']) == 2
+    assert guard.activate(item('unlimited'))['expires_at'] is None
+    use_menu(window, guard, True)
+    assert window._license_exit_requested and not window.isVisible() and not guard.active_path.exists()
+    clock[0] += 86401
+    assert reject(lambda: guard.activate(item('term'))).code == 'expired'
+    assert not guard.active_path.exists() and len(guard.state()['activations']) == 2
+    assert len(list(guard.folder.glob('inactive-*.saved'))) == 3
+    print('PASS cancel, lock, change, Unlimited, preserve original expiry, no reset, exit locked, reject expired re-import')
+
+
+with tempfile.TemporaryDirectory(prefix='studio-ui-test-') as folder:
+    root = Path(folder)
+    account(root, preferences(root))
+print('PASS synthetic display and account UI', app.primaryScreen().devicePixelRatio())

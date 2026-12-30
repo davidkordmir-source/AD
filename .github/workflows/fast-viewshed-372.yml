@@ -1,4 +1,4 @@
-name: Studio 3.7.2 Windows verification 6
+name: Studio 3.7.2 Windows verification 7
 on:
   push:
     branches: ['qa/fast-viewshed-3.7.2']
@@ -7,12 +7,12 @@ jobs:
   test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == '7c5d7ba4bb5cbbf02fe9895f80f8fc7ddb8278f6' &&
+      github.event.before == '361e7f1a092f3ee4bd24f0e63beefab1f438a941' &&
       github.event.forced == false
     strategy:
       fail-fast: false
       matrix:
-        scenario: ["custom"]
+        scenario: ["clean","pair","custom","370","371"]
     runs-on: ${{ (matrix.scenario == '371' || matrix.scenario == 'custom') && 'windows-2025' || 'windows-2022' }}
     timeout-minutes: 52
     defaults:
@@ -30,7 +30,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
           & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
           if ($LASTEXITCODE -or (& git -C source rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong source commit.' }
-          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne 'a700c7f044e60e67e4aa205212541e17d120a90b573e7d75e16a9e73c72cf71e') { throw 'Wrong manifest.' }
+          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne '5dea2458a33847a34d6ffe61b1d9d3d30b6f5e1832ef86a004f68824452679d6') { throw 'Wrong manifest.' }
           $inputs = Get-Content -LiteralPath .\source\MANIFEST.json -Raw | ConvertFrom-Json
           foreach ($file in $inputs.files.PSObject.Properties) {
             if ((Get-FileHash -LiteralPath (Join-Path 'source' $file.Name)).Hash -ne $file.Value.sha256) { throw 'Source file mismatch.' }
@@ -44,62 +44,56 @@ jobs:
           [IO.Compression.ZipFile]::ExtractToDirectory($zip,$env:GITHUB_WORKSPACE)
           [IO.File]::Delete($zip)
           Write-Output 'PASS source, public reference kit and pinned manifest'
-      - name: Classify Windows runtime preflight for two synthetic folder names
+      - name: Compile, reconstruct and verify the redistributable ZIP
         env:
-          HOSTED: ${{ runner.environment }}
+          SCENARIO: ${{ matrix.scenario }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:HOSTED -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') { throw 'Disposable runner required.' }
-          $env:PYTHONUTF8 = '1'
-          $env:PROJ_NETWORK = 'OFF'
-          $source = Resolve-Path '.\source\app'
-          $archive = Resolve-Path '.\FVS-3.7.1-Offline\Dependencies\runtime_win64.zip'
-          if ((Get-FileHash -LiteralPath $archive).Hash -ne '84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38') { throw 'Wrong offline runtime.' }
-          $letters = -join ([char[]](0x622,0x632,0x645,0x648,0x646))
-          $i = 0
-          function Describe-Preflight([string]$path,[string]$case,[int]$code) {
-              Write-Output ('CHECK ' + $case + ' status ' + $code)
-              if (!(Test-Path -LiteralPath $path)) { return }
-              $content = [IO.File]::ReadAllText($path)
-              foreach ($marker in @('Extracting the private','Checking native GIS','Offline installation verified',
-                     'Use the bundled Python','Runtime extraction failed','Could not find','Cannot find','Cannot open',
-                     'RuntimeError','SyntaxError','UnicodeEncodeError','proj.db','PROJ:','proj_create','Use the bundled',
-                     'gdal_array','not be found','GetDriverByName','is unavailable','PermissionError','activation failed',
-                     'DLL load failed','UnicodeDecodeError','ImportError','FileNotFoundError','not found','Error while')) {
-                    if ($content.Contains($marker)) { Write-Output ('CHECK ' + $case + ' ' + $marker) }
-              }
-              foreach($row in [regex]::Matches($content,'([a-zA-Z_]{3,25}\.py)", line ([0-9]{1,5})')) {
-                 Write-Output ('CHECK dependency file ' + $row.Groups[1].Value + ' line ' + $row.Groups[2].Value)
-              }
+          & python -I -B .\source\tools\builder.py --cache .\cache --download
+          if ($LASTEXITCODE) { throw 'Development cache failed.' }
+          & python -I -B .\source\tools\release.py --dependencies .\FVS-3.7.1-Offline\Dependencies --out .\first --cache .\cache
+          if ($LASTEXITCODE) { throw 'Archive build failed.' }
+          $first = (Get-FileHash '.\first\FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip').Hash.ToLowerInvariant()
+          if ($env:SCENARIO -eq 'clean') {
+            & python -I -B .\source\tools\release.py --dependencies .\FVS-3.7.1-Offline\Dependencies --out .\repeat --cache .\cache
+            if ($LASTEXITCODE -or (Get-FileHash '.\repeat\FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip').Hash -ne $first) { throw 'Independent archive reproduction failed.' }
+            [IO.File]::Delete((Join-Path $env:GITHUB_WORKSPACE 'repeat\FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip'))
+            Write-Output 'PASS byte-identical archive from two independent builds'
           }
-          foreach ($sample in @('Latin Studio',($letters + ' Studio'))) {
-              $i++
-              $root = Join-Path $env:GITHUB_WORKSPACE ('QA-custom\' + $sample + '\FVSStudio\App')
-              [void][IO.Directory]::CreateDirectory((Join-Path $root 'scripts'))
-              foreach ($file in @('Install_Fast_Viewshed.bat','_Activate_Offline.bat','_Finalize_Offline.bat','RUNTIME_MANIFEST.json','scripts\install_offline.ps1','scripts\verify_runtime.py')) {
-                  [IO.File]::Copy((Join-Path $source $file),(Join-Path $root $file))
-              }
-              [IO.File]::Copy($archive,(Join-Path $root 'runtime_win64.zip'))
-              Push-Location -LiteralPath $root
-              try {
-                  $p = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -WorkingDirectory $root -ArgumentList '/d /v:off /c .\Install_Fast_Viewshed.bat --quiet' -Wait -PassThru -WindowStyle Hidden
-                  Describe-Preflight (Join-Path $root 'OFFLINE_INSTALL.log') "$i-initial" $p.ExitCode
-                  if ($p.ExitCode -eq 0) { continue }
-                  foreach ($mode in @('relative','short','ordinary','utf8')) {
-                      $lines = @('@echo off','setlocal DisableDelayedExpansion','cd /d "%~dp0"', 'call .\_Activate_Offline.bat','if errorlevel 1 exit /b 41')
-                      if ($mode -eq 'short') { $lines += 'for %%I in ("%SV_RUNTIME%") do set "FOLDER=%%~sI"' }
-                      if ($mode -eq 'relative') { $lines += 'set "FOLDER=.\runtime_offline"' }
-                      if ($mode -in @('relative','short')) {
-                          $lines += 'set "PROJ_DATA=%FOLDER%\Library\share\proj"'
-                          $lines += 'set "PROJ_LIB=%FOLDER%\Library\share\proj"'
-                          $lines += 'set "GDAL_DATA=%FOLDER%\Library\share\gdal"'
-                      }
-                      if ($mode -eq 'utf8') { $lines += 'chcp 65001 > nul' }
-                      $lines += '"%SV_RUNTIME%\python.exe" -B ".\scripts\verify_runtime.py" --runtime ".\runtime_offline" --report ".\preflight.json" > ".\probe.log" 2>&1'
-                      $lines += 'exit /b %ERRORLEVEL%'
-                      [IO.File]::WriteAllLines((Join-Path $root 'Probe.cmd'),$lines,[Text.Encoding]::ASCII)
-                      $p = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -WorkingDirectory $root -ArgumentList '/d /v:off /c .\Probe.cmd' -Wait -PassThru -WindowStyle Hidden
-                      Describe-Preflight (Join-Path $root 'probe.log') "$i-$mode" $p.ExitCode
-                  }
-              } finally { Pop-Location }
-          }
+          Write-Output ('FVS-DIST ' + $first)
+      - name: Test the delivered kit, install, launch, preserve licensed access controls and uninstall
+        env:
+          HOSTED: ${{ runner.environment }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\source\qa\windows\Run-Hosted.ps1 -Scenario $env:SCENARIO -KitZip (Resolve-Path '.\first\FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip').ProviderPath -Baseline (Resolve-Path '.\FVS-3.7.1-Offline').ProviderPath
+      - name: Diagnose a failed offline build using only ephemeral synthetic inputs
+        if: failure() && runner.environment == 'github-hosted'
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $qa = Join-Path $env:GITHUB_WORKSPACE ('QA-' + $env:SCENARIO)
+          $kit = Join-Path $qa 'FVS-Studio'
+          $public = Join-Path $qa 'Art\public_key.json'
+          if (!(Test-Path -LiteralPath $public) -or (Test-Path -LiteralPath (Join-Path $kit 'Output'))) { return }
+          $entry = Join-Path $kit 'Source\tools\build.py'
+          Write-Output 'Diagnosing the same verified sources and disposable inputs with the runner Python.'
+          & python -I -B $entry setup --dependencies (Join-Path $kit 'Dependencies') --public-key $public --logo (Join-Path $qa 'Art\square.png') --out (Join-Path $qa 'Probe')
+          if ($LASTEXITCODE) { throw 'Isolated direct build failed.' }
+          Write-Output 'PASS direct verification path, investigate the isolated interpreter or native host.'
+      - name: Keep synthetic interface images and non-identifying result flags
+        if: always() && runner.environment == 'github-hosted'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-${{ matrix.scenario }}-evidence
+          path: |
+            QA-*/Evidence.json
+            QA-clean/Views/Owner/*.png
+            QA-clean/Views/Wizard/*.png
+            QA-clean/Views/Opening/*.png
+            QA-clean/Views/Account-*/*.png
+            QA-clean/Views/Samples/*-100.png
+          if-no-files-found: warn
+          retention-days: 45

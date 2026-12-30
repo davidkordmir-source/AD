@@ -88,7 +88,7 @@ internal static class FastViewshedLauncher
             {"RUNTIME_MANIFEST.json","0b20ed05018719203bbfe92b26e59b59fae39d32c260603dd3bb8a13c3e6a612"},
             {"Run_Fast_Viewshed.bat","dbd6a06466dbd07d5b468bcbf1bbeaab224b9585e38c80591e76f7c1ebadf22e"},
             {"VERSION.txt","c6985d515b3473f1ea6ec6306d74ea3cb913b64740172689a8e2b1edde3ec9fc"},
-            {"_Activate_Offline.bat","8b59a3b30848e2d6ff9f4dd4b62814b92341a1435a87a5550a9975e9561896a5"},
+            {"_Activate_Offline.bat","16560af71f804b9a96528a5c4e4dbeda20cbd446f31e5b9f764e67180b7472b2"},
             {"_Finalize_Offline.bat","5584068a5a583ed90f7bcd20d62ecc1647351c19fb5ac8ef7b950f75d43ae9d7"},
             {"app_resources.py","f0f9cfd36134fbaf69888a1f10d01ace33d757087be6be55ef4ff0ffc7722eb9"},
             {"desktop_customization.py","53d3b7083935d2692e25c7dfda48b4f892efc597262d520b4d28cbe0d456d890"},

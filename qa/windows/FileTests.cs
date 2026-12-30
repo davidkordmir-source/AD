@@ -9,10 +9,6 @@ using System.Collections.Generic;
 namespace Studio {
     internal static class FileTests {
         static int passed;
-        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode,
-                                                SetLastError=true)]
-        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(
-            string path, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
         static void TestRelease(string root) {
             var folder=Path.Combine(root,"Customer");
             var dest=Path.Combine(root,"Result");
@@ -24,22 +20,28 @@ namespace Studio {
                 File.ReadAllText(Path.Combine(dest,"unrelated"))=="keep" &&
                 File.ReadAllText(Path.Combine(folder,Product.SetupName))=="probe","do not overwrite adjacent folders");
             var result=Path.Combine(root,"Build-Number");
+            Product.MoveFolder(folder,result);
+            string image=Path.Combine(result,Product.SetupName);
+            Assert(!Directory.Exists(folder) && File.ReadAllText(image)=="probe","atomic directory transfer");
             if(Product.Windows) {
-                // A real Windows handle denying FILE_SHARE_DELETE until it is closed.
-                using(var h=CreateFile(folder,0x80,3,IntPtr.Zero,3,0x02000000,IntPtr.Zero)) {
-                    Assert(!h.IsInvalid,"hold temporary directory");
+                // A non-metadata Windows file handle explicitly denying FILE_SHARE_DELETE.
+                string pending=Path.Combine(root,"candidate.exe");
+                string published=Path.Combine(root,"published.exe");
+                File.Copy(image,pending,false);
+                using(var held=new FileStream(pending,FileMode.Open,FileAccess.Read,FileShare.Read)) {
                     int blocked=0;
-                    try { Directory.Move(folder,result); }
+                    try { File.Move(pending,published); }
                     catch(IOException ex) { blocked=ex.HResult & 0xffff; }
                     catch(UnauthorizedAccessException ex) { blocked=ex.HResult & 0xffff; }
-                    Assert(blocked==5 || blocked==32 || blocked==33,"Windows denies the first rename");
-                    var unlock=new System.Threading.Thread(delegate() { System.Threading.Thread.Sleep(460);h.Close(); });
+                    Assert((blocked==5 || blocked==32 || blocked==33) && !File.Exists(published) &&
+                           File.Exists(pending),"Windows denies the first rename");
+                    var unlock=new System.Threading.Thread(delegate() { System.Threading.Thread.Sleep(460);held.Dispose(); });
                     unlock.Start();
-                    try { Product.MoveFolder(folder,result); } finally { unlock.Join(); }
+                    try { Product.CommitFile(pending,published); } finally { unlock.Join(); }
                 }
-            } else Product.MoveFolder(folder,result);
-            Assert(!Directory.Exists(folder) && File.ReadAllText(Path.Combine(result,Product.SetupName))=="probe",
-                   "atomic publication survives temporary file locks");
+                Assert(File.ReadAllText(published)=="probe" && !File.Exists(pending),
+                       "atomic publication survives temporary file locks");
+            }
         }
         static void Assert(bool condition,string test) {
             if (!condition) throw new Exception("FAILED: "+test);

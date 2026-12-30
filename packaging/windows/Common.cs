@@ -158,6 +158,13 @@ namespace Studio {
                 Directory.Move(source,target);
             });
         }
+        public static void CommitFile(string ready,string output) {
+            WaitForRelease(delegate {
+                LocalOnly(ready);
+                LocalOnly(output);
+                File.Move(ready,output);
+            });
+        }
         // Never rename a directory that Windows has just used to execute Setup.
         // Hold the new image exclusively until it has been read back and hashed.
         // Reserve a new destination, then commit the EXE with one same-volume
@@ -187,11 +194,7 @@ namespace Studio {
             WriteNew(Path.Combine(reservation,SetupName+".sha256"),stamp);
             MoveFolder(reservation,final);
             try {
-                WaitForRelease(delegate {
-                    LocalOnly(ready);
-                    LocalOnly(output);
-                    File.Move(ready,output);
-                });
+                CommitFile(ready,output);
             } catch {
                 // The only artifact we may remove is this invocation's unchanged receipt.
                 string receipt=output+".sha256";

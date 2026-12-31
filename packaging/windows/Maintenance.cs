@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Windows.Forms;
 
 namespace Studio {
@@ -7,6 +6,7 @@ namespace Studio {
         [STAThread] static int Main(string[] args) {
             bool quiet = Array.IndexOf(args, "--quiet") >= 0;
             try {
+                if(!quiet)Application.EnableVisualStyles();
                 Product.RequireHost();
                 Product.Check((args.Length == 1 || (args.Length == 2 && args[1] == "--quiet"))
                      && (args[0] == "--uninstall" || args[0] == "--restore"), "Choose Restore or Uninstall.");
@@ -18,22 +18,24 @@ namespace Studio {
                 using (store.Lock()) {
                     Platform.CheckNotRunning();
                     store.Recover();
-                    var message = restore ? "نسخهٔ پشتیبان قبلی بازیابی شود؟ از نصب فعلی هم پشتیبان گرفته می‌شود."
-                        : "این نسخه برای کاربر جاری حذف شود؟ مجوز، پرونده‌های کاربر و نسخه‌های قبلی حفظ می‌شوند.";
-                    if (!quiet && MessageBox.Show(message, Product.Name, MessageBoxButtons.YesNo,
-                          MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 2;
+                    if (!quiet && !InstallDialog.Confirm(null,restore)) return 2;
                     string saved;
                     if (restore) {
                         saved = Platform.Rollback(store);
                     } else {
                         saved = Inventory.Uninstall(store, Platform.Unregister, Platform.Register);
                     }
-                    if (!quiet) MessageBox.Show((restore ? "بازیابی انجام شد." : "برنامه حذف شد.") +
-                        (saved == null ? "" : "\r\nفایل‌های حفظ‌شده\r\n" + saved), Product.Name);
+                    if (!quiet) {
+                        var done=restore?DisplayLanguage.Pick("بازیابی انجام شد.","Restore complete."):
+                            DisplayLanguage.Pick("برنامه حذف شد.","Studio was uninstalled.");
+                        if(!String.IsNullOrEmpty(saved))
+                            done+="\r\n"+DisplayLanguage.Pick("فایل‌های حفظ‌شده","Files kept")+"\r\n\u200e"+saved;
+                        InstallDialog.Notify(null,done,false);
+                    }
                 }
                 return 0;
             } catch (Exception ex) {
-                if (!quiet) MessageBox.Show(ex.Message, Product.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (!quiet) InstallDialog.Notify(null,InstallDialog.Problem(ex,DisplayLanguage.English),true);
                 return 1;
             }
         }

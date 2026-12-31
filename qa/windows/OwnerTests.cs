@@ -60,6 +60,20 @@ internal static class OwnerTests {
             }
             Run(form,"Fit",192f,new Rectangle(0,0,1024,720));
             Capture(form,Path.Combine(views,"Owner-small.png"));
+            if(Environment.GetEnvironmentVariable("HOSTED")=="github-hosted" &&
+                    Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true") {
+                Field<Button>(form,"language").PerformClick();
+                Check(build.Enabled && build.RightToLeft==RightToLeft.No && build.Text=="Build installer","English owner controls");
+                foreach(int dpi in new[]{96,120,144,192}) {
+                    Run(form,"Fit",(float)dpi,new Rectangle(0,0,4000,2650));
+                    Capture(form,Path.Combine(views,"Owner-en-"+dpi+".png"));
+                }
+                Run(form,"Fit",192f,new Rectangle(0,0,1024,720));
+                Capture(form,Path.Combine(views,"Owner-en-small.png"));
+                Field<Button>(form,"language").PerformClick();
+                Check(build.Enabled && build.RightToLeft==RightToLeft.Yes,"Restore original layout");
+                Console.WriteLine("PASS bilingual build entry, four scales, small desktop and public selections retained");
+            }
             using(var full=(Bitmap)Run(form,"Render",820,456)) {
                 Check(full.GetPixel(226,132).B>130,"No test image in startup preview");
                 full.Save(Path.Combine(views,"Preview.png"), ImageFormat.Png);

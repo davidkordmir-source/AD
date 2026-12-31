@@ -33,7 +33,7 @@ import studio_profile
 
 app = W.QApplication([])
 app.setApplicationName('Fast Viewshed Studio Ultra')
-app.setApplicationVersion('3.7.2')
+app.setApplicationVersion('3.7.3')
 app.setFont(G.QFont('Segoe UI', 10))
 app.setQuitOnLastWindowClosed(False)
 if os.name == 'nt' and not native:
@@ -176,8 +176,12 @@ def preview(widget, name):
 def fixture_window(prefs):
     if args.program:
         import FastViewshed_GUI as gui
-        assert gui.APP_VERSION == '3.7.2' and gui.APP_ID == 'FastViewshed.Studio.Ultra'
-        window = gui.FastWindow(prefs)
+        assert gui.APP_VERSION == '3.7.3' and gui.APP_ID == 'FastViewshed.Studio.Ultra'
+        # The workspace here has no map or project data. The installed
+        # application mark is the sole asset needed by these UI assertions.
+        assets = gui.application_asset
+        with patch.object(gui, 'application_asset', lambda name: assets(name) if name == 'aircraft.ico' else None):
+            window = gui.FastWindow(prefs)
         assert not window.windowIcon().isNull() and window.windowTitle().startswith(gui.APP_NAME)
         assert window.thread is None and window.map_thread is None
         return window
@@ -239,6 +243,147 @@ def use_menu(window, guard, approve, replacement=None):
     assert observed == (['confirm', 'locked'] if approve else ['confirm'])
 
 
+def display_profile(root):
+    import studio_language as display
+    folder = root / 'Local' / 'FastViewshedStudio' / 'Display'
+    display.initialize()
+    assert not display.english() and not folder.exists()
+    assert display.font_family() == 'Vazirmatn' and display._default['en'] == 'Inter'
+    assert not display.set_language('xx') and not display.set_font('not-in-the-font-database')
+    assert not folder.exists()
+    folder.mkdir(parents=True)
+    language, font = folder / 'language.txt', folder / 'font.txt'
+    for value in (b'\xff', b'ar', b'x' * 513):
+        language.write_bytes(value)
+        font.write_bytes(value)
+        assert display._load() == ('fa', '')
+        assert language.read_bytes() == value and font.read_bytes() == value
+    with patch.object(display.os, 'replace', side_effect=PermissionError()):
+        assert not display.set_language('en') and not display.set_font('Inter')
+        assert not list(folder.glob('*.tmp'))
+        assert language.read_bytes() == value and font.read_bytes() == value
+    assert not display.english() and display.font_family() == 'Vazirmatn'
+    language.write_bytes(b'\xef\xbb\xbfen')
+    font.write_bytes(b'Inter')
+    assert display._load() == ('en', 'Inter')
+    language.unlink()
+    font.unlink()
+    print('PASS bundled fonts, display defaults, invalid input, write denial and UTF-8 reload')
+
+
+def workspace_display(window, prefs):
+    """Drive only the empty workspace and its public display controls."""
+    import studio_language as display
+    original = prefs.path.read_bytes()
+    before = json.dumps(prefs.data, sort_keys=True)
+    window.resize(1024, 720)
+    app.processEvents()
+    title = window.heading.accessibleName()
+    assert window.display_settings.isVisible()
+    menu = window.display_settings.menu()
+    assert set(window.language_actions.values()).issubset(menu.actions()) and window.font_action in menu.actions()
+    assert window.language_actions['fa'].isChecked()
+    window.language_actions['en'].trigger()
+    preview(window, 'Workspace-English')
+    assert display.english() and display._load() == ('en', '')
+    assert window.layoutDirection() == C.Qt.LeftToRight and window.heading.accessibleName() == title
+    assert window.license_management.text().startswith('Manage license')
+    assert window.license_deactivate_action.text().startswith('Deactivate')
+    assert window.workspace_buttons[0].text() == 'Map' and window.run_button.text() == 'Run analysis'
+    assert window.display_settings.text().startswith('Settings') and window.font_action.text().startswith('Interface font')
+    assert window.workflow.name.placeholderText() == 'New action name'
+    assert window.map_canvas.width() >= window.centralWidget().width() - 8
+    window.tools_toggle.click()
+    assert window.tools_toggle.isVisible() and window.fullscreen_button.isHidden()
+    window.tools_toggle.click()
+    assert window.fullscreen_button.isVisible()
+    assert window.form_panel.isHidden() and window.options_panel.isHidden() and window.studio_queue.isHidden()
+    window.inspector_toggle.click()
+    preview(window, 'Workspace-Drawer-English')
+    assert window.form_panel.isVisible() and window.map_canvas.rect().contains(window.form_panel.geometry())
+    assert window.form_panel.layoutDirection() == C.Qt.LeftToRight
+    assert window.inspector_buttons[0].text() == 'Data'
+    window.inspector_toggle.click()
+    window.display_tools.click()
+    window.queue_toggle.click()
+    app.processEvents()
+    assert window.options_panel.isVisible() and window.studio_queue.isVisible()
+    window.display_tools.click()
+    window.queue_toggle.click()
+    editor = PersonalizationDialog(prefs, window)
+    editor.show()
+    preview(editor, 'Appearance-English')
+    assert editor.title.text() == prefs.ui['title'] and editor.logo_label.text() == 'Owner-selected image'
+    assert editor.windowTitle().startswith('Appearance')
+    editor.reject()
+    # Exercise the actual modal menu handler. Close on the next event even if
+    # a condition fails, so an assertion cannot block the hosted runner.
+    opened = []
+    def sample():
+        item = next((w for w in app.topLevelWidgets()
+                     if isinstance(w, display.FontDialog) and w.isVisible()), app.activeModalWidget())
+        if isinstance(item, display.FontDialog):
+            try:
+                if isinstance(item.picker, W.QFontComboBox):
+                    item.picker.setCurrentFont(G.QFont('Vazirmatn'))
+                    preview(item, 'Font-picker')
+                    opened.append(item.selection)
+            finally:
+                item.reject()
+        elif item:
+            item.close()
+    C.QTimer.singleShot(0, sample)
+    window.font_action.trigger()
+    assert opened == ['Vazirmatn'] and display._load() == ('en', '')
+    chooser = display.FontDialog(window)
+    chooser.show()
+    chooser.picker.setCurrentFont(G.QFont('Vazirmatn'))
+    chooser.buttons.button(W.QDialogButtonBox.Save).click()
+    app.processEvents()
+    assert display._load() == ('en', 'Vazirmatn') and display.font_family() == 'Vazirmatn'
+    assert window.heading.font().family() == 'Vazirmatn'
+    window.language_actions['fa'].trigger()
+    assert window.layoutDirection() == C.Qt.RightToLeft and window.form_panel.layoutDirection() == C.Qt.RightToLeft
+    assert window.workspace_buttons[0].text() == 'نقشه' and window.run_button.text() == 'اجرای تحلیل'
+    assert window.language_actions['fa'].isChecked() and not window.language_actions['en'].isChecked()
+    chooser = display.FontDialog(window)
+    chooser.show()
+    chooser.picker.setCurrentFont(G.QFont('Inter'))
+    preview(chooser, 'Font-fallback')
+    assert 'Vazirmatn' in chooser.note.text() and chooser.sample.font().family() == 'Vazirmatn'
+    chooser.buttons.button(W.QDialogButtonBox.Save).click()
+    assert display._load() == ('fa', 'Inter') and display.font_family() == 'Vazirmatn'
+    chooser = display.FontDialog(window)
+    chooser.show()
+    chooser.reset.click()
+    chooser.buttons.button(W.QDialogButtonBox.Save).click()
+    assert display._load() == ('fa', '') and display.font_family() == 'Vazirmatn'
+    window.inspector_toggle.click()
+    preview(window, 'Workspace-Drawer-Persian')
+    assert window.form_panel.isVisible()
+    window.inspector_toggle.click()
+    assert prefs.path.read_bytes() == original and json.dumps(prefs.data, sort_keys=True) == before
+    assert window.thread is None and window.map_thread is None and not window.workflow.active
+    print('PASS menu, layout direction, empty workspace, drawer, dialogs, font selection, fallback and reset')
+
+
+def reveal_workspace(window, prefs):
+    import studio_language as display
+    splash = create_splash(prefs)
+    splash.show()
+    app.processEvents()
+    assert splash.isVisible() and not window.isVisible()
+    display.reveal(window, splash)
+    assert not splash.isVisible()
+    app.processEvents()
+    assert window.isVisible() and window.isMaximized() and not window.isFullScreen()
+    assert [w for w in app.topLevelWidgets() if w.isVisible() and isinstance(w, W.QMainWindow)] == [window]
+    window.showNormal()
+    app.processEvents()
+    assert not window.isMaximized() and not window.isFullScreen()
+    print('PASS splash handoff, one maximized window, Restore and normal mode')
+
+
 def account(root, prefs):
     docs = synthetic_claims()
     assert set(docs) == {'public', 'term', 'unlimited', 'clash', 'other', 'mac'}
@@ -282,7 +427,11 @@ def account(root, prefs):
     window = fixture_window(prefs)
     enforce_runtime_license(window, guard)
     window.show_license_status(active)
-    window.show()
+    if args.program:
+        reveal_workspace(window, prefs)
+        workspace_display(window, prefs)
+    else:
+        window.show()
     app.processEvents()
     if args.program:
         for width, height in ((1366, 768), (1024, 720), (940, 650)):
@@ -343,5 +492,7 @@ def account(root, prefs):
 
 with tempfile.TemporaryDirectory(prefix='studio-ui-test-') as folder:
     root = Path(folder)
-    account(root, preferences(root))
+    with patch.dict(os.environ, LOCALAPPDATA=str(root / 'Local')):
+        display_profile(root)
+        account(root, preferences(root))
 print('PASS synthetic display and account UI', app.primaryScreen().devicePixelRatio())

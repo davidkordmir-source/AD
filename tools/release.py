@@ -11,7 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 api = SimpleNamespace(**runpy.run_path(str(ROOT / "tools/build.py")))
-NAME = "FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip"
+NAME = "FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip"
 PREFIX = "FVS-Studio/"
 EXTRA = {"README_FA.txt": "docs/OFFLINE_FA.txt"}
 BLOCKED = {"ownerpin.cs", "inputpins.cs", "ownerform.cs", "builder.cs", "public_key.json",
@@ -34,9 +34,10 @@ def sources(deps, builder):
         if name.startswith("Source/"):
             source = Path(name.removeprefix("Source/"))
             api.need(source.name in (".gitignore", ".gitattributes") or
-                     name == "Source/packaging/offline/Startup.png.b64" or
+                     name in {"Source/packaging/offline/Startup.png.b64", "Source/packaging/offline/Opening.en.b64",
+                              "Source/app/fonts/Inter.ttf", "Source/app/fonts/Vazirmatn.ttf"} or
                      source.suffix in {".bat", ".cs", ".json", ".md", ".ps1", ".py", ".txt"},
-                     "Only reviewed text sources may be shipped")
+                     "Only approved public files may be shipped")
     items["Build.exe"] = {"size": builder.stat().st_size, "sha256": api.filehash(builder)}
     api.need(len(items) == len({n.casefold() for n in items}), "Duplicate path")
     return items
@@ -47,7 +48,7 @@ def checksums(items):
 
 
 def metadata(name):
-    z = zipfile.ZipInfo(PREFIX + name, (2026, 12, 30, 0, 0, 0))
+    z = zipfile.ZipInfo(PREFIX + name, (2026, 12, 31, 0, 0, 0))
     z.create_system = 3
     z.external_attr = (stat.S_IFREG | 0o644) << 16
     z.compress_type = zipfile.ZIP_STORED

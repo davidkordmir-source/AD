@@ -24,8 +24,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WIN = ROOT / "packaging/windows"
-VERSION = "3.7.2"
-BASE = "3cd9a4cfa0c18364414fd6d96167f63879d97e39"
+VERSION = "3.7.3"
+BASE = "e3933675717c10eddd5cd44abd060b2b64026cae"
 RUNTIME = "84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38"
 ARCHIVE = "98f19110ce59195c77fef823ce6468c55c34d48a3d9750ea9a967da03ca4fc5e"
 DEP_LOCK = "dependencies/windows-x64.json"
@@ -85,10 +85,10 @@ def check():
         seen.add(name.casefold())
         match(file, ref)
     app = {n[4:]: ref for n, ref in files.items() if n.startswith("app/")}
-    need(len(app) == 24 and "assets/admin_default.json" not in app, "Unexpected program inventory")
+    need(len(app) == 29 and "assets/admin_default.json" not in app, "Unexpected program inventory")
     info = read(ROOT / "app/BUILD.json")
     need(info["version"] == VERSION and info["base"] == BASE and info["licensing_required"] is True
-         and info["startup"] == "studio-3.7.2", "Wrong application metadata")
+         and info["startup"] == "studio-3.7.3", "Wrong application metadata")
     need((ROOT / "app/VERSION.txt").read_text().strip() == VERSION, "Wrong version file")
     launcher = (WIN / "FastViewshedLauncher.cs").read_text(encoding="utf-8")
     for name, ref in app.items():
@@ -257,10 +257,10 @@ def prepare(out, dependency, app, dep):
     inventory = {**app, **dep["files"]}
     for f in (icon, png):
         inventory["assets/" + f.name] = {"size": f.stat().st_size, "sha256": filehash(f)}
-    need(len(inventory) == 142, "Duplicate or missing package input")
+    need(len(inventory) == 147, "Duplicate or missing package input")
     body = make_archive(out, inventory)
     write(out / "inventory.json", {"version": VERSION, "files": inventory, "payload_sha256": filehash(body)})
-    print("PASS 142 verified public payload files. This stage contains no issuer resources.")
+    print("PASS 147 verified public payload files. This stage contains no issuer resources.")
     return out
 
 
@@ -310,8 +310,14 @@ def setup(out, work, public_args):
     launcher = compile_cs(work, "FastViewshed.exe", ["FastViewshedLauncher.cs"],
                           ["/win32res:Launcher.res"], gui=True)
     run([resource, "verify", launcher, icon], work)
+    # /resource uses a comma separator. No user-selected folder is placed in
+    # that option. The compiler resolves these paths in its own work directory.
+    manager = work / "Manage.ps1"
+    manager_ref = read(ROOT / "MANIFEST.json")["files"]["packaging/windows/Manage.ps1"]
+    with (WIN / "Manage.ps1").open("rb") as stream:
+        transfer(stream, manager, manager_ref)
     embedded = {"Payload": out / "Payload.zip", "Launcher": launcher,
-                "Maintenance": work / "Maintenance.exe", "Manager": WIN / "Manage.ps1"}
+                "Maintenance": work / "Maintenance.exe", "Manager": manager}
     inputs = {**embedded, "License": out / "Payload/licensing.py",
               "Brand": out / "Payload/desktop_customization.py", "Gui": out / "Payload/FastViewshed_GUI.py",
               "Ui": out / "Payload/professional_ui.py"}
@@ -322,7 +328,7 @@ def setup(out, work, public_args):
     pins = work / "Pins.cs"
     pins.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     options = ["/win32icon:" + str(icon)]
-    options.extend("/resource:" + str(path) + "," + name for name, path in embedded.items())
+    options.extend("/resource:" + os.path.relpath(path, work) + "," + name for name, path in embedded.items())
     print("FVS installer", flush=True)
     exe = compile_cs(work, NAME, ["Common.cs", "Platform.cs", "Upgrade.cs", "Branding.cs", "ShellIdentity.cs", "Inventory.cs", "Wizard.cs", "Setup.cs", pins],
                      options, gui=True)

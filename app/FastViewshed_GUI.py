@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import traceback
-APP_VERSION = '3.7.2'
+APP_VERSION = '3.7.3'
 APP_NAME = 'Fast Viewshed Studio Ultra'
 APP_ID = 'FastViewshed.Studio.Ultra'
 os.environ['PROJ_NETWORK'] = 'OFF'
@@ -48,6 +48,8 @@ def fast_startup_error(exc):
     if os.name == 'nt' and not os.environ.get('FAST_VIEWSHED_SMOKE_REPORT'):
         try:
             import ctypes
+            if 'display' in globals():
+                notice = display.label(notice)
             ctypes.windll.user32.MessageBoxW(None, notice, APP_NAME, 16 | 0x80000 | 0x100000)
         except Exception:
             pass
@@ -837,61 +839,15 @@ try:
         return QtCore.QPointF(lon * MAP_LIMIT / 180, -6378137 * math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)))
 
     import licensing
+    import studio_language as display
     from license_dialog import ActivationDialog, enforce_runtime_license, license_summary
     from professional_ui import VectorTiles, ProfessionalMapMixin, SampleSpacingBox, ground_preview_size, STYLE, StudioHeader, StudioQueue, StudioSummary, studio_run_style, load_local_relief, ElevationLegend, HeightDisplayDialog
 
     WORKSPACE_STYLE = """
-    QFrame#workspaceHeader,QFrame#workspaceFooter,QLabel#workspaceStatus {background:#0a2335;border:0;color:#c9dfeb;}
-    QFrame#workspaceHeader {border-bottom:1px solid #1c4055;}
-    QFrame#workspaceHeader QPushButton,QFrame#workspaceHeader QToolButton {
-        background:#123248;border:1px solid #28516a;border-radius:7px;color:#dcebf4;padding:8px 11px;}
-    QFrame#workspaceHeader QPushButton:hover,QFrame#workspaceHeader QToolButton:hover,
-    QFrame#workspaceHeader QPushButton:focus,QFrame#workspaceHeader QToolButton:focus {
-        border-color:#76dbc9;background:#15455e;color:#ffffff;}
-    QFrame#workspaceHeader QPushButton:checked,QFrame#workspaceHeader QToolButton:checked {
-        background:#134844;border-color:#397f7f;color:#c1fff2;}
     QFrame#workspaceHeader QPushButton::menu-indicator,QFrame#workspaceHeader QToolButton::menu-indicator {
         image:none;width:0;height:0;}
-    QFrame#workspaceHeader QPushButton#workspaceNav {
-        padding:8px 7px;background:transparent;border:1px solid transparent;color:#bbd4e1;}
-    QFrame#workspaceHeader QPushButton#workspaceNav:checked {
-        background:#184744;border-color:#2b665f;color:#b5eddd;border-radius:7px;}
-    QFrame#workspaceHeader QPushButton#workspaceNav:hover,QFrame#workspaceHeader QPushButton#workspaceNav:focus {
-        border-color:#65c8b8;color:#e6fffb;}
-    QFrame#workspaceHeader QLabel#licenseBadge {font-size:12px;color:#85e1cc;padding:0 3px;}
-    QFrame#workspaceHeader QPushButton#licenseMenu {color:#b6f2e9;border-color:#286360;background:#113d40;}
-    QFrame#workspaceMapTools {background:transparent;border:0;}
-    QFrame#workspaceMapTools QToolButton {background:rgba(20,43,38,235);border:1px solid #49635b;color:#effbf4;border-radius:9px;font-size:19px;padding:0;}
-    QFrame#workspaceMapTools QToolButton:checked {background:#9be5d2;color:#123329;}
-    QFrame#workspaceMapTools QToolButton:hover {border-color:#86e2d0;}
-    QPushButton#drawerToggle {background:#eff4ed;border:1px solid #d6dfd6;border-radius:9px;padding:0;}
-    QPushButton#drawerToggle:checked,QPushButton#drawerToggle:hover {background:#c9e6d9;}
-    QProgressBar#taskProgress {border:0;background:#274244;border-radius:0;}
-    QProgressBar#taskProgress::chunk {background:#7de4cd;border-radius:0;}
     """
-    DRAWER_STYLE = """
-    QWidget#formPanel {background:#f0f3eb;border:1px solid #dce5da;border-radius:13px;}
-    QWidget#formPanel QWidget {color:#213d36;}
-    QWidget#formPanel QLabel {background:transparent;color:#36564b;}
-    QWidget#formPanel QLabel#studioSectionTitle {color:#142d25;font-size:20px;}
-    QWidget#formPanel QScrollArea,QWidget#formPanel QScrollArea>QWidget>QWidget {background:#f0f3eb;border:0;}
-    QWidget#formPanel QGroupBox {background:#f0f3eb;border:0;padding:16px 3px 4px;margin-top:12px;}
-    QWidget#formPanel QGroupBox::title {color:#1b503f;background:#f0f3eb;padding:0 3px;}
-    QWidget#formPanel QPushButton {background:#e2ebe2;border:1px solid #c9d6cb;color:#254c40;padding:7px 6px;border-radius:6px;}
-    QWidget#formPanel QPushButton:checked {background:#c6dfd2;color:#144335;border-color:#94baab;}
-    QWidget#formPanel QPushButton:hover {background:#d4e6d9;border-color:#82a999;}
-    QWidget#formPanel QPushButton:disabled {background:#e9ede5;color:#788b82;border-color:#dbe4da;}
-    QWidget#formPanel QPushButton#closeDrawer {border:0;font-size:19px;padding:0;}
-    QWidget#formPanel QPushButton#run {background:#17493f;color:#f5fff9;border:0;padding:11px;}
-    QWidget#formPanel QPushButton#run:disabled {background:#698a80;}
-    QWidget#formPanel QLineEdit,QWidget#formPanel QComboBox,QWidget#formPanel QSpinBox,QWidget#formPanel QDoubleSpinBox,QWidget#formPanel QListWidget {background:#fcfdf9;color:#152e27;border:1px solid #c6d4c8;padding:7px;border-radius:6px;selection-background-color:#1c6755;selection-color:white;}
-    QWidget#formPanel QComboBox QAbstractItemView {background:#fcfdf9;color:#152e27;selection-background-color:#17493f;selection-color:white;}
-    QWidget#formPanel QCheckBox::indicator {background:#fcfdf9;border:1px solid #8cada0;}
-    QWidget#formPanel QCheckBox::indicator:checked {background:#1d6b58;border:3px solid #b1dbce;}
-    QWidget#formPanel QScrollBar:vertical {background:#e2eae1;width:10px;}
-    QWidget#formPanel QScrollBar::handle:vertical {background:#8caba1;border-radius:5px;}
-    QWidget#formPanel QWidget#studioSummary {background:#e2ebe2;color:#243f36;border-color:#d8e4d8;}
-    """
+    DRAWER_STYLE = display.DRAWER
 
     class CoveragePixmap(QtWidgets.QGraphicsPixmapItem):
         """Clip only the result layer, in viewport pixels, without changing its data."""
@@ -1639,7 +1595,8 @@ try:
             space = self.screen().availableGeometry()
             self.setMinimumSize(min(940, max(640, space.width() - 32)), min(650, max(460, space.height() - 80)))
             self.resize(min(1490, space.width() - 24), min(880, space.height() - 72))
-            self.setLayoutDirection(QtCore.Qt.RightToLeft)
+            display.initialize()
+            self.setLayoutDirection(display.direction())
             self.thread = None
             self.worker = None
             self.cancel_event = threading.Event()
@@ -1666,7 +1623,9 @@ try:
             self.map_view.horizontalScrollBar().valueChanged.connect(self.schedule_detail)
             self.map_view.verticalScrollBar().valueChanged.connect(self.schedule_detail)
             self.base_style = self.styleSheet()
+            self._studio_display = True
             self.apply_personalization()
+            display.refresh(self)
             from studio_profile import previous_document
             saved_map = previous_document(self.preferences.data.get('map'))
             if saved_map:
@@ -1719,7 +1678,7 @@ try:
             self.license_label = QtWidgets.QLabel('')
             self.license_label.setObjectName('licenseBadge')
             header_row.addWidget(self.license_label)
-            personal = QtWidgets.QPushButton('ظاهر')
+            personal = display.settings_button(self)
             self.inspector_toggle = QtWidgets.QPushButton()
             self.inspector_toggle.setObjectName('drawerToggle')
             self.inspector_toggle.setFixedSize(44,44)
@@ -1729,14 +1688,12 @@ try:
             glyph = QtGui.QPixmap(48,48)
             glyph.fill(QtCore.Qt.transparent)
             artist = QtGui.QPainter(glyph)
-            artist.setPen(QtGui.QPen(QtGui.QColor('#193f38'),4,QtCore.Qt.SolidLine,QtCore.Qt.RoundCap))
+            artist.setPen(QtGui.QPen(QtGui.QColor('#91f0dc'),4,QtCore.Qt.SolidLine,QtCore.Qt.RoundCap))
             for line in (12,24,36):
                 artist.drawLine(7,line,41,line)
             artist.end()
             self.inspector_toggle.setIcon(QtGui.QIcon(glyph))
             self.inspector_toggle.setIconSize(QtCore.QSize(24,24))
-            personal.setToolTip('تنظیم عنوان، اندازهٔ متن و رنگ‌بندی')
-            personal.clicked.connect(self.open_personalization)
             header_row.addWidget(personal)
             outer.addWidget(header)
             scroll = SmoothScrollArea()
@@ -1794,7 +1751,7 @@ try:
             self.read_fields = QtWidgets.QPushButton('خواندن ستون\u200cهای اتریبیوت')
             self.read_fields.clicked.connect(self.reload_current_fields)
             grid.addWidget(self.read_fields, 1, 1, 1, 2)
-            self.shape_info = QtWidgets.QLabel('همهٔ نقاط فایل پردازش می\u200cشوند.')
+            self.shape_info = display.DisplayLabel('همهٔ نقاط فایل پردازش می\u200cشوند.')
             self.shape_info.setWordWrap(True)
             self.shape_info.setObjectName('studioMuted')
             grid.addWidget(self.shape_info, 2, 0, 1, 3)
@@ -1810,10 +1767,10 @@ try:
                 combo = ScrollComboBox()
                 combo.setLayoutDirection(QtCore.Qt.LeftToRight)
                 self.inputs[name] = combo
-                self.sector_labels[name] = QtWidgets.QLabel(text)
+                self.sector_labels[name] = display.DisplayLabel(text)
                 grid.addWidget(self.sector_labels[name], row, 0)
                 grid.addWidget(combo, row, 1, 1, 2)
-            note = QtWidgets.QLabel('نمونه: ۳۵۰٫۵، 350:30:00 یا N45E\n۳۵۰ تا ۲۰ از شمال عبور می\u200cکند؛ شروع و پایان برابر یعنی دایرهٔ کامل.')
+            note = display.DisplayLabel('نمونه: ۳۵۰٫۵، 350:30:00 یا N45E\n۳۵۰ تا ۲۰ از شمال عبور می\u200cکند؛ شروع و پایان برابر یعنی دایرهٔ کامل.')
             note.setWordWrap(True)
             self.sector_note = note
             sector_mode.currentIndexChanged.connect(self.update_sector_controls)
@@ -1921,7 +1878,7 @@ try:
             self.inputs['output_dir'].setText(str(Path.home() / 'Documents' / 'FastViewshedResults'))
             self.merge = QtWidgets.QCheckBox('تولید coverage.shp با ادغام پوشش نقاط (زمان بیشتر)')
             grid.addWidget(self.merge, 1, 0, 1, 3)
-            description = QtWidgets.QLabel('خروجی اصلی: visible.shp، فقط محدودهٔ قابل\u200cدید\nvisibility.shp: هر سه کلاس دیدپذیری\nsectors.shp: فقط مرز تحلیل؛ برای نمایش ویوشد visible.shp را باز کنید.')
+            description = display.DisplayLabel('خروجی اصلی: visible.shp، فقط محدودهٔ قابل\u200cدید\nvisibility.shp: هر سه کلاس دیدپذیری\nsectors.shp: فقط مرز تحلیل؛ برای نمایش ویوشد visible.shp را باز کنید.')
             self.output_description = description
             description.setWordWrap(True)
             grid.addWidget(description, 2, 0, 1, 3)
@@ -2033,7 +1990,7 @@ try:
             self.image = QtWidgets.QLabel('پیش\u200cنمایش هر نقطه پس از محاسبه نمایش داده می\u200cشود.')
             self.image.setAlignment(QtCore.Qt.AlignCenter)
             self.image.setMinimumSize(300, 300)
-            self.image.setStyleSheet('background:#f3f6f8; border:1px solid #cad4df; border-radius:8px;')
+            self.image.setStyleSheet('background:#171c23; border:1px solid #455061; border-radius:8px;')
             self.preview_stack = QtWidgets.QStackedWidget()
             map_panel = QtWidgets.QWidget()
             map_layout = QtWidgets.QVBoxLayout(map_panel)
@@ -2054,8 +2011,8 @@ try:
             tools = QtWidgets.QFrame()
             tools.setObjectName('workspaceMapTools')
             tool_layout = QtWidgets.QVBoxLayout(tools)
-            tool_layout.setContentsMargins(0,0,0,0)
-            tool_layout.setSpacing(7)
+            tool_layout.setContentsMargins(5,5,5,5)
+            tool_layout.setSpacing(3)
             for title, action in (('+', lambda: self.map_view.animate_zoom(1.4)),
                                   ('−', lambda: self.map_view.animate_zoom(1/1.4)),
                                   ('تمام نقشه', self.show_world),
@@ -2089,6 +2046,7 @@ try:
             tool_layout.addWidget(self.ultra_button)
             for tool in tools.findChildren(QtWidgets.QToolButton):
                 tool.setFixedSize(40,40)
+            self.tools_toggle = display.tool_toggle(tool_layout)
             layers = QtWidgets.QToolButton()
             self.map_layers_button = layers
             layers.setText('پس‌زمینه ▾')
@@ -2134,7 +2092,7 @@ try:
             button_margin.setContentsMargins(0,18,18,0)
             button_margin.addWidget(self.inspector_toggle)
             canvas_grid.addLayout(button_margin,0,0, QtCore.Qt.AlignTop | QtCore.Qt.AlignRight)
-            self.map_source_label = QtWidgets.QLabel('نقشهٔ پیش‌فرض')
+            self.map_source_label = display.DisplayLabel('نقشهٔ پیش‌فرض')
             self.map_source_label.setObjectName('studioMuted')
             map_head_layout.insertWidget(1, self.map_source_label)
             self.country_labels_toggle = QtWidgets.QCheckBox('نام‌ها')
@@ -2145,7 +2103,7 @@ try:
             self.auto_detail.setToolTip('ناحیهٔ قابل‌مشاهده با وضوح نزدیک‌تر به دادهٔ اصلی خوانده می‌شود؛ محاسبه عوض نمی‌شود.')
             self.auto_detail.toggled.connect(self.toggle_terrain_detail)
             preview_options.addWidget(self.auto_detail)
-            self.terrain_quality = QtWidgets.QLabel('نمای کلی')
+            self.terrain_quality = display.DisplayLabel('نمای کلی')
             self.terrain_quality.setObjectName('workspaceTerrainQuality')
             map_head_layout.insertWidget(2, self.terrain_quality)
             self.country_labels_toggle.toggled.connect(self.map_view.set_labels_visible)
@@ -2156,7 +2114,7 @@ try:
             legend.setText('<span style="color:#35e1c2">■</span> قابل‌دید &nbsp;&nbsp; '
                            '<span style="color:#dc6491">■</span> پنهان &nbsp;&nbsp; '
                            '<span style="color:#a692f2">■</span> نامعلوم')
-            legend.setStyleSheet('background:#111c30;border:1px solid #596591;border-radius:7px;padding:6px;')
+            legend.setStyleSheet('background:#222a34;border:1px solid #455061;border-radius:7px;padding:6px;')
             canvas_grid.addWidget(legend, 0, 0, QtCore.Qt.AlignBottom | QtCore.Qt.AlignRight)
             def update_coverage_legend(*_):
                 legend.setVisible(self.coverage_toggle.isChecked() and self.preview_mode.currentData() == 'classes')
@@ -2170,7 +2128,7 @@ try:
             scale_box.addWidget(self.elevation_legend)
             canvas_grid.addLayout(scale_box, 0, 0, QtCore.Qt.AlignBottom | QtCore.Qt.AlignLeft)
             form_panel.setParent(canvas)
-            form_panel.setLayoutDirection(QtCore.Qt.RightToLeft)
+            form_panel.setLayoutDirection(display.direction())
             form_panel.hide()
             canvas.installEventFilter(self)
             map_layout.addWidget(canvas, 1)
@@ -2188,7 +2146,7 @@ try:
             self.view_selector.currentIndexChanged.connect(self.preview_stack.setCurrentIndex)
             preview_options.addWidget(self.view_selector, 1)
             preview_layout.addWidget(self.preview_stack, 1)
-            self.preview_note = QtWidgets.QLabel('فیروزه‌ای: قابل‌دید • بدون رنگ: سایر نواحی • خروجی: visible.shp')
+            self.preview_note = display.DisplayLabel('فیروزه‌ای: قابل‌دید • بدون رنگ: سایر نواحی • خروجی: visible.shp')
             self.preview_note.setWordWrap(True)
             self.preview_note.setObjectName('workspacePreviewNote')
             self.preview_note.hide()
@@ -2233,7 +2191,7 @@ try:
             self.progress_bar.hide()
             panel_layout.addWidget(self.studio_summary)
             self.progress_bar.valueChanged.connect(self.studio_summary.set_progress)
-            self.status = QtWidgets.QLabel('آماده')
+            self.status = display.DisplayLabel('آماده')
             self.status.setWordWrap(True)
             self.status.setObjectName('workspaceStatus')
             self.map_header.setParent(root)
@@ -2283,7 +2241,7 @@ try:
 
         def place_drawer(self):
             canvas, panel = self.map_canvas, self.form_panel
-            width = max(panel.minimumSizeHint().width(), min(446, max(400, canvas.width()//3)))
+            width = max(panel.minimumSizeHint().width(), min(484, max(412, canvas.width()//3)))
             panel.resize(width, max(220,canvas.height()-87))
             edge = canvas.width()-width-18 if self.inspector_toggle.isChecked() else canvas.width()+2
             panel.move(edge,70)
@@ -2297,6 +2255,10 @@ try:
             panel.move(start)
             panel.show()
             panel.raise_()
+            if os.environ.get('FAST_VIEWSHED_REDUCE_MOTION') == '1':
+                panel.move(end)
+                self.drawer_finished()
+                return
             self.drawer_slide.setStartValue(start)
             self.drawer_slide.setEndValue(end)
             self.drawer_slide.start()
@@ -2363,11 +2325,12 @@ try:
             self.workspace_groups.idClicked.connect(self.tabs.setCurrentIndex)
             self.tabs.currentChanged.connect(lambda index: self.workspace_buttons[index].setChecked(True))
 
-        def apply_personalization(self):
+        def refresh_display_style(self):
             ui = self.preferences.ui
             title = ui['title']
             caption = 'Fast Viewshed' if title.startswith('دیدپذیری قطاعی — ورودی و خروجی Shapefile') else title
-            self.setStyleSheet(self.base_style + f"\nQWidget {{font-size:{ui['font_size']}px;}}\n" + studio_run_style(ui['accent']))
+            accent = "#08796e" if ui["accent"] == "#20b8d6" else ui["accent"]
+            self.setStyleSheet(display.theme(self.base_style) + f"\nQWidget {{font-size:{ui['font_size']}px;}}\n" + studio_run_style(accent))
             # Calculate elision after applying the saved font, including the
             # very first launch. Leave room for the heading's styled margins.
             from html import escape
@@ -2377,8 +2340,10 @@ try:
             self.heading.setAccessibleName(caption)
             detail = f'{APP_NAME} · {APP_VERSION}' if caption == 'Fast Viewshed' else caption
             self.heading.setToolTip('<span>' + escape(detail) + '</span>')
-            self.map_view.apply_map_style(ui)
-            self.image.setStyleSheet('background:#0b1c2c;border:1px solid #375d76;border-radius:8px;')
+
+        def apply_personalization(self):
+            self.refresh_display_style()
+            self.map_view.apply_map_style(self.preferences.ui)
 
         def initialize_administrator(self):
             if self.preferences.configured:
@@ -2420,7 +2385,7 @@ try:
                 self.apply_personalization()
 
         def choose_background_map(self):
-            name, _ = QtWidgets.QFileDialog.getOpenFileName(self, 'نقشهٔ آفلاین دلخواه', '',
+            name, _ = QtWidgets.QFileDialog.getOpenFileName(self, display.label('نقشهٔ آفلاین دلخواه'), '',
                 'Maps (*.shp *.geojson *.json *.gpkg *.kml *.tif *.tiff);;Vector maps (*.shp *.geojson *.gpkg *.kml);;GeoTIFF (*.tif *.tiff)')
             if not name:
                 return
@@ -2461,7 +2426,7 @@ try:
 
         def choose_relief_map(self):
             home = self.inputs['dem'].text().strip() or str(Path.home())
-            name, _ = QtWidgets.QFileDialog.getOpenFileName(self, 'انتخاب GeoTIFF ارتفاعی برای نمای برجسته',
+            name, _ = QtWidgets.QFileDialog.getOpenFileName(self, display.label('انتخاب GeoTIFF ارتفاعی برای نمای برجسته'),
                                                            home, 'GeoTIFF (*.tif *.tiff)')
             if name:
                 self.import_relief(name)
@@ -2824,7 +2789,7 @@ try:
 
         def choose_shape(self, *, append=False):
             paths, _ = QtWidgets.QFileDialog.getOpenFileNames(
-                self, 'انتخاب یک یا چند فایل نقاط', '',
+                self, display.label('انتخاب یک یا چند فایل نقاط'), '',
                 'Point files (*.shp *.geojson *.json);;Shapefile (*.shp);;GeoJSON (*.geojson *.json)')
             if paths:
                 self.set_sources(self.selected_paths() + paths if append else paths)
@@ -2912,7 +2877,7 @@ try:
                     self.import_relief(name)
 
         def choose_output(self):
-            name = QtWidgets.QFileDialog.getExistingDirectory(self, 'پوشهٔ خروجی')
+            name = QtWidgets.QFileDialog.getExistingDirectory(self, display.label('پوشهٔ خروجی'))
             if name:
                 self.inputs['output_dir'].setText(name)
                 self.workflow.changed('output_dir')
@@ -3189,7 +3154,7 @@ try:
                 self.workflow.record('open_result')
 
         def save_log(self):
-            name, _ = QtWidgets.QFileDialog.getSaveFileName(self, 'ذخیرهٔ گزارش', 'viewshed_log.txt', 'Text (*.txt)')
+            name, _ = QtWidgets.QFileDialog.getSaveFileName(self, display.label('ذخیرهٔ گزارش'), 'viewshed_log.txt', 'Text (*.txt)')
             if name:
                 try:
                     Path(name).write_text(self.log.toPlainText(), encoding='utf-8')
@@ -3223,7 +3188,7 @@ try:
         app.setApplicationName(APP_NAME)
         app.setApplicationDisplayName(APP_NAME)
         app.setApplicationVersion(APP_VERSION)
-        app.setFont(QtGui.QFont('Segoe UI', 10))
+        display.initialize()
         icon = application_asset('aircraft.ico')
         if icon:
             app.setWindowIcon(QtGui.QIcon(str(icon)))
@@ -3266,8 +3231,7 @@ try:
 
         def reveal_window():
             try:
-                window.show()
-                splash.finish(window)
+                display.reveal(window, splash)
             except Exception as exc:
                 splash.fail()
                 splash.close()

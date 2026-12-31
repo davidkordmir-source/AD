@@ -12,13 +12,45 @@ using System.Threading;
 
 [assembly: AssemblyTitle("Fast Viewshed Studio Ultra")]
 [assembly: AssemblyProduct("Fast Viewshed Studio Ultra")]
-[assembly: AssemblyVersion("3.7.2.0")]
-[assembly: AssemblyFileVersion("3.7.2.0")]
+[assembly: AssemblyVersion("3.7.3.0")]
+[assembly: AssemblyFileVersion("3.7.3.0")]
 
 namespace Studio {
+    // This one local display setting is shared by the owner tools, setup and Qt.
+    // No key, activation store, project file or registry data is involved.
+    internal static class DisplayLanguage {
+        static readonly string Folder = Path.Combine(Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData), "FastViewshedStudio", "Display");
+        static readonly string Preference = Path.Combine(Folder, "language.txt");
+        internal static bool English { get; private set; }
+        static DisplayLanguage() {
+            try {
+                Product.LocalOnly(Preference);
+                if (File.Exists(Preference) && !Product.Reparse(Preference))
+                    English = Product.Utf8.GetString(Product.ReadSmall(Preference, 16)).Trim('\uFEFF','\n','\r',' ')=="en";
+            } catch (Exception) { English=false; }
+        }
+        internal static string Pick(string fa, string en) { return English ? en : fa; }
+        internal static bool Select(bool english) {
+            string temp=Path.Combine(Folder, "display-"+Guid.NewGuid().ToString("N")+".tmp");
+            try {
+                Product.LocalOnly(Preference);
+                Directory.CreateDirectory(Folder);
+                Product.LocalOnly(Preference);
+                Product.WriteNew(temp, Product.Utf8.GetBytes(english?"en":"fa"));
+                if(File.Exists(Preference)) {
+                    if(Product.Reparse(Preference))return false;
+                    File.Replace(temp,Preference,null);
+                } else File.Move(temp,Preference);
+                English=english;
+                return true;
+            } catch(Exception) { return false; }
+            finally { try { if(File.Exists(temp))File.Delete(temp); } catch(Exception) {} }
+        }
+    }
     internal static class Product {
         public const string Name = "Fast Viewshed Studio Ultra";
-        public const string Version = "3.7.2";
+        public const string Version = "3.7.3";
         public const string HomeName = "FVSStudio";
         public const string AppId = "FastViewshed.Studio.Ultra";
         public const string SetupName = "FastViewshed-Setup.exe";
@@ -272,7 +304,7 @@ namespace Studio {
             Product.WriteNew(Path.Combine(folder, Product.StampFile), Product.Utf8.GetBytes(Product.Stamp));
         }
         static void Validate(string path) {
-            Product.Check(Owned(path), "The existing folder is not a managed 3.7.2 installation. No files replaced.");
+            Product.Check(Owned(path), "The existing folder is not a managed Fast Viewshed installation. No files replaced.");
             Product.NoLinks(path);
         }
         public string NewStage() {

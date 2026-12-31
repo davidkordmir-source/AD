@@ -1,4 +1,4 @@
-name: Validate 3.7.5 floating startup, themes, motion, offline kit and installation
+name: Publish verified 3.7.5 owner kit
 on:
   push:
     branches: ['qa/fast-viewshed-3.7.5']
@@ -7,13 +7,12 @@ jobs:
   test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == 'd01479874f4c8ca808c94995fb994ec50763286a' &&
+      github.event.before == 'a488dda97a7af4b8e1256a1526ff77c763ac330e' &&
       github.event.forced == false
-    strategy:
-      fail-fast: false
-      matrix:
-        scenario: ["clean","374","issuer","custom","pair","370","371"]
-    runs-on: ${{ (matrix.scenario == '371' || matrix.scenario == 'issuer' || matrix.scenario == 'custom') && 'windows-2025' || 'windows-2022' }}
+    permissions:
+      contents: write
+      actions: read
+    runs-on: windows-2022
     timeout-minutes: 52
     defaults:
       run:
@@ -26,7 +25,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if ($env:HOSTED -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or ![Environment]::Is64BitProcess) { throw 'Disposable hosted x64 Windows required.' }
           & git -c core.autocrlf=false init --quiet source
-          $pinned = $env:GITHUB_SHA
+          $pinned = '8332b7517a1be58b078b03d9300eeaa41506f39e'
           & git -C source fetch --quiet --no-tags --depth=1 https://github.com/davidkordmir-source/AD.git $pinned
           if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
           & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
@@ -48,16 +47,6 @@ jobs:
           if ($LASTEXITCODE) { throw 'Unexpected application changes.' }
           & python -IB .\source\tools\index.py
           if ($LASTEXITCODE) { throw 'Inventory mismatch.' }
-          if ('${{ matrix.scenario }}' -notin @('issuer','374')) {
-            $url = 'https://github.com/davidkordmir-source/AD/releases/download/v3.7.1-rc.1/FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip'
-            $zip = Join-Path $env:GITHUB_WORKSPACE 'public.zip'
-            & curl.exe --silent --fail --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --output $zip $url
-            if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $zip).Length -ne 575055563) { throw 'Incomplete public download.' }
-            if ((Get-FileHash -LiteralPath $zip).Hash -ne '0c1457f375b2793383ffff70f9708fabee79a855e1acaa4341b75ae3c83ec997') { throw 'Wrong reference kit.' }
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            [IO.Compression.ZipFile]::ExtractToDirectory($zip,$env:GITHUB_WORKSPACE)
-            [IO.File]::Delete($zip)
-          }
       - name: Reproduce the exact distribution with verified developer tools
         run: |
           $ErrorActionPreference = 'Stop'
@@ -70,54 +59,43 @@ jobs:
           & python -IB .\source\tools\release.py --verify $zip --cache .\cache
           if ($LASTEXITCODE) { throw 'Rebuild did not match.' }
           Write-Output 'FVS-DIST c2c1f0a64781775fd4b2f8ad0d1e508b4986fc142f2043abad6551c162c228f6'
-      - name: Exercise public owner and customer entry points with disposable fixtures
+      - name: Publish only the exact tested archive on a new release tag
+        shell: bash
         env:
-          HOSTED: ${{ runner.environment }}
-          SCENARIO: ${{ matrix.scenario }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: davidkordmir-source/AD
+          SOURCE: 8332b7517a1be58b078b03d9300eeaa41506f39e
+          KIT: FastViewshed-Studio-Ultra-3.7.5-Windows-x64.zip
+          TAG: v3.7.5
+          DIGEST: c2c1f0a64781775fd4b2f8ad0d1e508b4986fc142f2043abad6551c162c228f6
+          RUN: '52925394561'
         run: |
-          $ErrorActionPreference = 'Stop'
-          $env:PIP_NO_INDEX='1'
-          $env:PIP_DISABLE_PIP_VERSION_CHECK='1'
-          $env:PROJ_NETWORK='OFF'
-          $zip = (Resolve-Path '.\first\FastViewshed-Studio-Ultra-3.7.5-Windows-x64.zip').ProviderPath
-          $old = (Resolve-Path .\FVS-Studio).ProviderPath
-          if ($env:SCENARIO -in @('issuer','374')) {
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $env:GITHUB_WORKSPACE 'New'))
-            $new = (Resolve-Path .\New\FVS-Studio).ProviderPath
-            if ($env:SCENARIO -eq 'issuer') {
-              & .\source\qa\windows\Test-Issuer.ps1 -OldKit $old -NewKit $new
-            } else {
-              & .\source\qa\windows\Upgrade372.ps1 -OldKit $old -NewKit $new
-            }
-          } elseif ($env:SCENARIO -eq 'custom') {
-            if ([IO.Path]::GetPathRoot($env:GITHUB_WORKSPACE) -ine 'D:\' -or $env:SystemDrive -ieq 'D:' -or [IO.DriveInfo]::new('D:\').DriveType -ne [IO.DriveType]::Fixed) { throw 'Need a non-system fixed D disk in the disposable Windows guest.' }
-            Write-Output 'PASS workspace on fixed non-system D disk in a GitHub-hosted Windows VM'
-            . .\source\qa\windows\Run-Hosted.ps1 -Scenario $env:SCENARIO -KitZip $zip -Baseline (Resolve-Path '.\FVS-3.7.1-Offline').ProviderPath -Original374 $old
-            $onDisk = @(Get-OutputSetups)
-            if ($onDisk.Count -ne 1 -or $kit.Length -ne 120 -or $kit -notlike 'D:\*' -or $arguments.CustomParent -notlike 'D:\*' -or !$result.non_latin_path) { throw 'Expected distinct hosted D paths.' }
-            $directSetup = $onDisk[0].FullName
-            Assert-Setup $directSetup
-            Assert-EntryWindow $directSetup 'setup'
-            Write-Output 'PASS direct launch of Setup.exe in the deep D drive Output with a foreign CWD, responsive UI and cancel'
-            Write-Output 'PASS extraction and separate installation on fixed D in the Windows guest'
-          } else {
-            & .\source\qa\windows\Run-Hosted.ps1 -Scenario $env:SCENARIO -KitZip $zip -Baseline (Resolve-Path '.\FVS-3.7.1-Offline').ProviderPath -Original374 $old
-          }
-      - name: Keep synthetic interface images and non-identifying result flags
-        if: always() && runner.environment == 'github-hosted'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: windows-${{ matrix.scenario }}-evidence
-          path: |
-            QA-*/Evidence.json
-            QA-issuer/Views/Issuer-*.png
-            QA-clean/Views/Owner/*.png
-            QA-clean/Views/Wizard/*.png
-            QA-clean/Views/Opening/*.png
-            QA-clean/Views/Themes/*.png
-            QA-clean/Views/Pan/*.png
-            QA-clean/Views/Account-*/*.png
-            QA-clean/Views/Samples/*-100.png
-          if-no-files-found: warn
-          retention-days: 45
+          set -euo pipefail
+          test "$(gh api "repos/$REPO/git/matching-refs/tags/$TAG" --jq length)" = 0
+          test "$(gh api "repos/$REPO/git/ref/heads/source/fast-viewshed-3.7.5" --jq .object.sha)" = "$SOURCE"
+          test "$(gh api "repos/$REPO/git/ref/heads/qa/fast-viewshed-3.7.5" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$REPO/actions/runs/$RUN" --jq '.head_sha+" "+.conclusion')" = "a488dda97a7af4b8e1256a1526ff77c763ac330e success"
+          test "$(sha256sum "first/$KIT" | cut -d' ' -f1)" = "$DIGEST"
+          cat > notes.md <<'RELEASE_NOTE'
+          ## Fast Viewshed Studio Ultra · ۳٫۷٫۵
+          
+          **کیت کامل آفلاین مالک برای Windows x64**
+          
+          ZIP پیوست را کامل استخراج کنید. از داخل پوشهٔ FVS-Studio فایل `Build.exe` را اجرا کنید. Source و Dependencies باید کنار آن بمانند. برای مشتریان قبلی همان هویت صادرکننده را در حساب ویندوز اصلی انتخاب کنید. برای ساخت خروجی مشتری به لایسنس مشتری نیازی نیست. فقط نصب‌کننده و هش آن را تحویل دهید و فایل مجوز هر دستگاه را خصوصی ارسال کنید.
+          
+          - کارت آغاز شناور، سایهٔ نرم و محوشدن تدریجی بعد از رسم پنجرهٔ اصلی. «استودیوی آغاز» سه سبک و هماهنگی اختیاری با رنگ لوگوی محلی دارد.
+          - از تنظیمات شدت حرکت را بین خاموش، ملایم، متعادل و قوی انتخاب کنید. برای توقف کلیک کنید یا چرخ ماوس را بچرخانید.
+          - چهار تم آماده، یک تم نام‌دار با تنظیم رنگ، گرادیان و شفافیت، پنل شیشه‌ای، نوار شناور و حالت کم‌مصرف اضافه شده‌اند.
+          - برای نمای سینمایی از Ctrl+Shift+Space و برای بازگشت از Esc استفاده کنید. نوار شناور را می‌توانید از تنظیمات خاموش کنید.
+          
+          آزمون‌ها در ویندوز موقت با ورودی ساختگی اجرا شدند. فریم‌ها خروجی پنجرهٔ Qt روی زمینهٔ آزمایشی‌اند. عملکرد ترکیب‌گر دسکتاپ و نمایشگر فیزیکی Windows 10/11 و فعال‌سازی با مجوز واقعی بررسی نشده است. کیت امضای Authenticode ندارد. حداکثر طول مقصد نصب با FVSStudio برابر ۵۴ نویسه است. این محدودیت به محل استخراج ZIP مربوط نمی‌شود.
+          
+          **English**
+          
+          Extract the attached full offline kit and open `FVS-Studio/Build.exe`. The GitHub source archive alone omits the bundled dependencies. Use your existing issuer on its original account for compatibility. This version adds a floating startup card, three startup styles, four glide levels, four interface themes and a named custom design, glass panels, an optional floating dock and cinematic view. Press Esc to restore the prior layout. All verification used synthetic fixtures on isolated Windows runners.
+          
+          [سورس کامل](https://github.com/davidkordmir-source/AD/tree/8332b7517a1be58b078b03d9300eeaa41506f39e) · [راهنما](https://github.com/davidkordmir-source/AD/blob/8332b7517a1be58b078b03d9300eeaa41506f39e/docs/BUILD_FA.md) · [تصاویر و توالی حرکت](https://github.com/davidkordmir-source/AD/tree/main/docs/3.7.5) · [آزمون‌ها](https://github.com/davidkordmir-source/AD/actions/runs/52925394561)
+          
+          SHA-256 `c2c1f0a64781775fd4b2f8ad0d1e508b4986fc142f2043abad6551c162c228f6`
+          RELEASE_NOTE
+          gh release create "$TAG" "first/$KIT" --repo "$REPO" --target "$SOURCE" --latest --title 'Fast Viewshed Studio Ultra 3.7.5 · Windows x64' --notes-file notes.md

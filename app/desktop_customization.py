@@ -374,17 +374,19 @@ class PersonalizationDialog(QtWidgets.QDialog):
         super().__init__(parent)
         self.preferences = preferences
         from professional_ui import STYLE
+        import studio_language as display
+        display.initialize()
         self.setWindowTitle('ظاهر برنامه  •  Fast Viewshed Studio Ultra')
-        self.setLayoutDirection(QtCore.Qt.RightToLeft)
-        self.setStyleSheet(STYLE + '''
-            QDialog {background:#0b1929}
+        self.setLayoutDirection(display.direction())
+        self.setStyleSheet(display.theme(STYLE + '''
+            QDialog {background:#171c23}
             QDialog QLabel {color:#dbecf4}
             QDialog QLineEdit, QDialog QSpinBox, QDialog QPushButton {padding:4px 9px;min-height:23px}
-            QScrollArea, QWidget#appearanceFields {background:#0b1929; border:0}
-            QDialog QPushButton#apply {background:#83e0cf;color:#092133;border:1px solid #94ebdc;font-weight:600}
-            QDialog QPushButton#apply:hover {background:#abf6e7}
+            QScrollArea, QWidget#appearanceFields {background:#171c23; border:0}
+            QDialog QPushButton#apply {background:#08796e;color:#ffffff;border:1px solid #94ebdc;font-weight:600}
+            QDialog QPushButton#apply:hover {background:#086c64}
             QDialog QPushButton:focus {border:2px solid #f6be67}
-        ''')
+        '''))
         screen = self.screen().availableGeometry()
         self.resize(min(568, screen.width()-28), min(540, screen.height()-72))
         panel = QtWidgets.QVBoxLayout(self)
@@ -467,6 +469,7 @@ class PersonalizationDialog(QtWidgets.QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         panel.addWidget(buttons)
+        display.localize(self)
 
     def choose_color(self, key):
         color = QtWidgets.QColorDialog.getColor(QtGui.QColor(self.colors[key].text()), self)
@@ -477,7 +480,8 @@ class PersonalizationDialog(QtWidgets.QDialog):
     def choose_logo(self):
         if self.preferences.logo_locked:
             return
-        name, _ = QtWidgets.QFileDialog.getOpenFileName(self, 'لوگوی اختصاصی', '', 'Images (*.png *.jpg *.jpeg *.bmp *.ico)')
+        from studio_language import label
+        name, _ = QtWidgets.QFileDialog.getOpenFileName(self, label('لوگوی اختصاصی'), '', 'Images (*.png *.jpg *.jpeg *.bmp *.ico)')
         if name:
             if QtGui.QImage(name).isNull():
                 QtWidgets.QMessageBox.warning(self, 'لوگو', 'این تصویر قابل‌خواندن نیست.')

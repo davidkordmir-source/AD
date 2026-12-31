@@ -30,6 +30,10 @@ app/app_resources.py
 app/desktop_customization.py
 app/desktop_workflow.py
 app/device_identity.py
+app/fonts/Inter-OFL.txt
+app/fonts/Inter.ttf
+app/fonts/Vazirmatn-OFL.txt
+app/fonts/Vazirmatn.ttf
 app/license_clock.py
 app/license_dialog.py
 app/licensing.py
@@ -37,6 +41,7 @@ app/professional_ui.py
 app/sample_spacing.py
 app/scripts/install_offline.ps1
 app/scripts/verify_runtime.py
+app/studio_language.py
 app/studio_profile.py
 app/studio_splash.py
 app/verify_package.py
@@ -50,6 +55,7 @@ packaging/offline/Build_Offline.bat
 packaging/offline/IssuerVault.cs
 packaging/offline/IssuerView.cs
 packaging/offline/Offline.cs
+packaging/offline/Opening.en.b64
 packaging/offline/OwnerWindow.cs
 packaging/offline/Startup.png.b64
 packaging/windows/Branding.cs
@@ -99,7 +105,12 @@ def record(name):
     if not path.is_file() or path.resolve() != path or not path.is_relative_to(ROOT):
         raise ValueError('Missing or linked public source: ' + name)
     raw = path.read_bytes()
-    raw.decode('utf-8')
+    fonts = {'app/fonts/Vazirmatn.ttf': '696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca', 'app/fonts/Inter.ttf': '29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031'}
+    if name in fonts:
+        if hashlib.sha256(raw).hexdigest() != fonts[name]:
+            raise ValueError('Unexpected distribution font')
+    else:
+        raw.decode('utf-8')
     return {'sha256': hashlib.sha256(raw).hexdigest(), 'size': len(raw)}
 
 

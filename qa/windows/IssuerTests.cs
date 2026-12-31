@@ -39,7 +39,7 @@ static class IssuerTests {
                     Assert(ok.Enabled==consent,"consent");
                     seen=true;
                     (consent?ok:Btn(child,"cancel")).PerformClick();
-                } finally {if(child.Visible)child.Close();}
+                } finally {if(child.Visible && child.DialogResult==DialogResult.None)child.Close();}
             };
             watch.Start();Btn(f,action).PerformClick();watch.Stop();
         }
@@ -70,7 +70,7 @@ static class IssuerTests {
         }
         using(var image=new Bitmap(f.Width,f.Height)) {
             f.DrawToBitmap(image,new Rectangle(0,0,image.Width,image.Height));
-            image.Save(Path.Combine(art,"Issuer-"+dpi+".png"),ImageFormat.Png);
+            image.Save(Path.Combine(art,"Issuer-"+(Btn(f,"close").Text=="Back"?"en-":"fa-")+dpi+".png"),ImageFormat.Png);
         }
     }
     static string PathAt(string name){return Path.Combine(root,name);}
@@ -105,6 +105,14 @@ static class IssuerTests {
         });
         Assert(Get<byte[]>(parent,"verifier").SequenceEqual(File.ReadAllBytes(Id(home))),"public-transfer");
         Pass("issuer entry, four UI scales, cancel, explicit creation, DPAPI CurrentUser, public-only refusal and no rotation");
+        phase="bilingual";
+        Btn(parent,"language").PerformClick();
+        Assert(Btn(parent,"help").Text=="Identity and license issuer" && Btn(parent,"help").RightToLeft==RightToLeft.No,"english-owner");
+        WithIssuer(parent,delegate(Form v) {
+            Assert(Get<TextBox>(v,"customer").RightToLeft==RightToLeft.No && Btn(v,"send").Enabled,"english-issuer");
+            foreach(int dpi in new[]{120,144,192,96})Capture(v,dpi);
+        });
+        Pass("English issuer, selected original identity retained, four scales");
         phase="build-click";
         Call(parent,"SelectImage",PathAt("demo.png"));
         var button=Btn(parent,"start");
@@ -169,7 +177,12 @@ static class IssuerTests {
         Assert(!Btn(v,"issue").Enabled && inputName.Text=="" && save.Text=="","clear-selection");
     }
     static void Exercise(Form parent) {
+        Assert(Btn(parent,"start").Text=="Build installer","language-after-restart");
         foreach(string label in new[]{"Old","New"}) {
+            if(label=="New"){
+                Btn(parent,"language").PerformClick();
+                Assert(Btn(parent,"start").RightToLeft==RightToLeft.Yes,"persian-owner");
+            }
             phase="unlock-"+label;
             WithIssuer(parent,delegate(Form v) {
                 if(label=="Old") {

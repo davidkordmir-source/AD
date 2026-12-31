@@ -85,7 +85,7 @@ def check():
         seen.add(name.casefold())
         match(file, ref)
     app = {n[4:]: ref for n, ref in files.items() if n.startswith("app/")}
-    need(len(app) == 24 and "assets/admin_default.json" not in app, "Unexpected program inventory")
+    need(len(app) == 29 and "assets/admin_default.json" not in app, "Unexpected program inventory")
     info = read(ROOT / "app/BUILD.json")
     need(info["version"] == VERSION and info["base"] == BASE and info["licensing_required"] is True
          and info["startup"] == "studio-3.7.3", "Wrong application metadata")
@@ -257,10 +257,10 @@ def prepare(out, dependency, app, dep):
     inventory = {**app, **dep["files"]}
     for f in (icon, png):
         inventory["assets/" + f.name] = {"size": f.stat().st_size, "sha256": filehash(f)}
-    need(len(inventory) == 142, "Duplicate or missing package input")
+    need(len(inventory) == 147, "Duplicate or missing package input")
     body = make_archive(out, inventory)
     write(out / "inventory.json", {"version": VERSION, "files": inventory, "payload_sha256": filehash(body)})
-    print("PASS 142 verified public payload files. This stage contains no issuer resources.")
+    print("PASS 147 verified public payload files. This stage contains no issuer resources.")
     return out
 
 

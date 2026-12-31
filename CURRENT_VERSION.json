@@ -39,5 +39,18 @@
   "max_days": 36500,
   "unlimited": true,
   "owner_identity_creation": "explicit approval only, no automatic replacement",
-  "test_evidence": "https://github.com/davidkordmir-source/AD/blob/main/CURRENT_VERSION.json"
+  "test_evidence": "https://github.com/davidkordmir-source/AD/blob/main/CURRENT_VERSION.json",
+  "ui_languages": [
+    "fa",
+    "en"
+  ],
+  "local_font_picker": true,
+  "embedded_typefaces": [
+    "Vazirmatn",
+    "Inter"
+  ],
+  "font_license": "SIL OFL 1.1",
+  "startup_window": "maximized, restorable",
+  "language_preference": "local Windows account",
+  "startup_art": "brief, reduced motion aware, custom logo only on startup"
 }

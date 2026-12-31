@@ -18,3 +18,12 @@
 ## ابزار ساخت بستهٔ عمومی
 
 برای تولید `Build.exe` توسعه‌دهنده از Microsoft.Net.Compilers.Toolset 4.8.0 و Microsoft.NETFramework.ReferenceAssemblies.net472 1.0.3 تنها در محیط ساخت استفاده می‌کند. [اسکریپت ابزار](../tools/builder.py) منبع NuGet، طول و SHA-256 آن‌ها را ثبت کرده است. فایل‌های NuGet و ابزار توسعه در ZIP عمومی همراه نشده‌اند. صاحب نرم‌افزار برای ساخت نصب‌کننده از کامپایلر ‎.NET Framework خود ویندوز استفاده می‌کند.
+
+## قلم‌های همراه
+
+دو قلم متغیر از [مخزن Google Fonts در بازبینی ثابت](https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl) بدون تغییر محتوای فایل برداشته شده‌اند. هر دو تحت SIL Open Font License 1.1 هستند. نام‌های فایل مقصد کوتاه شده‌اند. فایل قلم و متن کامل مجوز آن هم در سورس و هم در پوشهٔ `fonts` نصب قرار دارند. این دو فقط در فرایند برنامه بارگذاری می‌شوند و در ویندوز نصب سراسری ندارند. هیچ قلم اختصاصی ویندوز توزیع نمی‌شود.
+
+| قلم و منبع | مجوز و حق‌نشر | SHA-256 فایل TTF |
+|---|---|---|
+| [Vazirmatn](https://github.com/google/fonts/blob/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/vazirmatn/Vazirmatn%5Bwght%5D.ttf) | [Vazirmatn Project Authors](../app/fonts/Vazirmatn-OFL.txt) | `696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca` |
+| [Inter](https://github.com/google/fonts/blob/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf) | [Inter Project Authors](../app/fonts/Inter-OFL.txt) | `29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031` |

@@ -17,8 +17,11 @@ namespace Studio {
             try { if(!SetProcessDpiAwarenessContext(new IntPtr(-4)))SetProcessDPIAware(); }
             catch(EntryPointNotFoundException) {SetProcessDPIAware();}
         }
-        internal static readonly Color Ink=Color.FromArgb(10,36,56), Sea=Color.FromArgb(0,108,103),
-            Muted=Color.FromArgb(66,89,107), Mist=Color.FromArgb(242,247,249), Error=Color.FromArgb(157,51,33);
+        internal static readonly Color Ink=Color.FromArgb(243,246,250), Sea=Color.FromArgb(8,121,110),
+            Muted=Color.FromArgb(183,198,214), Mist=Color.FromArgb(23,28,35), Error=Color.FromArgb(255,170,152),
+            Card=Color.FromArgb(34,42,52), Accent=Color.FromArgb(100,224,195), Edge=Color.FromArgb(74,95,111);
+        static RightToLeft Direction { get { return DisplayLanguage.English?RightToLeft.No:RightToLeft.Yes; } }
+        readonly Button language=new Button();
         const int W=966,H=616;
         float scale=1;
         byte[] verifier, logo, original;
@@ -32,7 +35,8 @@ namespace Studio {
             start=new Button(),open=new Button(),help=new Button();
         readonly ProgressBar progress=new ProgressBar();
         readonly ToolTip hints=new ToolTip();
-        readonly Bitmap background, brand;
+        Bitmap background;
+        readonly Bitmap brand;
         internal static RectangleF BoundsFor(Size image, Size canvas) {
             float ratio=Math.Min(364f/image.Width,206f/image.Height);
             float w=image.Width*ratio,h=image.Height*ratio,x=canvas.Width/820f,y=canvas.Height/456f;
@@ -62,34 +66,33 @@ namespace Studio {
         internal OwnerWindow() {
             AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.FixedSingle;
             MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
-            Text=Product.Name+"   •   کیت آفلاین مالک";AccessibleName=Text;
             Icon=Icon.ExtractAssociatedIcon(typeof(OwnerWindow).Assembly.Location);
             BackColor=Mist;DoubleBuffered=true;KeyPreview=true;
-            background=Picture("Opening");brand=Picture("ProductMark");
+            background=Picture(DisplayLanguage.English?"English":"Opening");brand=Picture("ProductMark");
             Add(name,"Fast Viewshed",Color.White,false);
             Add(sub,"STUDIO ULTRA     /     "+Product.Version,Color.FromArgb(129,230,214),false);
-            Add(title,"کیت آفلاین مالک",Color.White,true);
-            Add(info,"ساخت نصب‌کننده   •   صدور لایسنس",Color.FromArgb(174,216,226),true);
-            Add(about,"پیش‌نمایش صفحهٔ آغاز",Ink,true);
-            Add(first,"۱   صادرکنندهٔ لایسنس",Ink,true);
-            Add(second,"۲   لوگوی صفحهٔ آغاز",Ink,true);
-            Add(keyStatus,"برای صدور یا ایجاد هویت، دکمهٔ زیر را بزنید.",Muted,true);
-            Add(imageStatus,"لوگو فقط هنگام بارگذاری نمایش داده می‌شود.",Muted,true);
-            Add(state,"برای شروع «مدیریت هویت و صدور لایسنس» را باز کنید.",Muted,true);
+            Add(title,"",Color.White,true);
+            Add(info,"",Color.FromArgb(174,216,226),true);
+            Add(about,"",Ink,true);
+            Add(first,"",Ink,true);
+            Add(second,"",Ink,true);
+            Add(keyStatus,"",Muted,true);
+            Add(imageStatus,"",Muted,true);
+            Add(state,"",Muted,true);
             display.SizeMode=PictureBoxSizeMode.Zoom;display.AccessibleName=about.Text;
-            display.BackColor=Ink;display.TabStop=false;Controls.Add(display);
-            Button(choose,"فقط ساخت با فایل عمومی یا EXE قبلی",6,false);
-            Button(pick,"انتخاب PNG",1,false);
-            Button(use,"تصویر راه‌انداز",2,false);use.Enabled=false;
-            Button(view,"نمایش در اندازهٔ کامل",3,false);
-            Button(start,"ساخت خروجی",4,true);start.Enabled=false;
-            Button(open,"پوشهٔ خروجی",5,false);open.Enabled=Directory.Exists(Offline.Out);
-            Button(help,"مدیریت هویت و صدور لایسنس",0,true);
+            display.BackColor=Card;display.TabStop=false;Controls.Add(display);
+            Button(choose,"",6,false);
+            Button(pick,"",1,false);
+            Button(use,"",2,false);use.Enabled=false;
+            Button(view,"",3,false);
+            Button(start,"",4,true);start.Enabled=false;
+            Button(open,"",5,false);open.Enabled=Directory.Exists(Offline.Out);
+            Button(help,"",0,true);
             hints.SetToolTip(choose,"public_key.json  /  FastViewshed.exe");
-            hints.SetToolTip(use,"استفاده از لوگوی موجود در راه‌انداز اصلی انتخاب‌شده");
-            hints.SetToolTip(pick,"فقط PNG • حاشیهٔ کاملاً شفاف خودکار حذف می‌شود");
-            progress.AccessibleName="درصد پیشرفت ساخت";progress.TabStop=false;
-            progress.RightToLeft=RightToLeft.Yes;progress.RightToLeftLayout=true;
+            progress.RightToLeft=Direction;progress.RightToLeftLayout=!DisplayLanguage.English;
+            Button(language,"",7,false);
+            language.AccessibleDescription="زبان / Language";
+            language.Click+=delegate{SwitchLanguage();};
             Controls.Add(progress);
             choose.Click+=delegate{Pick(true);};pick.Click+=delegate{Pick(false);};
             use.Click+=delegate{if(original!=null)ShowImage(original);};
@@ -97,23 +100,69 @@ namespace Studio {
             open.Click+=delegate{OpenFolder();};
             help.Click+=delegate{OpenIssuer();};
             FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy)e.Cancel=true;};
+            ApplyLanguage();
             AcceptButton=start;
             using(var g=CreateGraphics())Fit(g.DpiX,Screen.FromControl(this).WorkingArea);
+        }
+        void ApplyLanguage() {
+            title.Text=title.AccessibleName=DisplayLanguage.Pick("کیت آفلاین مالک","Offline owner kit");
+            info.Text=info.AccessibleName=DisplayLanguage.Pick("ساخت نصب‌کننده   •   صدور لایسنس","Build installers   •   Issue licenses");
+            about.Text=about.AccessibleName=DisplayLanguage.Pick("پیش‌نمایش صفحهٔ آغاز","Startup preview");
+            first.Text=first.AccessibleName=DisplayLanguage.Pick("۱   صادرکنندهٔ لایسنس","1   License issuer");
+            second.Text=second.AccessibleName=DisplayLanguage.Pick("۲   لوگوی صفحهٔ آغاز","2   Startup logo");
+            keyStatus.Text=keyStatus.AccessibleName=DisplayLanguage.Pick("برای صدور یا ایجاد هویت، دکمهٔ زیر را بزنید.","Open the issuer below to manage your identity.");
+            imageStatus.Text=imageStatus.AccessibleName=DisplayLanguage.Pick("لوگو فقط هنگام بارگذاری نمایش داده می‌شود.","Your logo only appears while the app loads.");
+            state.Text=state.AccessibleName=DisplayLanguage.Pick("برای شروع «مدیریت هویت و صدور لایسنس» را باز کنید.","Start with “Identity and license issuer”.");
+            choose.Text=choose.AccessibleName=DisplayLanguage.Pick("فقط ساخت با فایل عمومی یا EXE قبلی","Build only with public key or EXE");
+            pick.Text=pick.AccessibleName=DisplayLanguage.Pick("انتخاب PNG","Choose PNG");
+            use.Text=use.AccessibleName=DisplayLanguage.Pick("تصویر راه‌انداز","Reuse EXE logo");
+            view.Text=view.AccessibleName=DisplayLanguage.Pick("نمایش در اندازهٔ کامل","Full-size preview");
+            start.Text=start.AccessibleName=DisplayLanguage.Pick("ساخت خروجی","Build installer");
+            open.Text=open.AccessibleName=DisplayLanguage.Pick("پوشهٔ خروجی","Open output");
+            help.Text=help.AccessibleName=DisplayLanguage.Pick("مدیریت هویت و صدور لایسنس","Identity and license issuer");
+            language.Text=language.AccessibleName=DisplayLanguage.Pick("English","فارسی");
+            Text=Product.Name+DisplayLanguage.Pick("   •   کیت آفلاین مالک","   •   Offline owner kit");AccessibleName=Text;
+            hints.SetToolTip(use,DisplayLanguage.Pick("استفاده از لوگوی موجود در راه‌انداز اصلی انتخاب‌شده","Reuse the logo from the trusted executable you selected"));
+            hints.SetToolTip(pick,DisplayLanguage.Pick("فقط PNG • حاشیهٔ کاملاً شفاف خودکار حذف می‌شود","PNG only • transparent padding is removed automatically"));
+            progress.AccessibleName=DisplayLanguage.Pick("درصد پیشرفت ساخت","Build progress");progress.TabStop=false;
+            display.AccessibleName=about.Text;
+            foreach(Control c in Controls) {
+                if(c==name || c==sub || c==display)continue;
+                c.RightToLeft=Direction;
+            }
+            progress.RightToLeftLayout=!DisplayLanguage.English;
+            if(verifier!=null) {
+                keyStatus.Text=signer==null?DisplayLanguage.Pick("ورودی عمومی انتخاب شده است.","Public key selected."):
+                    DisplayLanguage.Pick("هویت تأیید شد   •   ","Identity verified   •   ")+signer.KeyId.Substring(0,16);
+                if(logo!=null)ShowImage(logo);else Ready();
+            } else if(logo!=null) ShowImage(logo);
+            else SetState(state.Text,false);
+            UpdatePreview();
+        }
+        void SwitchLanguage() {
+            if(busy)return;
+            if(!DisplayLanguage.Select(!DisplayLanguage.English)) {
+                SetState(DisplayLanguage.Pick("ذخیرهٔ زبان ممکن نیست. دسترسی پوشه را بررسی کنید.","Cannot save language. Check folder permissions."),true);return;
+            }
+            var old=background;
+            background=Picture(DisplayLanguage.English?"English":"Opening");
+            old.Dispose();
+            ApplyLanguage();
         }
         void Add(Label label,string caption,Color color,bool rtl) {
             label.Text=caption;label.UseMnemonic=false;label.BackColor=Color.Transparent;
             label.TextAlign=ContentAlignment.MiddleLeft;label.ForeColor=color;label.AutoEllipsis=true;
-            label.RightToLeft=rtl?RightToLeft.Yes:RightToLeft.No;
+            label.RightToLeft=rtl?Direction:RightToLeft.No;
             Controls.Add(label);
         }
         void Button(Button button,string caption,int tab,bool primary) {
             button.Text=button.AccessibleName=caption;button.TabIndex=tab;
             button.FlatStyle=FlatStyle.Flat;button.UseVisualStyleBackColor=false;
-            button.Cursor=Cursors.Hand;button.BackColor=primary?Sea:Color.White;
-            button.ForeColor=primary?Color.White:Sea;
-            button.FlatAppearance.BorderColor=primary?Sea:Color.FromArgb(190,214,222);
-            button.FlatAppearance.MouseOverBackColor=primary?Color.FromArgb(3,83,88):Color.FromArgb(222,246,242);
-            button.RightToLeft=RightToLeft.Yes;Controls.Add(button);
+            button.Cursor=Cursors.Hand;button.BackColor=primary?Sea:Card;
+            button.ForeColor=primary?Color.White:Accent;
+            button.FlatAppearance.BorderColor=primary?Sea:Edge;
+            button.FlatAppearance.MouseOverBackColor=primary?Color.FromArgb(3,83,88):Color.FromArgb(44,64,79);
+            button.RightToLeft=Direction;Controls.Add(button);
         }
         int U(float n){return (int)Math.Round(n*scale);}
         void Position(Control c,int x,int y,int w,int h,float size,bool bold) {
@@ -124,7 +173,8 @@ namespace Studio {
             scale=Math.Max(.65f,Math.Min(dpi/96f,Math.Min((available.Width-24f)/W,(available.Height-62f)/H)));
             SuspendLayout();
             ClientSize=new Size(U(W),U(H));
-            Position(name,101,14,350,36,24,true);Position(sub,102,49,350,23,13,true);
+            Position(language,390,25,122,38,15,true);
+            Position(name,101,14,281,36,24,true);Position(sub,102,49,281,23,13,true);
             Position(title,535,11,389,39,23,true);Position(info,540,48,384,27,14,false);
             Position(about,48,117,439,37,18,true);Position(display,47,166,441,245,0,false);
             Position(view,47,428,441,42,15,true);
@@ -153,17 +203,19 @@ namespace Studio {
         protected override void OnPaint(PaintEventArgs e) {
             base.OnPaint(e);
             var g=e.Graphics;
-            using(var b=new LinearGradientBrush(new Rectangle(0,0,ClientSize.Width,U(91)),Ink,Color.FromArgb(10,77,83),0f))
+            using(var b=new LinearGradientBrush(new Rectangle(0,0,ClientSize.Width,U(91)),Card,Color.FromArgb(21,65,69),0f))
                 g.FillRectangle(b,0,0,ClientSize.Width,U(90));
-            g.FillRectangle(Brushes.White,U(25),U(106),U(485),U(383));
-            g.FillRectangle(Brushes.White,U(544),U(106),U(395),U(383));
-            g.FillRectangle(Brushes.White,0,U(510),ClientSize.Width,U(106));
-            using(var line=new Pen(Color.FromArgb(215,231,235)))
+            using(var card=new SolidBrush(Card)) {
+                g.FillRectangle(card,U(25),U(106),U(485),U(383));
+                g.FillRectangle(card,U(544),U(106),U(395),U(383));
+                g.FillRectangle(card,0,U(510),ClientSize.Width,U(106));
+            }
+            using(var line=new Pen(Edge))
                 g.DrawLine(line,U(566),U(264),U(918),U(264));
             if(brand!=null)g.DrawImage(brand,new Rectangle(U(28),U(18),U(54),U(54)));
         }
         void SetState(string text,bool failed) {
-            state.ForeColor=failed?Error:Sea;state.Text=state.AccessibleName=text;hints.SetToolTip(state,text);
+            state.ForeColor=failed?Error:Accent;state.Text=state.AccessibleName=text;hints.SetToolTip(state,text);
         }
         void UpdatePreview() {
             if(background==null||display.Width<1)return;
@@ -173,12 +225,12 @@ namespace Studio {
         }
         void Ready() {
             start.Enabled=!busy && logo!=null && verifier!=null;
-            SetState(verifier==null?"فایل عمومی معتبر صادرکننده را انتخاب کنید.":
-                (logo==null?"یک تصویر PNG برای شروع برنامه انتخاب کنید.":"آمادهٔ ساخت  •  فقط نصب‌کننده و هش آن را به مشتری بدهید."),false);
+            SetState(verifier==null?DisplayLanguage.Pick("فایل عمومی معتبر صادرکننده را انتخاب کنید.","Select a valid issuer public key."):
+                (logo==null?DisplayLanguage.Pick("یک تصویر PNG برای شروع برنامه انتخاب کنید.","Choose a startup PNG."):DisplayLanguage.Pick("آمادهٔ ساخت  •  فقط نصب‌کننده و هش آن را به مشتری بدهید.","Ready  •  Share only the installer and its checksum.")),false);
         }
         void ShowImage(byte[] bytes) {
             using(var stream=new MemoryStream(bytes,false))using(var picture=Image.FromStream(stream)) {
-                imageStatus.Text=picture.Width+" × "+picture.Height+" پیکسل مؤثر   •   آیکون برنامه ثابت است";
+                imageStatus.Text=picture.Width+" × "+picture.Height+DisplayLanguage.Pick(" پیکسل مؤثر   •   آیکون برنامه ثابت است"," effective pixels   •   Fixed app icon");
             }
             logo=bytes;UpdatePreview();Ready();
         }
@@ -193,18 +245,18 @@ namespace Studio {
             signer=null;
             // Clear the old artwork whenever the issuer changes.
             if(verifier!=null && Product.Hash(selected)!=Product.Hash(verifier)) {
-                logo=null;imageStatus.Text="تصویر متناسب با صادرکننده را انتخاب کنید.";UpdatePreview();
+                logo=null;imageStatus.Text=DisplayLanguage.Pick("تصویر متناسب با صادرکننده را انتخاب کنید.","Choose a logo for this issuer.");UpdatePreview();
             }
             verifier=selected;original=previous;
             use.Enabled=original!=null;
-            keyStatus.Text="ورودی عمومی خوانده شد. از اصالت منبع آن مطمئن شوید.";
+            keyStatus.Text=DisplayLanguage.Pick("ورودی عمومی خوانده شد. از اصالت منبع آن مطمئن شوید.","Public key loaded. Check that you trust its source.");
             if(original!=null && logo==null) ShowImage(original);
             Ready();
         }
         internal void SelectImage(string file) { ShowImage(Offline.Startup(file)); }
         void Pick(bool identity) {
             using(var dialog=new OpenFileDialog()) {
-                dialog.Title=identity?"تأییدکنندهٔ مجوز از منبع مورد اعتماد":"تصویر شروع برنامه";
+                dialog.Title=identity?DisplayLanguage.Pick("تأییدکنندهٔ مجوز از منبع مورد اعتماد","Select a verifier from a trusted source"):DisplayLanguage.Pick("تصویر شروع برنامه","Startup image");
                 dialog.Filter=identity?"Fast Viewshed|public_key.json;FastViewshed.exe":"PNG|*.png";
                 dialog.RestoreDirectory=true;dialog.Multiselect=false;dialog.CheckFileExists=true;
                 if(dialog.ShowDialog(this)!=DialogResult.OK)return;
@@ -213,10 +265,10 @@ namespace Studio {
                 } catch(Exception ex) {
                     if(identity) {
                         signer=null;verifier=null;original=null;logo=null;use.Enabled=false;UpdatePreview();
-                        keyStatus.Text="فایل معتبر دیگری انتخاب کنید.";
-                        imageStatus.Text="تصویر شروع را برای همین صادرکننده از نو انتخاب کنید.";
+                        keyStatus.Text=DisplayLanguage.Pick("فایل معتبر دیگری انتخاب کنید.","Select another valid file.");
+                        imageStatus.Text=DisplayLanguage.Pick("تصویر شروع را برای همین صادرکننده از نو انتخاب کنید.","Choose the startup logo for this issuer again.");
                     }
-                    else { logo=null;UpdatePreview();imageStatus.Text="تصویر خوانده نشد."; }
+                    else { logo=null;UpdatePreview();imageStatus.Text=DisplayLanguage.Pick("تصویر خوانده نشد.","Unable to read image."); }
                     start.Enabled=false;
                     SetState(Offline.SafeError(ex),true);
                 }
@@ -228,7 +280,7 @@ namespace Studio {
                 float ratio=Math.Min(scale,Math.Min((area.Width-32)/820f,(area.Height-84)/456f));
                 window.StartPosition=FormStartPosition.CenterParent;window.AutoScaleMode=AutoScaleMode.None;
                 window.ClientSize=new Size((int)(820*ratio),(int)(456*ratio));
-                window.Text="پیش‌نمایش  •  "+Product.Name;window.Icon=Icon;window.KeyPreview=true;
+                window.Text=DisplayLanguage.Pick("پیش‌نمایش  •  ","Preview  •  ")+Product.Name;window.Icon=Icon;window.KeyPreview=true;
                 window.MaximizeBox=false;window.FormBorderStyle=FormBorderStyle.FixedDialog;
                 window.KeyDown+=delegate(object o,KeyEventArgs a){ if(a.KeyCode==Keys.Escape)window.Close(); };
                 using(var image=Render(window.ClientSize.Width,window.ClientSize.Height)) {
@@ -243,7 +295,7 @@ namespace Studio {
                 Product.LocalOnly(dir);
                 if(!Directory.Exists(dir))throw new DirectoryNotFoundException();
                 Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),Product.Quote(dir)) {UseShellExecute=false});
-            } catch(Exception) { SetState("پوشهٔ خروجی پیدا نشد. مسیر Output کنار ابزار ساخت را بررسی کنید.",true); }
+            } catch(Exception) { SetState(DisplayLanguage.Pick("پوشهٔ خروجی پیدا نشد. مسیر Output کنار ابزار ساخت را بررسی کنید.","Output not found. Check the Output folder next to Build.exe."),true); }
         }
         internal void OpenIssuer() {
             if(busy)return;
@@ -251,14 +303,14 @@ namespace Studio {
         }
         internal void AttachOwner(IssuerVault owner) {
             byte[] publicOnly=Offline.PublicInput(owner.PublicFile);
-            IssuerError.Need(IssuerVault.Identity(publicOnly)==owner.KeyId,"هویت انتخاب‌شده تغییر کرده است.");
+            IssuerError.Need(IssuerVault.Identity(publicOnly)==owner.KeyId,DisplayLanguage.Pick("هویت انتخاب‌شده تغییر کرده است.","The selected identity has changed."));
             ApplyPublic(publicOnly,null);
             signer=owner;
-            keyStatus.Text="هویت تأیید شد   •   "+owner.KeyId.Substring(0,16);
+            keyStatus.Text=DisplayLanguage.Pick("هویت تأیید شد   •   ","Identity verified   •   ")+owner.KeyId.Substring(0,16);
         }
         void SetBusy(bool value) {
             busy=value;
-            choose.Enabled=pick.Enabled=help.Enabled=!value;
+            language.Enabled=choose.Enabled=pick.Enabled=help.Enabled=!value;
             use.Enabled=!value && original!=null;
             open.Enabled=!value && Directory.Exists(Offline.Out);
             start.Enabled=!value && logo!=null && verifier!=null;
@@ -274,7 +326,7 @@ namespace Studio {
                 try {
                     var output=Offline.Build(verifier,logo,Progress);
                     BeginInvoke(new Action(delegate{
-                        last=output;SetBusy(false);SetState("آماده شد. «پوشهٔ خروجی» را باز کنید و فقط دو فایل آن را بفرستید.",false);
+                        last=output;SetBusy(false);SetState(DisplayLanguage.Pick("آماده شد. «پوشهٔ خروجی» را باز کنید و فقط دو فایل آن را بفرستید.","Complete. Open output and share just the two customer files."),false);
                         open.Focus();
                     }));
                 } catch(Exception ex) {

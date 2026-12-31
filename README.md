@@ -20,3 +20,15 @@ ZIP کامل را در مسیری کوتاه استخراج کنید. **`FVS-Stu
 در کیت عمومی هیچ کلید شخصی، لوگوی اختصاصی یا مجوز آماده وجود ندارد. کلید خصوصی در اختیار حساب ویندوز مالک می‌ماند. فایل ZIP خودکار Source code فقط سورس را در بر دارد.
 
 [منشأ وابستگی‌ها](docs/DEPENDENCIES_FA.md) · [فهرست سورس](MANIFEST.json) · [وضعیت نسخه](CURRENT_VERSION.json) · [تغییرات](CHANGELOG.md)
+
+### تنظیمات نمایش
+
+زبان برنامه را در «تنظیمات» به فارسی یا English تغییر دهید. برای پیش‌نمایش قلم‌های سیستم و قلم‌های همراه Vazirmatn و Inter از «قلم رابط…» استفاده کنید. انتخاب زبان و قلم برای همین حساب حفظ می‌شود. پنجرهٔ اصلی بعد از صفحهٔ آغاز در اندازهٔ بیشینه با امکان بازگردانی اندازه باز می‌شود.
+
+### English quick start
+
+Extract the complete ZIP to a short, writable local folder. Open `FVS-Studio\Build.exe`, choose **English**, then **Identity and license issuer**. For an established issuer, open the original `License_OwnerData` under the same Windows account on the issuer PC. A public key can build the installer but cannot issue licenses. Creating an independent identity requires explicit approval and is incompatible with earlier licenses.
+
+Use **Use for installer build**, select the startup PNG and choose **Build installer**. Provide only the customer setup and checksum in the new output folder. After installation the customer sends their device request privately. Select that `.fvrequest` in the issuer, enter the name, choose days from first activation or Unlimited, and save the `.fvlicense` outside the kit. Return that file privately to the same customer. Never distribute your issuer folder.
+
+**Settings** changes language and interface font. Both bundled fonts are licensed under SIL OFL 1.1. See [dependencies](docs/DEPENDENCIES_FA.md) and the two license files in `app/fonts`.

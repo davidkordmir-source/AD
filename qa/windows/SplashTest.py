@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import sys
+import time
 import tempfile
 
 os.environ.update(QT_QPA_PLATFORM="offscreen", FAST_VIEWSHED_REDUCE_MOTION="1", PROJ_NETWORK="OFF")
@@ -19,15 +20,29 @@ directory.mkdir(parents=True, exist_ok=True)
 program = (ns.program or ROOT / "app").resolve()
 sys.path.insert(0, str(program))
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
-from studio_splash import WIDTH, HEIGHT, Opening, logo_bounds, landscape, frame, create_splash
-from desktop_customization import Preferences, REQUIRE_EMBEDDED_LOGO
-from app_resources import launcher_resource
+from studio_splash import WIDTH, HEIGHT, Opening, logo_bounds, landscape, frame, create_splash, status_text
 import licensing
 
 app = W.QApplication([])
-assert app.platformName() == "offscreen" and REQUIRE_EMBEDDED_LOGO and licensing.LICENSING_REQUIRED
+app.setQuitOnLastWindowClosed(False)
+assert app.platformName() == "offscreen" and licensing.LICENSING_REQUIRED
+if ns.program:
+    from desktop_customization import Preferences, REQUIRE_EMBEDDED_LOGO
+    from app_resources import launcher_resource
+    assert REQUIRE_EMBEDDED_LOGO
+    icon = G.QImage(str(program / "assets" / "aircraft.png"))
+else:
+    import runpy
+    art = runpy.run_path(str(ROOT / "tools" / "topography.py"))
+    icon = G.QImage.fromData(art["png"](128, 128, art["pixels"](128)))
+assert not icon.isNull()
+app.setWindowIcon(G.QIcon(G.QPixmap.fromImage(icon)))
+for filename in ("Inter.ttf", "Vazirmatn.ttf"):
+    path = program / "fonts" / filename
+    if path.is_file():
+        assert G.QFontDatabase.addApplicationFont(str(path)) >= 0
 for name in ("segoeui.ttf", "segoeuib.ttf", "seguisb.ttf", "tahoma.ttf", "tahomabd.ttf"):
-    font = Path(os.environ["SystemRoot"]) / "Fonts" / name
+    font = Path(os.environ.get("SystemRoot", str(directory))) / "Fonts" / name
     if font.is_file():
         G.QFontDatabase.addApplicationFont(str(font))
 
@@ -65,7 +80,7 @@ def background(factor, image):
     out.fill(C.Qt.transparent)
     out.setDevicePixelRatio(factor)
     painter = G.QPainter(out)
-    landscape(painter, image, "3.7.3")
+    landscape(painter, image, "3.7.3", icon)
     frame(painter, 0, True, False)
     painter.end()
     return out
@@ -92,6 +107,40 @@ def validate(image, result, shape, size):
     print("PASS", shape, round(100*size), "percent:", round(observed[0], 1), "x", round(observed[1], 1))
 
 
+def startup_modes():
+    # No wait and no forced duration. Use a fixed clock offset for a completed pass.
+    messages, headers, footers = [], [], []
+    for language, direction in (("fa", C.Qt.RightToLeft), ("en", C.Qt.LeftToRight)):
+        logo = fixture("wide")
+        widget = Opening(logo, "3.7.3", geometry=(0, 0, WIDTH, HEIGHT), icon=icon, language=language)
+        widget.show()
+        app.processEvents()
+        assert widget.still and not widget.clock.isActive()
+        assert widget.layoutDirection() == direction
+        assert [w for w in app.topLevelWidgets() if w.isVisible()] == [widget]
+        messages.append(widget.accessibleName())
+        assert messages[-1] == status_text(language)
+        shot = widget.grab().toImage().scaled(WIDTH, HEIGHT)
+        assert shot.pixelColor(625, 86).name() != "#222a34"
+        headers.append(shot.copy(452, 0, 360, 250))
+        footers.append(shot.copy(174, 317, 598, 42))
+        widget.fail()
+        assert widget.accessibleName() == status_text(language, True) != messages[-1]
+        assert not widget.clock.isActive()
+        widget.finish(None)
+        assert not widget.isVisible()
+        app.processEvents()
+    assert headers[0] == headers[1] and footers[0] != footers[1] and messages[0] != messages[1]
+    widget = Opening(G.QImage(), "3.7.3", start=time.monotonic() - 2, still=False, icon=icon)
+    widget.show()
+    app.processEvents()
+    assert widget.isVisible() and not widget.clock.isActive()
+    widget.finish(None)
+    assert not widget.isVisible()
+    print("PASS fixed application mark, bilingual startup and errors, reduced motion, single window and immediate close")
+
+
+startup_modes()
 if not ns.program:
     save(background(2.0, G.QImage()), "PreviewBase")
     for shape in ("square", "wide", "tall"):

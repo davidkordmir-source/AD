@@ -7,12 +7,12 @@ jobs:
   test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == 'e23ba644d3a8c24b988042bfbc2d9752a755de9e' &&
+      github.event.before == '8ff8ac3b42b40abaafe0a10385fbc24e0eeabefc' &&
       github.event.forced == false
     strategy:
       fail-fast: false
       matrix:
-        scenario: ["issuer","372"]
+        scenario: ["clean","issuer","custom"]
     runs-on: ${{ (matrix.scenario == '371' || matrix.scenario == 'issuer' || matrix.scenario == 'custom') && 'windows-2025' || 'windows-2022' }}
     timeout-minutes: 52
     defaults:
@@ -31,7 +31,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
           & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
           if ($LASTEXITCODE -or (& git -C source rev-parse HEAD) -ne $pinned) { throw 'Wrong source commit.' }
-          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne 'f59a3d4afe1e371cb6b47dea58a43e0c1a08fb487eb57a08ab12b309c7b3df21') { throw 'Wrong manifest.' }
+          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne '6791b9225be6a597b9fdd3547ceb3be809e36bb92da616614ada747c9fbe2652') { throw 'Wrong manifest.' }
           $inputs = Get-Content -LiteralPath .\source\MANIFEST.json -Raw | ConvertFrom-Json
           foreach ($file in $inputs.files.PSObject.Properties) {
             if ((Get-FileHash -LiteralPath (Join-Path 'source' $file.Name)).Hash -ne $file.Value.sha256) { throw 'Source file mismatch.' }
@@ -48,6 +48,16 @@ jobs:
           if ($LASTEXITCODE) { throw 'Unexpected application changes.' }
           & python -IB .\source\tools\index.py
           if ($LASTEXITCODE) { throw 'Inventory mismatch.' }
+          if ('${{ matrix.scenario }}' -notin @('issuer','372')) {
+            $url = 'https://github.com/davidkordmir-source/AD/releases/download/v3.7.1-rc.1/FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip'
+            $zip = Join-Path $env:GITHUB_WORKSPACE 'public.zip'
+            & curl.exe --silent --fail --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --output $zip $url
+            if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $zip).Length -ne 575055563) { throw 'Incomplete public download.' }
+            if ((Get-FileHash -LiteralPath $zip).Hash -ne '0c1457f375b2793383ffff70f9708fabee79a855e1acaa4341b75ae3c83ec997') { throw 'Wrong reference kit.' }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            [IO.Compression.ZipFile]::ExtractToDirectory($zip,$env:GITHUB_WORKSPACE)
+            [IO.File]::Delete($zip)
+          }
       - name: Reproduce the exact distribution with verified developer tools
         run: |
           $ErrorActionPreference = 'Stop'
@@ -56,10 +66,10 @@ jobs:
           & python -IB .\source\tools\release.py --dependencies .\FVS-Studio\Dependencies --out .\first --cache .\cache
           if ($LASTEXITCODE) { throw 'Public build failed.' }
           $zip = '.\first\FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip'
-          if ((Get-Item $zip).Length -ne 576383735 -or (Get-FileHash $zip).Hash -ne '0c8a54338b4bba4f60dd6c06e8827d9b2b94fe7cc5f75588b906ec84e19d8c88') { throw 'Archive does not match the reviewed bytes.' }
+          if ((Get-Item $zip).Length -ne 577405255 -or (Get-FileHash $zip).Hash -ne '39f3ef3b4e67c3509abdc89d95da651087c66f91957ce39a02a435e179bac425') { throw 'Archive does not match the reviewed bytes.' }
           & python -IB .\source\tools\release.py --verify $zip --cache .\cache
           if ($LASTEXITCODE) { throw 'Rebuild did not match.' }
-          Write-Output 'FVS-DIST 0c8a54338b4bba4f60dd6c06e8827d9b2b94fe7cc5f75588b906ec84e19d8c88'
+          Write-Output 'FVS-DIST 39f3ef3b4e67c3509abdc89d95da651087c66f91957ce39a02a435e179bac425'
       - name: Exercise public owner and customer entry points with disposable fixtures
         env:
           HOSTED: ${{ runner.environment }}

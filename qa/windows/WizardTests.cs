@@ -22,6 +22,14 @@ namespace Studio {
                 if(!c.Visible)continue;
                 Expect(w.ClientRectangle.Contains(c.Bounds),"A control is clipped: "+c.Name);
                 if(c is Button)Expect(TextRenderer.MeasureText(c.Text,c.Font).Width+6<c.Width,"Button text too long: "+c.Text);
+                if(c is Label) {
+                    var size=TextRenderer.MeasureText(c.Text,c.Font,new Size(c.Width,10000),
+                        TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak);
+                    Expect(size.Height<=c.Height+2,"Label clipped: "+c.Name);
+                }
+                foreach(Control other in w.Controls)
+                    if(c!=other && other.Visible)
+                        Expect(!c.Bounds.IntersectsWith(other.Bounds),"Control overlap: "+c.Name+" / "+other.Name);
             }
             using(var b=new Bitmap(w.Width,w.Height))
             using(var dst=new FileStream(file,FileMode.CreateNew)) {
@@ -55,18 +63,38 @@ namespace Studio {
             using(var w=new Wizard(@"C:\Maps\FVSStudio",false)) {
                 w.Opacity=0;w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;
                 w.Location=new Point(-20000,-20000);w.Show();Application.DoEvents();
-                foreach(int dpi in new[]{96,120,144,192}) {
-                    w.Fit(dpi,new Rectangle(0,0,4000,2600));
-                    w.Present(0,"");
-                    Capture(w,Path.Combine(home,"Start-"+dpi+".png"));
-                    w.Present(1,"بررسی فایل‌ها");
-                    w.Report(43,"آماده‌سازی محیط آفلاین ممکن است چند دقیقه طول بکشد.");
-                    Capture(w,Path.Combine(home,"Progress-"+dpi+".png"));
-                    w.Present(3,"برای نصب، پوشه‌ای با دسترسی نوشتن انتخاب کنید.");
-                    Capture(w,Path.Combine(home,"Error-"+dpi+".png"));
-                    w.Present(2,"");
-                    Capture(w,Path.Combine(home,"Finish-"+dpi+".png"));
+                // Render both languages without writing to a real profile.
+                bool initial=DisplayLanguage.English;
+                foreach(bool en in new[]{false,true}) {
+                    w.SetDisplay(en);
+                    string prefix=en?"EN-":"";
+                    foreach(int dpi in new[]{96,120,144,192}) {
+                        w.Fit(dpi,new Rectangle(0,0,4000,2600));
+                        w.Present(0,"");
+                        Expect(Action(w).Text==(en?"Install":"شروع نصب"),"Start translation");
+                        Expect(w.Controls["heading"].RightToLeft==(en?RightToLeft.No:RightToLeft.Yes),"Heading direction");
+                        Expect(w.Controls["path"].RightToLeft==RightToLeft.No,"Folder direction");
+                        Expect(w.Controls["language"].Text==(en?"فارسی":"English"),"Language affordance");
+                        Expect((w.Controls["browse"].Left>w.Controls["path"].Left)==en,"Mirrored layout");
+                        Capture(w,Path.Combine(home,prefix+"Start-"+dpi+".png"));
+                        w.Present(1,en?"Checking files":"بررسی فایل‌ها");
+                        w.Report(43,en?"Preparing the offline environment. This may take a few minutes.":
+                            "آماده‌سازی محیط آفلاین ممکن است چند دقیقه طول بکشد.");
+                        Expect(!w.Controls["language"].Enabled,"Language cannot change during a transaction");
+                        Expect(w.Controls["percent"].Text==(en?"43%":"۴۳٪"),"Localized percent");
+                        Capture(w,Path.Combine(home,prefix+"Progress-"+dpi+".png"));
+                        string issue=InstallDialog.Problem(new UnauthorizedAccessException("synthetic marker"),en);
+                        Expect(!issue.Contains("synthetic marker") && issue.Contains(en?"Access denied":"دسترسی"),"Sanitized error");
+                        w.Present(3,issue);
+                        Expect(w.Controls["details"].RightToLeft==(en?RightToLeft.No:RightToLeft.Yes),"Error text direction");
+                        Capture(w,Path.Combine(home,prefix+"Error-"+dpi+".png"));
+                        w.Present(2,@"C:\Maps\FVSStudio\Backups\Example");
+                        Expect(Action(w).Text==(en?"Finish":"پایان"),"Finish translation");
+                        Capture(w,Path.Combine(home,prefix+"Finish-"+dpi+".png"));
+                    }
                 }
+                Expect(initial==DisplayLanguage.English,"Preview changed the user preference");
+                w.SetDisplay(false);
                 w.Fit(192,new Rectangle(0,0,1366,728));
                 Expect(w.Width<=1366&&w.Height<=728,"Small screen fit");
                 // Exercise the actual submit, error, retry and finish button handlers.
@@ -80,12 +108,27 @@ namespace Studio {
                     return null;
                 };
                 Action(w).PerformClick();Until(delegate{return w.Result==1;});
+                w.SetDisplay(true);
+                Expect(w.Controls["details"].Text.Contains("Cannot read or write files") &&
+                    Action(w).Text=="Back to settings","Re-translate failed setup");
+                w.SetDisplay(false);
                 Action(w).PerformClick();Expect(Action(w).Text=="شروع نصب","Return to path");
                 Action(w).PerformClick();Until(delegate{return w.Result==0;});
                 Expect(calls==2 && Action(w).Text=="پایان","Two actions, retry successful");
                 Action(w).PerformClick();
             }
-            Console.WriteLine("PASS wizard checks "+count+"; four views x four DPI settings; no user installation.");
+            using(var w=new Wizard(@"C:\Maps\FVSStudio",true)) {
+                w.Opacity=0;w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;
+                w.Location=new Point(-20000,-20000);w.Show();Application.DoEvents();
+                w.SetDisplay(true);
+                Expect(Action(w).Text=="Repair" && !w.Controls["browse"].Enabled,"Fixed repair location");
+                w.ConfigureExisting(true,delegate(string location,Action<int,string> progress){throw new Exception("Not invoked");});
+                Expect(Action(w).Text=="Upgrade" && w.Controls["restore"].Text=="Restore","Previous version controls");
+                w.SetDisplay(false);
+                Expect(Action(w).Text=="شروع ارتقا" && w.Controls["restore"].Text=="بازگردانی","Previous version in Persian");
+                w.Close();
+            }
+            Console.WriteLine("PASS bilingual wizard checks "+count+"; four views x four DPI settings x two languages; no user installation.");
             return 0;
         }
     }

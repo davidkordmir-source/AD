@@ -34,9 +34,10 @@ def sources(deps, builder):
         if name.startswith("Source/"):
             source = Path(name.removeprefix("Source/"))
             api.need(source.name in (".gitignore", ".gitattributes") or
-                     name == "Source/packaging/offline/Startup.png.b64" or
+                     name in {"Source/packaging/offline/Startup.png.b64", "Source/packaging/offline/Opening.en.b64",
+                              "Source/app/fonts/Inter.ttf", "Source/app/fonts/Vazirmatn.ttf"} or
                      source.suffix in {".bat", ".cs", ".json", ".md", ".ps1", ".py", ".txt"},
-                     "Only reviewed text sources may be shipped")
+                     "Only approved public files may be shipped")
     items["Build.exe"] = {"size": builder.stat().st_size, "sha256": api.filehash(builder)}
     api.need(len(items) == len({n.casefold() for n in items}), "Duplicate path")
     return items

@@ -14,6 +14,37 @@ internal static class SetupUiTests {
     static void Check(bool ok,string message) {
         if(!ok)throw new InvalidOperationException(message);
     }
+    // Inspect only the modal confirmation itself. No maintenance action is
+    // registered or invoked, and both keyboard defaults must be cancel.
+    static void CheckCancel(Assembly exe,Form owner,bool restore,bool en) {
+        var confirm=exe.GetType("Studio.InstallDialog",true).GetMethod("Confirm",BindingFlags.NonPublic|BindingFlags.Static);
+        bool verified=false;
+        using(var probe=new Timer()) {
+            var watch=Stopwatch.StartNew();
+            probe.Interval=80;
+            probe.Tick+=delegate {
+                if(watch.ElapsedMilliseconds>8000)Environment.Exit(8);
+                if(Application.OpenForms.Count!=2)return;
+                var dialog=Application.OpenForms[1];
+                if(dialog==owner || !dialog.Visible)return;
+                probe.Stop();
+                var cancel=dialog.CancelButton as Button;
+                string action=restore?(en?"Restore":"بازگردانی"):(en?"Uninstall":"حذف برنامه");
+                bool translated=false,body=false;
+                foreach(Control c in dialog.Controls) {
+                    if(c is Button && c.Text==action)translated=true;
+                    if(c is TextBox && c.RightToLeft==(en?RightToLeft.No:RightToLeft.Yes) &&
+                       c.Text.Contains(en?(restore?"backup":"Licenses"):(restore?"پشتیبان":"مجوز")))body=true;
+                }
+                verified=cancel!=null && dialog.AcceptButton==cancel && cancel.Text==(en?"Cancel":"انصراف") &&
+                    cancel.DialogResult==DialogResult.Cancel && translated && body;
+                if(verified)cancel.PerformClick();else dialog.Close();
+            };
+            probe.Start();
+            bool accepted=(bool)confirm.Invoke(null,new object[]{owner,restore});
+            Check(verified && !accepted,"Unsafe or untranslated maintenance confirmation");
+        }
+    }
     static int stage;
     [STAThread] static int Main(string[] args) {
         try { return Exercise(args); }
@@ -37,6 +68,10 @@ internal static class SetupUiTests {
         Check(exe.GetName().Version.ToString()=="3.7.3.0" && exe.EntryPoint.DeclaringType.FullName=="Studio.Setup",
               "Unexpected installer entry point");
         bool first=false,finished=false;
+        bool english=args.Length==4;
+        string preference=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "FastViewshedStudio","Display","language.txt");
+        bool initialEnglish=File.Exists(preference) && File.ReadAllText(preference).Trim()=="en";
         int ticks=0,high=0;
         var clock=Stopwatch.StartNew();
         using(var timer=new Timer()) {
@@ -47,6 +82,29 @@ internal static class SetupUiTests {
                 Check(form.GetType().FullName=="Studio.Wizard" && Read<int>(form,"page")==0,"Wizard not ready");
                 Application.Idle-=ready;
                 stage=2;
+                // Only in a disposable profile. Exercise the actual button and
+                // user setting before running the default and custom installs.
+                var language=Read<Button>(form,"language");
+                var path=Read<TextBox>(form,"path");
+                var unchanged=path.Text;
+                Check(Read<bool>(form,"english")==initialEnglish,"Saved language was not loaded");
+                int previews=0;
+                foreach(bool target in new[]{!initialEnglish,initialEnglish,english}) {
+                    if(Read<bool>(form,"english")!=target)language.PerformClick();
+                    Check(Read<bool>(form,"english")==target && File.ReadAllText(preference)==(target?"en":"fa"),
+                          "Choice was not saved");
+                    Check(Read<Label>(form,"heading").RightToLeft==(target?RightToLeft.No:RightToLeft.Yes) &&
+                          ((Button)form.AcceptButton).Text==(target?"Install":"شروع نصب") &&
+                          path.Text==unchanged && path.RightToLeft==RightToLeft.No &&
+                          (Read<Button>(form,"browse").Left>path.Left)==target,
+                          "Switching language affected the destination or layout");
+                    if(previews++<2) {
+                        CheckCancel(exe,form,true,target);
+                        CheckCancel(exe,form,false,target);
+                    }
+                }
+                Console.WriteLine("PASS real installer language toggle, saved preference and directional layout");
+                Console.WriteLine("PASS real bilingual restore and uninstall prompts default to cancel");
                 var field=form.GetType().GetField("InstallAction",Member);
                 var install=(Func<string,Action<int,string>,string>)field.GetValue(form);
                 Func<string,Action<int,string>,string> observe=delegate(string location,Action<int,string> progress) {
@@ -83,6 +141,7 @@ internal static class SetupUiTests {
                     var page=Read<int>(form,"page");
                     if(page==1) {
                         ++ticks;
+                        Check(!language.Enabled,"Unexpected language change during setup");
                         int progress=Read<int>(form,"progress");
                         if(high<progress) {
                             high=progress;Console.WriteLine("SETUP progress "+progress);
@@ -90,13 +149,18 @@ internal static class SetupUiTests {
                         if(clock.Elapsed.TotalMinutes>23)Environment.Exit(5);
                     } else if(page==2) {
                         timer.Stop();
-                        finished=Read<Button>(form,"launch").Visible;
+                        finished=Read<Button>(form,"launch").Visible &&
+                            ((Button)form.AcceptButton).Text==(english?"Finish":"پایان");
+                        if(english!=initialEnglish)language.PerformClick();
+                        Check(Read<bool>(form,"english")==initialEnglish,"Preference restoration failed");
                         ((Button)form.AcceptButton).PerformClick();
                     } else if(page==3) {
                         string reason=Read<TextBox>(form,"detailBox").Text;
-                        string diagnostic=reason.Contains("آماده‌سازی آفلاین")?"runtime":
-                            reason.Contains("بررسی نهایی")?"package":reason.Contains("فضای خالی")?"disk":
-                            reason.Contains("دسترسی")?"access":reason.Contains("نصب")?"installation":"unspecified";
+                        string diagnostic=reason.Contains("آماده‌سازی آفلاین")||reason.Contains("Offline setup")?"runtime":
+                            reason.Contains("بررسی نهایی")||reason.Contains("verification")?"package":
+                            reason.Contains("فضای خالی")||reason.Contains("disk space")?"disk":
+                            reason.Contains("دسترسی")||reason.Contains("Access denied")?"access":
+                            reason.Contains("نصب")||reason.Contains("installation")?"installation":"unspecified";
                         Console.WriteLine("FVS-UI-STOP "+high+" "+diagnostic);
                         timer.Stop();form.Close();
                     }

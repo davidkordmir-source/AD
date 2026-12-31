@@ -24,3 +24,10 @@ ZIP را کامل در پوشه‌ای کوتاه و قابل نوشتن باز 
 ۴. تنها فایل .fvlicense همان دستگاه را خصوصی برای مشتری بفرستید. مشتری در پنجرهٔ فعال‌سازی «وارد کردن فایل لایسنس جدید» را انتخاب می‌کند.
 برای تغییر مجوز فعلی از «مدیریت لایسنس» خود برنامه استفاده کنید. سابقه و دورهٔ مصرف پاک نمی‌شوند.
 راهنمای کامل در Source\docs\LICENSE_FA.md و Source\docs\BUILD_FA.md است.
+
+زبان و قلم
+برای انگلیسی شدن ابزار مالک، دکمهٔ English بالای پنجره را بزنید. در برنامه از «تنظیمات» زبان و «قلم رابط…» را انتخاب کنید. برای بازگشت به قلم خودکار «پیش‌فرض» را بزنید.
+
+English
+Open Build.exe and select English. Use Identity and license issuer for an existing identity or explicit opt-in to a separate new identity. Only your original identity supports earlier customers. Keep the private key on its original Windows PC and account.
+Choose Use for installer build, select a startup PNG and build the installer. Send only the setup and checksum. After the customer exports a .fvrequest, enter the customer's name and term or Unlimited. Confirm and save the .fvlicense privately for that customer. See Source\README.md.

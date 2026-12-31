@@ -24,7 +24,7 @@ PACKAGES = {
 }
 ASSEMBLIES = ('mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms',
               'System.IO.Compression', 'System.Web.Extensions', 'System.Xml', 'System.Security')
-BACKGROUND = '7b68814ffc186df819f5e2b6eb5558dca217902157e39c85a2e0544865418473'
+BACKGROUND = '7814d921e01c50f7f4744fc3cbd314a80101642cc2ed0f42a37e42c98dd4e2a5'
 
 
 def digest(p):
@@ -90,6 +90,10 @@ def compile_builder(cache, output):
         require(hashlib.sha256(data).hexdigest() == BACKGROUND and data.startswith(b'\x89PNG\r\n\x1a\n'),
                 'Unexpected neutral preview background')
         (folder / 'Opening.png').write_bytes(data)
+        english = base64.b64decode(b''.join((ROOT / 'packaging/offline/Opening.en.b64').read_bytes().split()), validate=True)
+        require(hashlib.sha256(english).hexdigest() == '2c07e59209e84d0155d597dc6ffd8d4251105a834c7a922f718599944568b45d',
+                'Unexpected English preview background')
+        (folder / 'English.png').write_bytes(english)
         art = runpy.run_path(str(ROOT / 'tools/topography.py'))
         (folder / 'Terrain.ico').write_bytes(art['icon']())
         (folder / 'Mark.png').write_bytes(art['png'](256, 256, art['pixels'](256)))
@@ -97,7 +101,7 @@ def compile_builder(cache, output):
         cmd = ([] if os.name == 'nt' else ['mono']) + [str(compiler),
             '/nologo', '/noconfig', '/nostdlib+', '/deterministic+', '/langversion:5', '/warnaserror+',
             '/debug-', '/optimize+', '/target:winexe', '/platform:x64', '/codepage:65001', '/out:Build.exe',
-            '/win32icon:Terrain.ico', '/resource:Opening.png,Opening', '/resource:Mark.png,ProductMark']
+            '/win32icon:Terrain.ico', '/resource:Opening.png,Opening', '/resource:English.png,English', '/resource:Mark.png,ProductMark']
         cmd.extend('/reference:' + lib + '.dll' for lib in ASSEMBLIES)
         cmd.extend(Path(f).name for f in files)
         subprocess.run([*cmd, 'KitPins.cs'], cwd=folder, check=True)

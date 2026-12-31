@@ -22,7 +22,7 @@ namespace Studio {
         internal readonly string Device,KeyId;
         internal readonly string[] Macs;
         internal readonly string Source,Checksum;
-        const string Bad="درخواست معتبر نیست. فایل ‎.fvrequest را دوباره از برنامهٔ مشتری ذخیره کنید.";
+        static string Bad { get { return DisplayLanguage.Pick("درخواست معتبر نیست. فایل ‎.fvrequest را دوباره از برنامهٔ مشتری ذخیره کنید.","Invalid request. Export a new .fvrequest from the customer app."); } }
         sealed class Document {
             readonly string text;
             int cursor;
@@ -84,7 +84,7 @@ namespace Studio {
             } while(d.Take(','));
             d.Require('}');d.End();
             IssuerError.Need(seen.Count==6,Bad);
-            IssuerError.Need(KeyId==expected,"درخواست به صادرکنندهٔ دیگری تعلق دارد. هویت اصلی صدور را انتخاب کنید.");
+            IssuerError.Need(KeyId==expected,DisplayLanguage.Pick("درخواست به صادرکنندهٔ دیگری تعلق دارد. هویت اصلی صدور را انتخاب کنید.","Request belongs to another issuer. Select the original identity."));
             Macs=ids.ToArray();
         }
         internal static IssueRequest Read(string path,string expected) {
@@ -98,9 +98,9 @@ namespace Studio {
 
     internal sealed class IssuerVault {
         const string PublicName="public_key.json", ProtectedName="Private_Key.dpapi";
-        const string Missing="پوشهٔ License_OwnerData باید هر دو فایل اصلی را داشته باشد. با کلید عمومی تنها نمی‌توان مجوز صادر کرد.";
-        const string Locked="کلید باز نشد. در همان حساب و ویندوز اصلی پوشهٔ معتبر را انتخاب کنید. هیچ هویتی جایگزین نشد.";
-        const string Changed="کلیدهای این پوشه با هویت انتخاب‌شده یکسان نیستند. عملیات متوقف شد.";
+        static string Missing { get { return DisplayLanguage.Pick("پوشهٔ License_OwnerData باید هر دو فایل اصلی را داشته باشد. با کلید عمومی تنها نمی‌توان مجوز صادر کرد.","License_OwnerData needs both original files. A public key alone cannot issue licenses."); } }
+        static string Locked { get { return DisplayLanguage.Pick("کلید باز نشد. در همان حساب و ویندوز اصلی پوشهٔ معتبر را انتخاب کنید. هیچ هویتی جایگزین نشد.","Cannot unlock key. Use the original Windows account and PC. No identity replaced."); } }
+        static string Changed { get { return DisplayLanguage.Pick("کلیدهای این پوشه با هویت انتخاب‌شده یکسان نیستند. عملیات متوقف شد.","These keys do not match the selected identity. Stopped."); } }
         const string DataName="License_OwnerData";
         internal readonly string Folder,KeyId;
         internal string PublicFile { get{return Path.Combine(Folder,PublicName);} }
@@ -128,7 +128,7 @@ namespace Studio {
             Product.LocalOnly(dir);
             IssuerError.Need(!ContainsFile(Offline.Root,dir) &&
                 !ContainsFile(dir,Offline.Root) && new DriveInfo(Path.GetPathRoot(dir)).DriveType==DriveType.Fixed,
-                "پوشهٔ صدور باید روی دیسک محلی و جدا از کیت و فایل‌های مشتری باشد.");
+                DisplayLanguage.Pick("پوشهٔ صدور باید روی دیسک محلی و جدا از کیت و فایل‌های مشتری باشد.","Keep the issuer folder on a local disk, separate from the kit and customer files."));
         }
         static RSACryptoServiceProvider Provider() {
             var csp=new CspParameters(24){Flags=CspProviderFlags.CreateEphemeralKey};
@@ -172,11 +172,11 @@ namespace Studio {
         }
         // Called only after explicit opt-in. Home is separate from both the kit and the application.
         internal static IssuerVault CreateLocal(bool acknowledged) {
-            IssuerError.Need(acknowledged,"برای ایجاد هویت جداگانه، تأیید آگاهانه لازم است.");
+            IssuerError.Need(acknowledged,DisplayLanguage.Pick("برای ایجاد هویت جداگانه، تأیید آگاهانه لازم است.","Creating an independent identity requires your explicit approval."));
             string folder=Home;
             SafeFolder(folder);
             IssuerError.Need(!Directory.Exists(folder) && !File.Exists(folder),
-                "پوشهٔ محلی از قبل وجود دارد. از «باز کردن هویت محلی» استفاده کنید. هیچ فایلی جایگزین نشد.");
+                DisplayLanguage.Pick("پوشهٔ محلی از قبل وجود دارد. از «باز کردن هویت محلی» استفاده کنید. هیچ فایلی جایگزین نشد.","Local identity folder exists. Use “Open local identity”. No files replaced."));
             string parent=Path.GetDirectoryName(folder);
             Directory.CreateDirectory(parent);
             string stage=Path.Combine(parent,".new-"+Guid.NewGuid().ToString("N"));
@@ -213,14 +213,14 @@ namespace Studio {
         internal static string Customer(string raw) {
             string clean=(raw??"").Trim();
             IssuerError.Need(clean.Length>=1 && clean.Length<=160 &&
-                !Regex.IsMatch(clean,@"[\p{Cc}\u202a-\u202e\u2066-\u2069]"),"نام مشتری را در یک سطر با حداکثر ۱۶۰ نویسه وارد کنید.");
+                !Regex.IsMatch(clean,@"[\p{Cc}\u202a-\u202e\u2066-\u2069]"),DisplayLanguage.Pick("نام مشتری را در یک سطر با حداکثر ۱۶۰ نویسه وارد کنید.","Enter a single-line name of up to 160 characters."));
             Product.Utf8.GetByteCount(clean);
             return clean;
         }
         internal void Issue(IssueRequest request,string customer,int? days,string output) {
             IssuerError.Need(request!=null && request.KeyId==KeyId,Changed);
             customer=Customer(customer);
-            IssuerError.Need(!days.HasValue || (days.Value>=1 && days.Value<=36500),"مدت باید بین ۱ و ۳۶۵۰۰ روز باشد.");
+            IssuerError.Need(!days.HasValue || (days.Value>=1 && days.Value<=36500),DisplayLanguage.Pick("مدت باید بین ۱ و ۳۶۵۰۰ روز باشد.","Choose between 1 and 36,500 days."));
             var target=Path.GetFullPath(output);
             var dir=Path.GetDirectoryName(target);
             Product.LocalOnly(target);
@@ -228,9 +228,9 @@ namespace Studio {
                 && !ContainsFile(Home,target) && !Path.GetFileName(target).Contains(":") &&
                 String.Equals(Path.GetExtension(target),".fvlicense",StringComparison.OrdinalIgnoreCase) &&
                 !File.Exists(target) && !Directory.Exists(target),
-                "برای فایل ‎.fvlicense نام تازه‌ای بیرون از کیت و پوشهٔ کلیدها انتخاب کنید.");
+                DisplayLanguage.Pick("برای فایل ‎.fvlicense نام تازه‌ای بیرون از کیت و پوشهٔ کلیدها انتخاب کنید.","Choose a new .fvlicense file outside the kit and key folders."));
             var last=IssueRequest.Read(request.Source,KeyId);
-            IssuerError.Need(request.Checksum==last.Checksum,"درخواست تغییر کرده است. آن را دوباره بررسی کنید.");
+            IssuerError.Need(request.Checksum==last.Checksum,DisplayLanguage.Pick("درخواست تغییر کرده است. آن را دوباره بررسی کنید.","Request has changed. Review it again."));
             var payload=Product.Utf8.GetBytes(Json().Serialize(new {
                 version=2,product="FastViewshed",key_id=KeyId,device_id=last.Device,mac_ids=last.Macs,
                 customer=customer,license_id=Guid.NewGuid().ToString("N"),activation_mode="first_activation",duration_days=days
@@ -239,12 +239,12 @@ namespace Studio {
             using(var key=Unlock()) {
                 signature=key.SignData(payload,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
                 IssuerError.Need(key.VerifyData(payload,signature,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1),
-                    "کنترل امضای مجوز ناموفق بود.");
+                    DisplayLanguage.Pick("کنترل امضای مجوز ناموفق بود.","License signature verification failed."));
             }
             var doc=Product.Utf8.GetBytes(Json().Serialize(new {
                 payload=Convert.ToBase64String(payload),signature=Convert.ToBase64String(signature)
             }));
-            IssuerError.Need(doc.Length<=32768,"اندازهٔ مجوز نامعتبر است.");
+            IssuerError.Need(doc.Length<=32768,DisplayLanguage.Pick("اندازهٔ مجوز نامعتبر است.","Invalid license size."));
             string stage=Path.Combine(dir,".fvs-"+Guid.NewGuid().ToString("N")+".tmp");
             try {
                 Product.WriteNew(stage,doc);

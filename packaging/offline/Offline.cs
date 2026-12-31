@@ -11,40 +11,40 @@ namespace Studio {
     internal static class Offline {
         internal static readonly string Root = Path.GetDirectoryName(typeof(Offline).Assembly.Location);
         internal static readonly string Out = Path.Combine(Root, "Output");
-        const string Incomplete = "بستهٔ آفلاین ناقص یا تغییر کرده است. فایل اصلی را دوباره در یک پوشهٔ محلی خالی باز کنید.";
+        static string Incomplete { get { return DisplayLanguage.Pick("بستهٔ آفلاین ناقص یا تغییر کرده است. فایل اصلی را دوباره در یک پوشهٔ محلی خالی باز کنید.","‎Offline kit incomplete or modified. Extract the original ZIP into an empty local folder."); } }
         internal static string SafeError(Exception problem) {
-            if (problem is UnauthorizedAccessException) return "پوشه اجازهٔ نوشتن ندارد. کیت را به یک مسیر محلی قابل نوشتن منتقل کنید.";
-            if (problem is PathTooLongException) return "مسیر طولانی است. کیت را در پوشهٔ کوتاه‌تری باز کنید.";
+            if (problem is UnauthorizedAccessException) return DisplayLanguage.Pick("پوشه اجازهٔ نوشتن ندارد. کیت را به یک مسیر محلی قابل نوشتن منتقل کنید.","Move the kit to a writable local folder.");
+            if (problem is PathTooLongException) return DisplayLanguage.Pick("مسیر طولانی است. کیت را در پوشهٔ کوتاه‌تری باز کنید.","Path too long. Extract the kit to a shorter path.");
             if (problem is InvalidDataException && problem.Message.Length > 0 && problem.Message[0] > 127) return problem.Message;
-            if (problem is IOException) return "دسترسی به فایل ممکن نیست. فضای آزاد، بسته بودن فایل و اجازهٔ نوشتن را بررسی کنید.";
-            return "ساخت کامل نشد. ورودی‌ها، بستهٔ اصلی و ‎.NET Framework 4.7.2 یا جدیدتر را بررسی کنید.";
+            if (problem is IOException) return DisplayLanguage.Pick("دسترسی به فایل ممکن نیست. فضای آزاد، بسته بودن فایل و اجازهٔ نوشتن را بررسی کنید.","Check available space, file locks and write permissions.");
+            return DisplayLanguage.Pick("ساخت کامل نشد. ورودی‌ها، بستهٔ اصلی و ‎.NET Framework 4.7.2 یا جدیدتر را بررسی کنید.","Build failed. Check the inputs, original kit and .NET Framework 4.7.2 or newer.");
         }
         internal static byte[] PublicInput(string file) {
             string name=Path.GetFileName(file);
             bool key=String.Equals(name,"public_key.json",StringComparison.OrdinalIgnoreCase);
             Product.Check(key || String.Equals(name,"FastViewshed.exe",StringComparison.OrdinalIgnoreCase),
-                "فقط فایل عمومی یا راه‌انداز معتبر صادرکننده را انتخاب کنید.");
+                DisplayLanguage.Pick("فقط فایل عمومی یا راه‌انداز معتبر صادرکننده را انتخاب کنید.","‎Choose only a trusted public key or original application EXE."));
             try {
                 byte[] data=key ? Product.ReadSmall(file,8192) : Branding.Resource(file,102);
                 return Branding.PublicOnly(data);
             } catch(Exception) {
-                throw new InvalidDataException("فایل عمومی صادرکننده خوانده نشد یا با قالب مجوز برنامه سازگار نیست.");
+                throw new InvalidDataException(DisplayLanguage.Pick("فایل عمومی صادرکننده خوانده نشد یا با قالب مجوز برنامه سازگار نیست.","‎Unreadable or incompatible issuer public key."));
             }
         }
         internal static byte[] Startup(string file) {
             bool embedded=String.Equals(Path.GetFileName(file),"FastViewshed.exe",StringComparison.OrdinalIgnoreCase);
             Product.Check(embedded || String.Equals(Path.GetExtension(file),".png",StringComparison.OrdinalIgnoreCase),
-                          "تصویر صفحهٔ شروع باید PNG باشد.");
+                          DisplayLanguage.Pick("تصویر صفحهٔ شروع باید PNG باشد.","‎The startup image must be a PNG."));
             try {
                 return Branding.Logo(embedded ? Branding.Resource(file,101) : Product.ReadSmall(file,32*1024*1024));
             } catch(Exception) {
-                throw new InvalidDataException("PNG خوانا و دارای بخش مرئی انتخاب کنید. حداکثر ۳۲ مگابایت و ۲۴ میلیون پیکسل.");
+                throw new InvalidDataException(DisplayLanguage.Pick("PNG خوانا و دارای بخش مرئی انتخاب کنید. حداکثر ۳۲ مگابایت و ۲۴ میلیون پیکسل.","‎Choose a visible PNG up to 32 MB and 24 megapixels."));
             }
         }
         internal static void VerifySource() {
             Product.RequireHost();
             Product.LocalOnly(Root);
-            Product.Check(Root.Length<=70,@"کیت را در مسیر کوتاهی مانند C:\FVS-Studio باز کنید.");
+            Product.Check(Root.Length<=70,DisplayLanguage.Pick(@"کیت را در مسیر کوتاهی مانند C:\FVS-Studio باز کنید.",@"‎Use a short path such as C:\FVS-Studio."));
             var folder=Path.Combine(Root,"Source");
             var index=Path.Combine(folder,"MANIFEST.json");
             try {
@@ -95,14 +95,14 @@ namespace Studio {
         internal static string Build(byte[] publicData, byte[] png, Action<int,string> progress) {
             bool created;
             using(var gate=new System.Threading.Mutex(false,"FastViewshed.StudioUltra.OwnerBuild",out created)) {
-                Product.Check(created,"یک خروجی دیگر در حال ساخت است. پس از پایان آن دوباره تلاش کنید.");
+                Product.Check(created,DisplayLanguage.Pick("یک خروجی دیگر در حال ساخت است. پس از پایان آن دوباره تلاش کنید.","‎A build is already in progress. Try again when it finishes."));
                 return BuildAlone(publicData,png,progress);
             }
         }
         static string BuildAlone(byte[] publicData,byte[] png,Action<int,string> progress) {
             bool prepare = (publicData==null && png==null);
-            Product.Check(prepare || (publicData!=null && png!=null),"ابتدا تأییدکنندهٔ عمومی و تصویر شروع را انتخاب کنید.");
-            progress(3,"بررسی فایل‌های کیت");
+            Product.Check(prepare || (publicData!=null && png!=null),DisplayLanguage.Pick("ابتدا تأییدکنندهٔ عمومی و تصویر شروع را انتخاب کنید.","‎Select a public verifier and a startup image first."));
+            progress(3,DisplayLanguage.Pick("بررسی فایل‌های کیت","Checking kit files"));
             VerifySource();
             var deps=Path.Combine(Root,"Dependencies");
             var runtime=Path.Combine(deps,"runtime_win64.zip");
@@ -117,12 +117,12 @@ namespace Studio {
             Product.LocalOnly(work);
             Product.Check(File.Exists(runtime), Incomplete);
             Product.Check(new DriveInfo(Path.GetPathRoot(Root)).AvailableFreeSpace>=6L*1024*1024*1024,
-                          "برای ساخت حداقل ۶ گیگابایت فضای خالی لازم است.");
-            Product.Check(!Directory.Exists(work) && !File.Exists(work),"این مسیر موقت قبلاً استفاده شده است. دوباره تلاش کنید.");
+                          DisplayLanguage.Pick("برای ساخت حداقل ۶ گیگابایت فضای خالی لازم است.","‎At least 6 GB of free space is required."));
+            Product.Check(!Directory.Exists(work) && !File.Exists(work),DisplayLanguage.Pick("این مسیر موقت قبلاً استفاده شده است. دوباره تلاش کنید.","‎Temporary path already used. Try again."));
             Directory.CreateDirectory(python);
             bool cleaned=false;
             try {
-                progress(9,"کنترل محیط اجرای آفلاین");
+                progress(9,DisplayLanguage.Pick("کنترل محیط اجرای آفلاین","Checking offline runtime"));
                 Interpreter(runtime,python);
                 var command="-I -B -S -X utf8 -u "+Q(script)+(prepare?" prepare":" setup")+
                         " --dependencies "+Q(deps)+" --out "+Q(target);
@@ -134,7 +134,7 @@ namespace Studio {
                     Product.WriteNew(logo, png);
                     command+=" --public-key "+Q(key)+" --logo "+Q(logo);
                 }
-                progress(23,"بررسی وابستگی‌ها و فایل‌های برنامه");
+                progress(23,DisplayLanguage.Pick("بررسی وابستگی‌ها و فایل‌های برنامه","Checking dependencies and application files"));
                 var start=new ProcessStartInfo(Path.Combine(python,"python.exe"),command) {
                     UseShellExecute=false, WorkingDirectory=python, CreateNoWindow=true,
                     RedirectStandardOutput=true, RedirectStandardError=true,
@@ -151,33 +151,33 @@ namespace Studio {
                     child.Start(); child.BeginErrorReadLine();
                     // Accept only fixed stage labels and numeric compiler diagnostics.
                     // Do not copy arbitrary filenames or untrusted input into UI errors or logs.
-                    string line,step="بررسی ورودی‌ها",code="";
+                    string line,step=DisplayLanguage.Pick("بررسی ورودی‌ها","Checking inputs"),code="";
                     int checkedCopies=0;
                     while((line=child.StandardOutput.ReadLine())!=null) {
-                        if(line.StartsWith("PASS all "))progress(43,step="تهیهٔ بستهٔ مستقل");
-                        else if(line.StartsWith("PASS 142 "))progress(57,step="ساخت ابزار نگهداری");
-                        else if(line.StartsWith("PASS Windows "))progress(63,step="کنترل منابع عمومی");
-                        else if(line=="FVS resource")progress(64,step="آماده‌سازی نشان و تصویر شروع");
-                        else if(line=="FVS launcher")progress(66,step="ساخت راه‌انداز برنامه");
-                        else if(line=="FVS installer")progress(69,step="ساخت نصب‌کنندهٔ ۶۴ بیتی");
-                        else if(line=="FVS verification")progress(74,step="آزمون سلامت نصب‌کننده");
-                        else if(line=="FVS output")progress(84,step="بررسی نسخهٔ خروجی مشتری");
-                        else if(line.StartsWith("PASS 3."))progress(++checkedCopies==1?79:91,step="کنترل صحت نسخهٔ مشتری");
-                        else if(line=="FVS io-112")code="فضای آزاد کافی نیست.";
-                        else if(line=="FVS io-32"||line=="FVS io-33")code="یک فایل هنوز باز است.";
-                        else if(line=="FVS io-5")code="دسترسی به فایل مجاز نیست.";
-                        else if(line=="FVS io-206")code="مسیر را کوتاه‌تر کنید.";
+                        if(line.StartsWith("PASS all "))progress(43,step=DisplayLanguage.Pick("تهیهٔ بستهٔ مستقل","Preparing standalone package"));
+                        else if(line.StartsWith("PASS 147 "))progress(57,step=DisplayLanguage.Pick("ساخت ابزار نگهداری","Building maintenance tool"));
+                        else if(line.StartsWith("PASS Windows "))progress(63,step=DisplayLanguage.Pick("کنترل منابع عمومی","Checking public resources"));
+                        else if(line=="FVS resource")progress(64,step=DisplayLanguage.Pick("آماده‌سازی نشان و تصویر شروع","Preparing icon and startup image"));
+                        else if(line=="FVS launcher")progress(66,step=DisplayLanguage.Pick("ساخت راه‌انداز برنامه","Building app launcher"));
+                        else if(line=="FVS installer")progress(69,step=DisplayLanguage.Pick("ساخت نصب‌کنندهٔ ۶۴ بیتی","Creating 64-bit installer"));
+                        else if(line=="FVS verification")progress(74,step=DisplayLanguage.Pick("آزمون سلامت نصب‌کننده","Testing installer integrity"));
+                        else if(line=="FVS output")progress(84,step=DisplayLanguage.Pick("بررسی نسخهٔ خروجی مشتری","Checking customer build"));
+                        else if(line.StartsWith("PASS 3."))progress(++checkedCopies==1?79:91,step=DisplayLanguage.Pick("کنترل صحت نسخهٔ مشتری","Verifying customer package"));
+                        else if(line=="FVS io-112")code=DisplayLanguage.Pick("فضای آزاد کافی نیست.","Not enough free space.");
+                        else if(line=="FVS io-32"||line=="FVS io-33")code=DisplayLanguage.Pick("یک فایل هنوز باز است.","A file is still open.");
+                        else if(line=="FVS io-5")code=DisplayLanguage.Pick("دسترسی به فایل مجاز نیست.","Access denied.");
+                        else if(line=="FVS io-206")code=DisplayLanguage.Pick("مسیر را کوتاه‌تر کنید.","Use a shorter path.");
                         else {
                             var error=System.Text.RegularExpressions.Regex.Match(line,@"\berror (CS[0-9]{4})\b");
                             if(error.Success)code=error.Groups[1].Value;
                         }
                     }
                     child.WaitForExit();
-                    Product.Check(child.ExitCode==0,"خطا در مرحلهٔ «"+step+"». "+(code==""?
-                        "فضای خالی، کیت و ‎.NET ویندوز را بررسی کنید.":code));
+                    Product.Check(child.ExitCode==0,DisplayLanguage.Pick("خطا در مرحلهٔ «","‎Failed during “")+step+DisplayLanguage.Pick("». ","”. ")+(code==""?
+                        DisplayLanguage.Pick("فضای خالی، کیت و ‎.NET ویندوز را بررسی کنید.","Check free space, the kit and .NET for Windows."):code));
                 }
-                if(prepare) { progress(100,"کنترل کیت تکمیل شد"); return null; }
-                progress(94,"تطبیق هش نصب‌کننده");
+                if(prepare) { progress(100,DisplayLanguage.Pick("کنترل کیت تکمیل شد","Kit verified")); return null; }
+                progress(94,DisplayLanguage.Pick("تطبیق هش نصب‌کننده","Matching installer checksum"));
                 var customer=Path.Combine(target,"Customer");
                 var setup=Path.Combine(customer,Product.SetupName);
                 Product.LocalOnly(setup);
@@ -185,16 +185,16 @@ namespace Studio {
                 string tested=Product.Hash(setup);
                 Product.Check(Directory.GetFileSystemEntries(customer).Length==2 &&
                     File.ReadAllText(setup+".sha256").Trim()==tested+"  "+Product.SetupName,
-                    "هش نصب‌کننده یکسان نیست. فایل قبلی حفظ شد.");
-                progress(97,"انتقال امن به پوشهٔ خروجی");
+                    DisplayLanguage.Pick("هش نصب‌کننده یکسان نیست. فایل قبلی حفظ شد.","‎Installer checksums differ. Previous file preserved."));
+                progress(97,DisplayLanguage.Pick("انتقال امن به پوشهٔ خروجی","Moving files safely to output"));
                 Directory.CreateDirectory(Out);
                 Product.LocalOnly(final);
-                progress(98,"کنترل نسخهٔ نهایی مشتری");
+                progress(98,DisplayLanguage.Pick("کنترل نسخهٔ نهایی مشتری","Verifying final customer files"));
                 Product.DeliverSetup(setup,tested,work,final);
-                progress(99,"پایان ساخت و بستن فایل‌ها");
+                progress(99,DisplayLanguage.Pick("پایان ساخت و بستن فایل‌ها","Finishing build and closing files"));
                 Product.CleanTemporary(work);
                 cleaned=true;
-                progress(100,"فایل مشتری آماده است");
+                progress(100,DisplayLanguage.Pick("فایل مشتری آماده است","Customer installer ready"));
                 return final;
             } finally {
                 // Only this invocation's new workspace, never Output or the selected files.
@@ -228,7 +228,7 @@ namespace Studio {
             } catch(Exception ex) {
                 if(!ui)Console.Error.WriteLine("FVS-ERROR "+ex.GetType().Name+" "+ex.HResult.ToString("X8"));
                 if(ui)MessageBox.Show(SafeError(ex),Product.Name,MessageBoxButtons.OK,MessageBoxIcon.Error,
-                    MessageBoxDefaultButton.Button1,MessageBoxOptions.RightAlign|MessageBoxOptions.RtlReading);
+                    MessageBoxDefaultButton.Button1,DisplayLanguage.English?(MessageBoxOptions)0:MessageBoxOptions.RightAlign|MessageBoxOptions.RtlReading);
                 return 1;
             }
         }

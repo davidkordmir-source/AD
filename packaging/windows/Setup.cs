@@ -44,7 +44,9 @@ namespace Studio {
             try {
                 Stage(root);
                 Product.Check(Store.Owned(root),"Incomplete payload.");
-                Console.WriteLine("PASS 3.7.3 x64 package: verified all resources and extracted the application. No Windows installation or activation performed.");
+                Console.WriteLine("PASS 3.7.3 x64  "+DisplayLanguage.Pick(
+                    "همهٔ منابع تأیید و فایل‌های برنامه استخراج شدند. برنامه نصب یا فعال نشد.",
+                    "Verified all resources and extracted the application. No installation or activation was performed."));
             } finally { Product.CleanTemporary(root); }
         }
         static string Install(string selectedRoot,Action<int,string> progress) {
@@ -57,23 +59,28 @@ namespace Studio {
                 Platform.CheckNotRunning();
                 store.Recover();
                 Product.FreeSpace(store.Home,4L * 1024 * 1024 * 1024);
-                progress(8,"کنترل سلامت فایل‌ها و آماده‌سازی نسخهٔ جدید");
+                progress(8,DisplayLanguage.Pick("کنترل سلامت فایل‌ها و آماده‌سازی نسخهٔ جدید",
+                        "Checking package integrity and preparing files"));
                 string staging=store.NewStage();
                 try {
                     Stage(staging);
-                    progress(31,"پشتیبان‌گیری و بررسی محل نصب");
+                    progress(31,DisplayLanguage.Pick("پشتیبان‌گیری و بررسی محل نصب",
+                        "Backing up files and checking the destination"));
                     Platform.FinishPending(store,staging);
                     var previous=Platform.InspectPrevious(store,staging);
                     if(previous.Count>0)saved=store.Backups;
                     else if (!Directory.Exists(store.App)) saved=Platform.SnapshotPrevious(store);
                     Platform.CheckNotRunning();
                     var old=store.Apply(staging, app => {
-                        progress(43,"آماده‌سازی محیط آفلاین ممکن است چند دقیقه طول بکشد.");
+                        progress(43,DisplayLanguage.Pick("آماده‌سازی محیط آفلاین ممکن است چند دقیقه طول بکشد.",
+                            "Preparing the offline environment. This may take a few minutes."));
                         Platform.Initialize(app);
-                        progress(82,"ثبت فهرست فایل‌ها برای بازگردانی و حذف ایمن");
+                        progress(82,DisplayLanguage.Pick("ثبت فهرست فایل‌ها برای بازگردانی و حذف ایمن",
+                            "Recording files for safe restore and removal"));
                         Inventory.Record(app);
                     }, app => {
-                        progress(95,"ثبت در فهرست برنامه‌ها و ساخت فایل اجرایی دسکتاپ");
+                        progress(95,DisplayLanguage.Pick("ثبت در فهرست برنامه‌ها و ساخت فایل اجرایی دسکتاپ",
+                            "Registering Studio in Windows and creating the desktop application"));
                         Platform.RegisterUpgrade(app,previous);
                     });
                     if (old!=null) saved=old;
@@ -88,7 +95,8 @@ namespace Studio {
                 Product.Check(Platform.ExistingRoot()==selectedRoot,"مسیر نصب تغییر کرده است. دوباره تلاش کنید.");
                 var store=new Store(selectedRoot);
                 using(store.Lock()) {
-                    store.Recover();progress(18,"کنترل نسخهٔ پشتیبان و ثبت ویندوز");
+                    store.Recover();progress(18,DisplayLanguage.Pick("کنترل نسخهٔ پشتیبان و ثبت ویندوز",
+                        "Checking the backup and Windows registration"));
                     return Platform.Rollback(store);
                 }
             }
@@ -105,12 +113,13 @@ namespace Studio {
                     Wizard.EnableDpi();
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
-                    var registered=Platform.ExistingRoot();
+                    bool upgrade;
+                    var registered=Platform.ExistingRoot(out upgrade);
                     using(var form=new Wizard(registered??Product.Root,registered!=null)) {
                         form.InstallAction=delegate(string location,Action<int,string> progress) {
                             return Install(location,progress);
                         };
-                        form.ConfigureExisting(Platform.LegacyPresent(),Platform.CanRestore(registered)?
+                        form.ConfigureExisting(upgrade || Platform.LegacyPresent(),Platform.CanRestore(registered)?
                             new Func<string,Action<int,string>,string>(Restore):null);
                         Application.Run(form);
                         return form.Result;
@@ -118,8 +127,8 @@ namespace Studio {
                 }
                 return 0;
             } catch (Exception ex) {
-                if (!cli) MessageBox.Show(ex.Message,Product.Name,MessageBoxButtons.OK,MessageBoxIcon.Error);
-                else Console.Error.WriteLine("Setup failed. "+ex.GetType().Name);
+                if (!cli) InstallDialog.Notify(null,InstallDialog.Problem(ex,DisplayLanguage.English),true);
+                else Console.Error.WriteLine("FAIL "+ex.GetType().Name+"  "+InstallDialog.Problem(ex,DisplayLanguage.English));
                 return 1;
             }
         }

@@ -197,7 +197,7 @@ namespace Studio {
         // 3.7.2 introduced the shared installation identity and backup marker.
         // Older version-specific entries still use the legacy migration checks.
         static bool SupportedVersion(string version) {
-            return version==Product.Version || version=="3.7.3" || version=="3.7.2";
+            return version==Product.Version || version=="3.7.4" || version=="3.7.3" || version=="3.7.2";
         }
         internal static string RegisteredRoot(Dictionary<string,object> record) {
             if(record==null)return null;

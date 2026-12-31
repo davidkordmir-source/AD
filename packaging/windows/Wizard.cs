@@ -498,7 +498,7 @@ namespace Studio {
                 DrawText(g,error?T("نیاز به بررسی","Action required"):T(detailsFa[i],detailsEn[i]),
                     702,y+24,148,24,12.5f,Muted,false,native);
             }
-            DrawText(g,"3.7.4    /    WINDOWS x64",706,503,199,31,13,Ink,true,ltr);
+            DrawText(g,"3.7.5    /    WINDOWS x64",706,503,199,31,13,Ink,true,ltr);
             DrawText(g,T("نصب آفلاین","Offline setup"),414,22,218,32,15,Teal,true,native);
             if(page==0 || page>=2)Surface(g,44,219,590,page==0?70:138,12,Paper);
             if(page==0) {

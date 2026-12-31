@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import traceback
-APP_VERSION = '3.7.4'
+APP_VERSION = '3.7.5'
 APP_NAME = 'Fast Viewshed Studio Ultra'
 APP_ID = 'FastViewshed.Studio.Ultra'
 os.environ['PROJ_NETWORK'] = 'OFF'
@@ -1718,7 +1718,7 @@ try:
             self.form_panel = form_panel
             self.drawer_slide = QtCore.QPropertyAnimation(form_panel, b'pos', self)
             self.drawer_slide.setEasingCurve(QtCore.QEasingCurve.OutCubic)
-            self.drawer_slide.setDuration(215)
+            self.drawer_slide.setDuration(190)
             self.drawer_slide.finished.connect(self.drawer_finished)
             self.inspector_toggle.toggled.connect(self.slide_drawer)
             form_panel.setMinimumWidth(380)
@@ -1999,7 +1999,7 @@ try:
             self.image = QtWidgets.QLabel('پیش\u200cنمایش هر نقطه پس از محاسبه نمایش داده می\u200cشود.')
             self.image.setAlignment(QtCore.Qt.AlignCenter)
             self.image.setMinimumSize(300, 300)
-            self.image.setStyleSheet('background:#171c23; border:1px solid #455061; border-radius:8px;')
+            self.image.setObjectName('startupPreviewArea')
             self.preview_stack = QtWidgets.QStackedWidget()
             map_panel = QtWidgets.QWidget()
             map_layout = QtWidgets.QVBoxLayout(map_panel)
@@ -2123,7 +2123,6 @@ try:
             legend.setText('<span style="color:#35e1c2">■</span> قابل‌دید &nbsp;&nbsp; '
                            '<span style="color:#dc6491">■</span> پنهان &nbsp;&nbsp; '
                            '<span style="color:#a692f2">■</span> نامعلوم')
-            legend.setStyleSheet('background:#222a34;border:1px solid #455061;border-radius:7px;padding:6px;')
             canvas_grid.addWidget(legend, 0, 0, QtCore.Qt.AlignBottom | QtCore.Qt.AlignRight)
             def update_coverage_legend(*_):
                 legend.setVisible(self.coverage_toggle.isChecked() and self.preview_mode.currentData() == 'classes')
@@ -2264,7 +2263,7 @@ try:
             panel.move(start)
             panel.show()
             panel.raise_()
-            if os.environ.get('FAST_VIEWSHED_REDUCE_MOTION') == '1':
+            if not display.motion_allowed():
                 panel.move(end)
                 self.drawer_finished()
                 return
@@ -3251,7 +3250,7 @@ try:
                 app.exit(1)
                 return
             if not preferences.configured and not os.environ.get('FAST_VIEWSHED_SMOKE_REPORT'):
-                QtCore.QTimer.singleShot(100, window.initialize_administrator)
+                splash.when_retired(window.initialize_administrator)
         QtCore.QTimer.singleShot(0, reveal_window)
         report_path = os.environ.get('FAST_VIEWSHED_SMOKE_REPORT')
         if report_path:

@@ -27,7 +27,7 @@ $report=Join-Path $root 'Evidence.json'
 foreach ($k in @('Legacy\License_OwnerData','Old','New','Invalid','OtherIdentity','Views')) {
     [void][IO.Directory]::CreateDirectory((Join-Path $root $k))
 }
-$checks=[ordered]@{version='3.7.4';status='started';windows_build=[Environment]::OSVersion.Version.Build;
+$checks=[ordered]@{version='3.7.5';status='started';windows_build=[Environment]::OSVersion.Version.Build;
     activation_tested=$false;analysis_ran=$false;synthetic_only=$true;consent_and_dpapi=$false;
     owner_to_build=$false;installation=$false;request_export=$false;issued_from_gui=$false;
     current_client=$false;previous_client=$false;uninstall=$false;failure_stage='setup'}
@@ -68,7 +68,7 @@ try {
     Assert-Issuer ($proc.ExitCode -eq 0) 'Install failed.'
     $record=Get-ItemProperty -LiteralPath $reg
     $app=$record.InstallLocation
-    Assert-Issuer ($record.DisplayVersion -eq '3.7.4' -and $app.StartsWith($env:LOCALAPPDATA+'\') -and $app.EndsWith('\FVSStudio\App')) 'Unexpected installation.'
+    Assert-Issuer ($record.DisplayVersion -eq '3.7.5' -and $app.StartsWith($env:LOCALAPPDATA+'\') -and $app.EndsWith('\FVSStudio\App')) 'Unexpected installation.'
     $checks.installation=$true
     $checks.failure_stage='public-key-handoff'
     $public=Join-Path $root 'New\public_key.json'
@@ -109,9 +109,9 @@ try {
     Invoke-TestDriver 'issue'
     $checks.issued_from_gui=$true
     foreach ($test in @('Old','New')) {
-        $checks.failure_stage='verify-373-'+$test
-        Invoke-Client $previous $test 'verify'
         $checks.failure_stage='verify-374-'+$test
+        Invoke-Client $previous $test 'verify'
+        $checks.failure_stage='verify-375-'+$test
         Invoke-Client $app $test 'verify'
     }
     $checks.previous_client=$true

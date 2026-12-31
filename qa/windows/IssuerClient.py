@@ -57,8 +57,8 @@ def main():
     from PySide6 import QtCore as C, QtWidgets as W
     from licensing import LicenseError, LicenseGuard, LICENSING_REQUIRED
     version = (program / 'VERSION.txt').read_text(encoding='utf-8-sig').strip()
-    assert version in ('3.7.2','3.7.3','3.7.4')
-    bilingual = version in ('3.7.3','3.7.4')
+    assert version in ('3.7.2','3.7.3','3.7.4','3.7.5')
+    bilingual = version in ('3.7.3','3.7.4','3.7.5')
     if bilingual:
         from license_dialog import ActivationDialog
         from studio_language import english

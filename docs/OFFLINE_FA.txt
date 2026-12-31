@@ -1,4 +1,4 @@
-﻿کیت آفلاین مالک  •  Fast Viewshed Studio Ultra 3.7.4  •  Windows x64
+﻿کیت آفلاین مالک  •  Fast Viewshed Studio Ultra 3.7.5  •  Windows x64
 
 نشان ثابت قله در ویندوز باقی می‌ماند. PNG انتخابی شما در مرکز صفحهٔ شروع می‌آید. پوشهٔ design در Source شامل SVG و ICO است.
 
@@ -30,6 +30,18 @@ ZIP را کامل در پوشه‌ای محلی و قابل نوشتن باز ک
 زبان و قلم
 برای انگلیسی شدن ابزار مالک، دکمهٔ English بالای پنجره را بزنید. در برنامه از «تنظیمات» زبان و «قلم رابط…» را انتخاب کنید. برای بازگشت به قلم خودکار «پیش‌فرض» را بزنید.
 
+- استودیوی آغاز… را از تنظیمات باز کنید. بین خطوط تراز، گرادیان آرام و محو ساده انتخاب کنید. هماهنگی رنگ با لوگو اختیاری است. پیش‌نمایش را ببینید و ذخیره کنید. تغییر در اجرای بعدی اعمال می‌شود. در Build، تصویر شروع را برای خروجی انتخاب می‌کنید. سبک و هماهنگی رنگ انتخاب محلی هر حساب‌اند. آیکون برنامه با PNG تغییر نمی‌کند.
+- حرکت نرم پس از رها کردن ماوس چهار سطح دارد. پیش‌فرض «متعادل» است. برای حرکت بیشتر «قوی» و برای دقت بدون ادامهٔ حرکت «خاموش» را انتخاب کنید. گزینهٔ خاموش قبلی حفظ می‌شود. کشیدن سریع پس‌زمینه با دکمهٔ چپ باعث ادامهٔ حرکت می‌شود. با کلیک، کشیدن تازه، چرخ ماوس یا فشردن کلید متوقف می‌شود.
+- تم رابط… چهار انتخاب گرافیت تیره، آبی سنگی، ابری روشن و ماسهٔ گرم دارد. در زبانهٔ «استودیوی تم» یک تم اختصاصی را نام‌گذاری و ذخیره کنید. رنگ زمینه و تأکید، گرادیان و شفافیت قابل تنظیم‌اند. برنامه کنتراست متن را تنظیم می‌کند. «پیش‌فرض» تم گرافیت را برمی‌گرداند. «انصراف» پیش‌نمایش را کنار می‌گذارد. رنگ‌های داده و راهنمای نقشه ثابت‌اند.
+- پنل‌های شیشه‌ای سایه و رنگ نیمه‌شفاف را به پنل‌های شناور می‌دهد. در نبود پشتیبانی سیستم یا در حالت کم‌مصرف، زمینه یکدست است. با کاهش حرکت ویندوز، لغزش و انیمیشن‌های جدید غیرفعال می‌شوند.
+- از نوار ابزار شناور به تنظیمات، راهنمای کلیدها و نمای سینمایی دسترسی دارید. در تنظیمات می‌توانید نوار را پنهان کنید. با Ctrl+Shift+Space وارد نمای سینمایی شوید. با Esc، همان میان‌بر یا دکمهٔ بازگشت، چیدمان قبلی برمی‌گردد. دکمهٔ بازگشت حتی با نوار خاموش در دسترس می‌ماند.
+
+کارت شروع پس از اولین رسم پنجرهٔ اصلی به‌آرامی محو می‌شود. زمان هدف ۴۵۰ میلی‌ثانیه است و سرعت واقعی به زمان رسم بستگی دارد. پیشرفت نامعین است. هیچ درصدی حدس زده نمی‌شود. پنجره در حالت بیشینه و قابل بازگردانی باز می‌شود.
+
 English
 Open Build.exe and select English. Use Identity and license issuer for an existing identity or explicit opt-in to a separate new identity. Only your original identity supports earlier customers. Keep the private key on its original Windows PC and account.
 Choose Use for installer build, select a startup PNG and build the installer. Send only the setup and checksum. After the customer exports a .fvrequest, enter the customer's name and term or Unlimited. Confirm and save the .fvlicense privately for that customer. See Source\README.md.
+
+In Settings, choose Interface theme to preview four palettes or save one named custom design in Theme Studio. Pick surface and accent colors, gradient and transparency. Glass UI uses tinted panels with shadows and a solid fallback. Low power reduces redraws. Splash Studio previews three styles with optional local logo tint matching. The Build tool previews the default card. Per-user settings stay on this device.
+
+Glide after mouse release offers Off, Gentle, Balanced and Strong. Balanced is the default. Windows reduced motion overrides automatic movement. Use the optional Dynamic Dock for settings, shortcuts and Cinematic view. Press Ctrl+Shift+Space to toggle the view, or Esc to restore the previous layout.

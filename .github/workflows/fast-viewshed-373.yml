@@ -7,7 +7,7 @@ jobs:
   test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == $env:GITHUB_SHA &&
+      github.event.before == 'e23ba644d3a8c24b988042bfbc2d9752a755de9e' &&
       github.event.forced == false
     strategy:
       fail-fast: false
@@ -26,7 +26,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if ($env:HOSTED -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or ![Environment]::Is64BitProcess) { throw 'Disposable hosted x64 Windows required.' }
           & git -c core.autocrlf=false init --quiet source
-          $pinned = 'e3933675717c10eddd5cd44abd060b2b64026cae'
+          $pinned = $env:GITHUB_SHA
           & git -C source fetch --quiet --no-tags --depth=1 https://github.com/davidkordmir-source/AD.git $pinned
           if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
           & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD

@@ -47,7 +47,7 @@ REVIEWED = {
     'app/fonts/Inter.ttf': '29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031',
     'app/fonts/Vazirmatn-OFL.txt': '17e355067c8284f47743a1ee3b1ef7ff684ff0601eda357f9353b10b3016ab31',
     'app/fonts/Vazirmatn.ttf': '696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca',
-    'app/license_dialog.py': '595279298170e34e49fcd3fcaed51d6be0f290beb74bbe7444ec3600c664d23b',
+    'app/license_dialog.py': 'd015994486f58d5a5c4fd0285752ab430a5a2f0f5273ab66561376ebcb63f976',
     'app/studio_language.py': '6fe41231b6851cf414c7b7c2f322547882f58b4e90d48e1d457beae4039be662',
     'app/studio_splash.py': 'ca59b9aecb89c236b0f0b834650b442a5d5b9ffce7359d888da0860620e7a3e1',
 }

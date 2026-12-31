@@ -102,8 +102,8 @@
       "size": 1503
     },
     "app/license_dialog.py": {
-      "sha256": "595279298170e34e49fcd3fcaed51d6be0f290beb74bbe7444ec3600c664d23b",
-      "size": 31509
+      "sha256": "d015994486f58d5a5c4fd0285752ab430a5a2f0f5273ab66561376ebcb63f976",
+      "size": 32678
     },
     "app/licensing.py": {
       "sha256": "dd0f44cab9d6024f3173557b88b764a0ce132eea49cd15131efec07652847abf",
@@ -206,7 +206,7 @@
       "size": 2809
     },
     "packaging/windows/FastViewshedLauncher.cs": {
-      "sha256": "3ccd07d54642b301d86d1c1d47aaf4968ae624d675f90d1b03efe9b165c58c84",
+      "sha256": "223cdd0ffc41a68117915117182a5477731d06433cfc4df5f3a51f538a7fae47",
       "size": 14430
     },
     "packaging/windows/Inventory.cs": {
@@ -262,7 +262,7 @@
       "size": 910
     },
     "qa/scope.py": {
-      "sha256": "da67bbea1049984577d54014e8e6ef437796a8ab88555379789406a3d099bc36",
+      "sha256": "f214e4d543bdb77d97182e970d49a2d7f04b45b789e53286dc51ade6b594c417",
       "size": 5261
     },
     "qa/windows/DesktopTests.cs": {

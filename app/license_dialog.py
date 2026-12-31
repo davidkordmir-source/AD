@@ -339,52 +339,83 @@ def enforce_runtime_license(window, guard):
     window.license_label.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
 
     class ResponsiveStatus(QtCore.QObject):
+        measuring = False
+
+        @staticmethod
+        def row_width(row, badge):
+            items = [row.itemAt(i) for i in range(row.count())]
+            items = [item for item in items if item.widget() is not badge]
+            return sum(max(item.minimumSize().width(), item.sizeHint().width())
+                       for item in items) + row.spacing() * max(0, len(items) - 1)
+
         def update(self):
+            if self.measuring or not getattr(window, '_license_caption', ''):
+                return
+            self.measuring = True
+            try:
+                self.place()
+            finally:
+                self.measuring = False
+
+        def place(self):
             header = window.header
             badge = window.license_label
-            wide = getattr(window, '_license_caption', '')
-            if not wide:
+            wide = window._license_caption
+            layout = header.layout()
+            actions = getattr(window, 'header_actions', layout)
+            if not hasattr(window, 'header_brand'):
+                available = header.width() - self.row_width(actions, badge) - 24
+                text = wide if available >= badge.fontMetrics().horizontalAdvance(wide) + 22 else tr('●  فعال', '●  Active')
+                minimum = badge.fontMetrics().horizontalAdvance(text) + 14
+                badge.setText(text)
+                badge.setMinimumWidth(minimum)
+                badge.setVisible(available >= minimum + 4)
                 return
-            # Keep the action reachable on smaller windows and show the
-            # complete date in its tooltip even if only a short badge fits.
-            actions = getattr(window, 'header_actions', header.layout())
-            if hasattr(window, 'header_brand'):
-                for button in window.workspace_buttons:
-                    # The translated text can be wider than Qt's initial minimum
-                    # before the inherited style and font have been polished.
-                    natural = max(button.sizeHint().width(),
-                                  button.fontMetrics().horizontalAdvance(button.text()) + 20)
-                    if button.minimumWidth() != natural:
-                        button.setMinimumWidth(natural)
-                title = window.header_brand.sizeHint().width()
-                needed = sum(max(item.minimumSize().width(), item.sizeHint().width())
-                             for i in range(actions.count()) for item in [actions.itemAt(i)]
-                             if item.widget() is not badge)
-                needed += 40 + actions.spacing() * (actions.count() - 1)
-                available = header.width() - needed
-                layout = header.layout()
-                stacked = available - title < max(128, badge.fontMetrics().horizontalAdvance(wide) + 20)
-                direction = (QtWidgets.QBoxLayout.TopToBottom if stacked else QtWidgets.QBoxLayout.LeftToRight)
-                if layout.direction() != direction:
-                    layout.setDirection(direction)
-                    header.updateGeometry()
-                if not stacked:
-                    available -= title
-            else:
-                available = header.width() - actions.sizeHint().width()
-                if not badge.isHidden():
-                    available += badge.sizeHint().width() + actions.spacing()
-            text = wide if available >= badge.fontMetrics().horizontalAdvance(wide) + 22 else tr('●  فعال', '●  Active')
-            badge.setText(text)
-            minimum = badge.fontMetrics().horizontalAdvance(text) + 14
+
+            # Windows may constrain a requested size to the monitor between
+            # two layout passes. Reserve the polished widths before Qt can
+            # squeeze a native menu button or the text next to it.
+            brand = window.header_brand
+            for button in header.findChildren(QtWidgets.QAbstractButton, options=QtCore.Qt.FindDirectChildrenOnly):
+                button.ensurePolished()
+                natural = max(button.sizeHint().width() + 4,
+                              button.fontMetrics().horizontalAdvance(button.text()) + 24)
+                if button.minimumWidth() != natural:
+                    button.setMinimumWidth(natural)
+            if badge.text() != wide:
+                badge.setText(wide)
+            minimum = max(badge.sizeHint().width(), badge.fontMetrics().horizontalAdvance(wide) + 20)
             if badge.minimumWidth() != minimum:
                 badge.setMinimumWidth(minimum)
-            badge.setVisible(available >= minimum + 4)
+            badge.show()
+            margins = layout.contentsMargins()
+            limit = max(window.minimumWidth(), window.screen().availableGeometry().width())
+            space = min(header.width(), limit) - margins.left() - margins.right()
+            title = self.row_width(brand, badge)
+            controls = self.row_width(actions, badge)
+            stacked = space < max(1100, title + controls + minimum + 48)
+            direction = QtWidgets.QBoxLayout.TopToBottom if stacked else QtWidgets.QBoxLayout.LeftToRight
+            changed = layout.direction() != direction
+            if changed:
+                layout.setDirection(direction)
+            # At compact widths share the shorter title row. On a very
+            # small display reserve a row of its own for the complete date.
+            target = layout if stacked and space < title + minimum + 16 else brand
+            if target.indexOf(badge) < 0:
+                for row in (actions, brand, layout):
+                    if row.indexOf(badge) >= 0:
+                        row.removeWidget(badge)
+                        break
+                target.addWidget(badge)
+                changed = True
+            if changed:
+                layout.invalidate()
+                header.updateGeometry()
 
         def eventFilter(self, sender, event):
             if event.type() in (QtCore.QEvent.Resize, QtCore.QEvent.Show, QtCore.QEvent.FontChange,
-                               QtCore.QEvent.LayoutDirectionChange):
-                QtCore.QTimer.singleShot(0, self.update)
+                               QtCore.QEvent.LayoutDirectionChange, QtCore.QEvent.LayoutRequest):
+                self.update()
             return False
     window._license_caption = ''
     window._license_style = ResponsiveStatus(window)

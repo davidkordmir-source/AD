@@ -107,7 +107,7 @@ internal static class FastViewshedLauncher
             {"fonts/Vazirmatn-OFL.txt","17e355067c8284f47743a1ee3b1ef7ff684ff0601eda357f9353b10b3016ab31"},
             {"fonts/Vazirmatn.ttf","696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca"},
             {"license_clock.py","02699b5b742d841e1a9321dfee04476fecc1c034f729fb4c4ddb7efa2e766801"},
-            {"license_dialog.py","595279298170e34e49fcd3fcaed51d6be0f290beb74bbe7444ec3600c664d23b"},
+            {"license_dialog.py","d015994486f58d5a5c4fd0285752ab430a5a2f0f5273ab66561376ebcb63f976"},
             {"licensing.py","dd0f44cab9d6024f3173557b88b764a0ce132eea49cd15131efec07652847abf"},
             {"professional_ui.py","04d365eeb591d226d76b8454716ffcc4d281e8407ed3014ea8706ca385f188e4"},
             {"sample_spacing.py","7ed47f1cb223308c908bbeb678f900433224d09cb264aa3215f6dfb004e1a586"},

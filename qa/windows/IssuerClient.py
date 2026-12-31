@@ -56,8 +56,25 @@ def main():
     sys.path.insert(0, str(program))
     from PySide6 import QtCore as C, QtWidgets as W
     from licensing import LicenseError, LicenseGuard, LICENSING_REQUIRED
-    from license_dialog import ActivationDialog
-    from studio_language import english
+    version = (program / 'VERSION.txt').read_text(encoding='utf-8-sig').strip()
+    assert version in ('3.7.2','3.7.3')
+    bilingual = version == '3.7.3'
+    if bilingual:
+        from license_dialog import ActivationDialog
+        from studio_language import english
+    else:
+        from types import ModuleType
+        # Take the original stylesheet literals only. Do not execute the GIS UI module.
+        text = (program / 'professional_ui.py').read_text(encoding='utf-8-sig')
+        styles = re.findall(r"^(?:STYLE|QWORKSPACE_TERRAIN_STYLE) \+?= '''(.*?)^'''", text, re.M | re.S)
+        assert styles and 'professional_ui' not in sys.modules
+        style = ModuleType('professional_ui')
+        style.STYLE = ''.join(styles)
+        sys.modules['professional_ui'] = style
+        try:
+            from license_dialog import ActivationDialog
+        finally:
+            del sys.modules['professional_ui']
     assert 'professional_ui' not in sys.modules
     assert LICENSING_REQUIRED and 'FastViewshed_GUI' not in sys.modules and 'osgeo' not in sys.modules
     app = W.QApplication([])
@@ -90,20 +107,22 @@ def main():
             dialog.show()
             app.processEvents()
             assert dialog.isVisible() and dialog.import_button.isEnabled()
-            assert dialog.identity.isReadOnly() and dialog.identity.text() == guard.device
-            assert dialog.identity.layoutDirection() == C.Qt.LeftToRight
-            before = english()
-            dialog.language_button.click()
-            app.processEvents()
-            assert english() != before and dialog.import_button.isDefault()
-            assert display.read_text(encoding='utf-8') == ('en' if english() else 'fa')
-            assert dialog.layoutDirection() == (C.Qt.LeftToRight if english() else C.Qt.RightToLeft)
-            assert dialog.windowTitle().startswith('Activation' if english() else 'فعال‌سازی')
-            assert dialog.identity.text() == guard.device and dialog.identity.layoutDirection() == C.Qt.LeftToRight
-            assert dialog.request_button.text().startswith('Save' if english() else 'ذخیره')
+            if bilingual:
+                assert dialog.identity.isReadOnly() and dialog.identity.text() == guard.device
+                assert dialog.identity.layoutDirection() == C.Qt.LeftToRight
+                before = english()
+                dialog.language_button.click()
+                app.processEvents()
+                assert english() != before and dialog.import_button.isDefault()
+                assert display.read_text(encoding='utf-8') == ('en' if english() else 'fa')
+                assert dialog.layoutDirection() == (C.Qt.LeftToRight if english() else C.Qt.RightToLeft)
+                assert dialog.windowTitle().startswith('Activation' if english() else 'فعال‌سازی')
+                assert dialog.identity.text() == guard.device and dialog.identity.layoutDirection() == C.Qt.LeftToRight
+                assert dialog.request_button.text().startswith('Save' if english() else 'ذخیره')
             if save:
                 assert not os.path.lexists(path)
-                button = dialog.request_button
+                button = dialog.request_button if bilingual else next(
+                    b for b in dialog.findChildren(W.QPushButton) if b.text().startswith('ذخیره'))
                 picker = 'getSaveFileName'
             else:
                 button, picker = dialog.import_button, 'getOpenFileName'
@@ -118,11 +137,12 @@ def main():
                 assert dialog.result() == W.QDialog.Accepted and not dialog.isVisible()
             else:
                 assert dialog.result() != W.QDialog.Accepted and dialog.isVisible() and dialog.message.text()
-                failure_notice = dialog.message.text()
-                dialog.language_button.click()
-                app.processEvents()
-                assert english() == before and dialog.message.text() != failure_notice
-                assert dialog.isVisible() and dialog.result() != W.QDialog.Accepted
+                if bilingual:
+                    failure_notice = dialog.message.text()
+                    dialog.language_button.click()
+                    app.processEvents()
+                    assert english() == before and dialog.message.text() != failure_notice
+                    assert dialog.isVisible() and dialog.result() != W.QDialog.Accepted
         finally:
             dialog.close()
             dialog.deleteLater()

@@ -10,6 +10,33 @@ using System.Threading;
 using System.Windows.Forms;
 
 namespace Studio {
+    // Keep inactive actions legible on a charcoal surface. Leave focus,
+    // accessibility, keyboard activation and high contrast to Windows.
+    internal sealed class OwnerAction : Button {
+        protected override void OnPaint(PaintEventArgs e) {
+            if(Enabled || SystemInformation.HighContrast){base.OnPaint(e);return;}
+            e.Graphics.Clear(OwnerWindow.Mist);
+            ControlPaint.DrawBorder(e.Graphics,ClientRectangle,OwnerWindow.Edge,ButtonBorderStyle.Solid);
+            var flags=TextFormatFlags.NoPrefix|TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|
+                TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis;
+            if(RightToLeft==RightToLeft.Yes)flags|=TextFormatFlags.RightToLeft;
+            TextRenderer.DrawText(e.Graphics,Text,Font,ClientRectangle,OwnerWindow.Muted,flags);
+        }
+    }
+    internal sealed class OwnerOption : CheckBox {
+        protected override void OnPaint(PaintEventArgs e) {
+            if(Enabled || SystemInformation.HighContrast){base.OnPaint(e);return;}
+            bool rtl=RightToLeft==RightToLeft.Yes;
+            var size=Math.Max(11,Font.Height*2/3);
+            var box=new Rectangle(rtl?Width-size:0,(Height-size)/2,size,size);
+            e.Graphics.Clear(BackColor);
+            ControlPaint.DrawCheckBox(e.Graphics,box,ButtonState.Inactive|(Checked?ButtonState.Checked:ButtonState.Normal));
+            var caption = new Rectangle(rtl?0:size+8,0,Width-size-8,Height);
+            TextRenderer.DrawText(e.Graphics,Text,Font,caption,OwnerWindow.Muted,
+                TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|
+                (rtl?TextFormatFlags.RightToLeft|TextFormatFlags.Right:TextFormatFlags.Left));
+        }
+    }
     internal sealed class OwnerWindow : Form {
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -21,7 +48,7 @@ namespace Studio {
             Muted=Color.FromArgb(183,198,214), Mist=Color.FromArgb(23,28,35), Error=Color.FromArgb(255,170,152),
             Card=Color.FromArgb(34,42,52), Accent=Color.FromArgb(100,224,195), Edge=Color.FromArgb(74,95,111);
         static RightToLeft Direction { get { return DisplayLanguage.English?RightToLeft.No:RightToLeft.Yes; } }
-        readonly Button language=new Button();
+        readonly Button language=new OwnerAction();
         const int W=966,H=616;
         float scale=1;
         byte[] verifier, logo, original;
@@ -31,8 +58,8 @@ namespace Studio {
         readonly PictureBox display=new PictureBox();
         readonly Label first=new Label(),second=new Label(),name=new Label(),title=new Label(),sub=new Label(),
             info=new Label(),keyStatus=new Label(),imageStatus=new Label(),state=new Label(),about=new Label();
-        readonly Button choose=new Button(),pick=new Button(),use=new Button(),view=new Button(),
-            start=new Button(),open=new Button(),help=new Button();
+        readonly Button choose=new OwnerAction(),pick=new OwnerAction(),use=new OwnerAction(),view=new OwnerAction(),
+            start=new OwnerAction(),open=new OwnerAction(),help=new OwnerAction();
         readonly ProgressBar progress=new ProgressBar();
         readonly ToolTip hints=new ToolTip();
         Bitmap background;
@@ -148,6 +175,7 @@ namespace Studio {
             background=Picture(DisplayLanguage.English?"English":"Opening");
             old.Dispose();
             ApplyLanguage();
+            using(var g=CreateGraphics())Fit(g.DpiX,Screen.FromControl(this).WorkingArea);
         }
         void Add(Label label,string caption,Color color,bool rtl) {
             label.Text=caption;label.UseMnemonic=false;label.BackColor=Color.Transparent;
@@ -166,6 +194,7 @@ namespace Studio {
         }
         int U(float n){return (int)Math.Round(n*scale);}
         void Position(Control c,int x,int y,int w,int h,float size,bool bold) {
+            if(DisplayLanguage.English && y>=106 && y<490)x=W-x-w;
             c.Bounds=new Rectangle(U(x),U(y),U(w),U(h));
             if(size>0)c.Font=new Font("Segoe UI",Math.Max(9,size*scale),bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
         }
@@ -206,12 +235,12 @@ namespace Studio {
             using(var b=new LinearGradientBrush(new Rectangle(0,0,ClientSize.Width,U(91)),Card,Color.FromArgb(21,65,69),0f))
                 g.FillRectangle(b,0,0,ClientSize.Width,U(90));
             using(var card=new SolidBrush(Card)) {
-                g.FillRectangle(card,U(25),U(106),U(485),U(383));
-                g.FillRectangle(card,U(544),U(106),U(395),U(383));
+                g.FillRectangle(card,U(DisplayLanguage.English?456:25),U(106),U(485),U(383));
+                g.FillRectangle(card,U(DisplayLanguage.English?27:544),U(106),U(395),U(383));
                 g.FillRectangle(card,0,U(510),ClientSize.Width,U(106));
             }
             using(var line=new Pen(Edge))
-                g.DrawLine(line,U(566),U(264),U(918),U(264));
+                g.DrawLine(line,U(DisplayLanguage.English?48:566),U(264),U(DisplayLanguage.English?400:918),U(264));
             if(brand!=null)g.DrawImage(brand,new Rectangle(U(28),U(18),U(54),U(54)));
         }
         void SetState(string text,bool failed) {

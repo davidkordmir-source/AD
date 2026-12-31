@@ -7,8 +7,8 @@ using System.Windows.Forms;
 namespace Studio {
     // A separate acknowledgement, defaulting to Cancel, for each irreversible action.
     internal sealed class IssuerConfirm : Form {
-        readonly Button approve=new Button(), cancel=new Button();
-        readonly CheckBox agree=new CheckBox();
+        readonly Button approve=new OwnerAction(), cancel=new OwnerAction();
+        readonly CheckBox agree=new OwnerOption();
         internal IssuerConfirm(Form owner,string title,string explanation,string prompt,bool create) {
             AutoScaleMode=AutoScaleMode.None;StartPosition=FormStartPosition.CenterParent;
             Icon=owner.Icon;Text=title;ShowInTaskbar=false;FormBorderStyle=FormBorderStyle.FixedDialog;
@@ -54,9 +54,9 @@ namespace Studio {
         readonly Label title=new Label(),name=new Label(),sub=new Label(),first=new Label(),
             second=new Label(),identity=new Label(),note=new Label(),target=new Label(),person=new Label(),
             term=new Label(),pathTitle=new Label(),state=new Label();
-        readonly Button prior=new Button(),local=new Button(),create=new Button(),send=new Button(),
-            pick=new Button(),browse=new Button(),issue=new Button(),close=new Button();
-        readonly CheckBox unlimited=new CheckBox();
+        readonly Button prior=new OwnerAction(),local=new OwnerAction(),create=new OwnerAction(),send=new OwnerAction(),
+            pick=new OwnerAction(),browse=new OwnerAction(),issue=new OwnerAction(),close=new OwnerAction();
+        readonly CheckBox unlimited=new OwnerOption();
         readonly TextBox customer=new TextBox(),destination=new TextBox();
         readonly NumericUpDown days=new NumericUpDown();
         internal IssuerView(OwnerWindow parent,IssuerVault selected) {
@@ -137,6 +137,7 @@ namespace Studio {
         }
         int U(float n){return (int)Math.Round(n*scale);}
         void Place(Control c,int x,int y,int w,int h,int size=15,bool bold=false) {
+            if(DisplayLanguage.English && y>=102 && y<512)x=W-x-w;
             c.Bounds=new Rectangle(U(x),U(y),U(w),U(h));
             c.Font=new Font("Segoe UI",Math.Max(10,size*scale),bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
         }
@@ -170,8 +171,8 @@ namespace Studio {
             using(var b=new LinearGradientBrush(new Rectangle(0,0,ClientSize.Width,U(87)),OwnerWindow.Card,Color.FromArgb(21,65,69),0f))
                 g.FillRectangle(b,0,0,ClientSize.Width,U(86));
             using(var card=new SolidBrush(OwnerWindow.Card)) {
-                g.FillRectangle(card,U(24),U(102),U(497),U(410));
-                g.FillRectangle(card,U(548),U(102),U(364),U(410));
+                g.FillRectangle(card,U(DisplayLanguage.English?415:24),U(102),U(497),U(410));
+                g.FillRectangle(card,U(DisplayLanguage.English?24:548),U(102),U(364),U(410));
                 g.FillRectangle(card,0,U(525),ClientSize.Width,U(93));
             }
             if(Icon!=null)g.DrawIcon(Icon,new Rectangle(U(25),U(20),U(46),U(46)));

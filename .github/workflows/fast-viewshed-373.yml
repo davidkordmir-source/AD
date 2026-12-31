@@ -7,12 +7,12 @@ jobs:
   test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == '567c0354f8e988cbb6743c3c980f2fe73b712f19' &&
+      github.event.before == '132e464332f33518b712d855ed0ca8fba0070fec' &&
       github.event.forced == false
     strategy:
       fail-fast: false
       matrix:
-        scenario: ["custom","issuer","clean","372","370","371","pair"]
+        scenario: ["clean","issuer","custom","372","370","371","pair"]
     runs-on: ${{ (matrix.scenario == '371' || matrix.scenario == 'issuer' || matrix.scenario == 'custom') && 'windows-2025' || 'windows-2022' }}
     timeout-minutes: 52
     defaults:
@@ -31,7 +31,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
           & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
           if ($LASTEXITCODE -or (& git -C source rev-parse HEAD) -ne $pinned) { throw 'Wrong source commit.' }
-          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne '8db1edc5ea8e69b085d1f71dfe1b8f26b0a5004bcfe50c18656522d0f920222b') { throw 'Wrong manifest.' }
+          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne '64dc764fc8e492716a36adeeeac08a2c678d8707b8b4a9392286a6feb76417e3') { throw 'Wrong manifest.' }
           $inputs = Get-Content -LiteralPath .\source\MANIFEST.json -Raw | ConvertFrom-Json
           foreach ($file in $inputs.files.PSObject.Properties) {
             if ((Get-FileHash -LiteralPath (Join-Path 'source' $file.Name)).Hash -ne $file.Value.sha256) { throw 'Source file mismatch.' }
@@ -66,10 +66,10 @@ jobs:
           & python -IB .\source\tools\release.py --dependencies .\FVS-Studio\Dependencies --out .\first --cache .\cache
           if ($LASTEXITCODE) { throw 'Public build failed.' }
           $zip = '.\first\FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip'
-          if ((Get-Item $zip).Length -ne 577438456 -or (Get-FileHash $zip).Hash -ne '41f3dd886d015a4cb61a3eaace0771527071739f4159ecb4caf87888810274eb') { throw 'Archive does not match the reviewed bytes.' }
+          if ((Get-Item $zip).Length -ne 577443333 -or (Get-FileHash $zip).Hash -ne 'd8b75c2a466537b98d1a50ae5c24411153b302f78fac4393a35904e349ce2348') { throw 'Archive does not match the reviewed bytes.' }
           & python -IB .\source\tools\release.py --verify $zip --cache .\cache
           if ($LASTEXITCODE) { throw 'Rebuild did not match.' }
-          Write-Output 'FVS-DIST 41f3dd886d015a4cb61a3eaace0771527071739f4159ecb4caf87888810274eb'
+          Write-Output 'FVS-DIST d8b75c2a466537b98d1a50ae5c24411153b302f78fac4393a35904e349ce2348'
       - name: Exercise public owner and customer entry points with disposable fixtures
         env:
           HOSTED: ${{ runner.environment }}

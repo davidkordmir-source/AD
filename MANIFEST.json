@@ -174,8 +174,8 @@
       "size": 16498
     },
     "packaging/offline/IssuerView.cs": {
-      "sha256": "3c1e2b6a14f6e854468de7990013a99a5678257b0e47e36b2018ef27047bca18",
-      "size": 21401
+      "sha256": "ee1476030b4696b0fe85039fa33634ac5610163a22039cf0d2af49b72f9dffb4",
+      "size": 21579
     },
     "packaging/offline/Offline.cs": {
       "sha256": "a44c2f791b1be41e0d3f73f62022dfca61670e9eca9661d9effb63b14ef43d01",
@@ -186,8 +186,8 @@
       "size": 25662
     },
     "packaging/offline/OwnerWindow.cs": {
-      "sha256": "09657e82be61f554826dd863256b69cfb0b656a53166db3331d6ab6bd59c1b67",
-      "size": 22916
+      "sha256": "394481167e1497dea123672ad64a39ccf54861b13da8ea6d8cc7db344b5d76c8",
+      "size": 25003
     },
     "packaging/offline/Startup.png.b64": {
       "sha256": "d349130b052859b9e2a392abf8b75430d4b3740b7bd537eb626cefcec79d9ad5",
@@ -282,8 +282,8 @@
       "size": 6329
     },
     "qa/windows/IssuerClient.py": {
-      "sha256": "cad2644826f5ff3f7dd844b1a618d4e1af37fa2591ba06c2b58e06792e15815c",
-      "size": 10715
+      "sha256": "736c4d42e198c90cfa89d215e393986adab629f5226c5bd0a2626f008f00d563",
+      "size": 11791
     },
     "qa/windows/IssuerTests.cs": {
       "sha256": "837ece1c20a7c36c0b7f891ee4cd369069b6b4684c1263831324326ef5b31295",

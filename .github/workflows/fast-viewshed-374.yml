@@ -7,7 +7,7 @@ jobs:
   test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == '3e20159d3c71fe443b2fd9b280136355b8d2f33e' &&
+      github.event.before == '24663369a2c81368aa0fc0157752ac0027b4d916' &&
       github.event.forced == false
     permissions:
       contents: write
@@ -69,6 +69,8 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           [IO.Compression.ZipFile]::ExtractToDirectory($runtime, $dest)
           $env:PATH = "$dest;$dest\Library\bin;$dest\Library\lib\qt6\bin;$env:SystemRoot\System32;$env:SystemRoot"
+          $env:QT_PLUGIN_PATH = "$dest\Library\lib\qt6\plugins"
+          if (!(Test-Path "$env:QT_PLUGIN_PATH\imageformats\qico.dll")) { throw 'Missing ICO reader.' }
           $env:QT_QPA_PLATFORM_PLUGIN_PATH = "$dest\Library\lib\qt6\plugins\platforms"
           $env:QT_QPA_PLATFORM = 'windows'
           $env:PROJ_NETWORK = 'OFF'
@@ -85,8 +87,13 @@ jobs:
           app = W.QApplication([])
           app.setQuitOnLastWindowClosed(False)
           assert app.platformName() == 'windows'
-          mark = G.QIcon('source/design/Summit.ico')
-          assert not mark.isNull()
+          C.QCoreApplication.addLibraryPath(os.environ['QT_PLUGIN_PATH'])
+          assert 'ico' in (bytes(f).decode() for f in G.QImageReader.supportedImageFormats()), 'ICO reader unavailable'
+          path = Path('source/design/Summit.ico').resolve(strict=True)
+          mark = G.QIcon(str(path))
+          assert not mark.isNull() and not mark.pixmap(206,206).isNull()
+          for font in ('Inter','Vazirmatn'):
+              assert G.QFontDatabase.addApplicationFont(str(Path('source/app/fonts',font+'.ttf').resolve())) >= 0
           app.setWindowIcon(mark)
           def turn(ms):
               loop = C.QEventLoop()
@@ -95,7 +102,7 @@ jobs:
           for lang in ('fa','en'):
               for still in (True,False):
                   with patch.object(opening,'reduced_motion',return_value=still):
-                      view = opening.Opening(mark.pixmap(206,206).toImage(),'3.7.4',language=lang)
+                      view = opening.Opening(mark.pixmap(206,206).toImage(),'3.7.4',icon=mark.pixmap(256,256).toImage(),language=lang)
                       view.show()
                       app.processEvents()
                       old = view.grab().toImage()

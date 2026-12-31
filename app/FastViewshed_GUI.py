@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import traceback
-APP_VERSION = '3.7.3'
+APP_VERSION = '3.7.4'
 APP_NAME = 'Fast Viewshed Studio Ultra'
 APP_ID = 'FastViewshed.Studio.Ultra'
 os.environ['PROJ_NETWORK'] = 'OFF'
@@ -1656,14 +1656,8 @@ try:
             self.heading.setTextFormat(QtCore.Qt.PlainText)
             self.heading.setMaximumWidth(220)
             self.heading.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
-            mark = QtWidgets.QLabel()
             brand = application_asset('aircraft.ico')
-            if brand:
-                mark.setPixmap(QtGui.QIcon(str(brand)).pixmap(QtCore.QSize(32, 32), self.devicePixelRatioF()))
-            mark.setAccessibleName(APP_NAME)
-            mark.setObjectName('studioIdentity')
-            mark.setAlignment(QtCore.Qt.AlignCenter)
-            mark.setFixedSize(32, 32)
+            mark = display.ProductMark(QtGui.QIcon(str(brand)) if brand else self.windowIcon(), 32)
             header_row.addWidget(mark)
             header_row.addWidget(self.heading)
             header_row.addSpacing(7)
@@ -3184,6 +3178,10 @@ try:
                 raise ValueError('Invalid report destination')
             with output.open('x', encoding='utf-8') as stream:
                 json.dump(result, stream, indent=2)
+        # Set the same taskbar identity as the Start entry before Qt creates native windows.
+        if os.name == 'nt':
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
         app.setApplicationName(APP_NAME)
         app.setApplicationDisplayName(APP_NAME)
@@ -3193,8 +3191,6 @@ try:
         if icon:
             app.setWindowIcon(QtGui.QIcon(str(icon)))
         if os.name == 'nt':
-            import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
             app._desktop_mutex = ctypes.windll.kernel32.CreateMutexW(None, False, 'FastViewshed.Desktop.Running')
         guard = licensing.LicenseGuard() if licensing.LICENSING_REQUIRED else None
         license_payload = None

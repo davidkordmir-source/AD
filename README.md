@@ -1,12 +1,20 @@
-# Fast Viewshed Studio Ultra · 3.7.3
+# Fast Viewshed Studio Ultra · 3.7.4
 
 **کیت یکپارچهٔ مالک برای ساخت و صدور آفلاین در ویندوز x64**
 
-[دریافت بستهٔ کامل از صفحهٔ اصلی مخزن](https://github.com/davidkordmir-source/AD#readme) · [راهنمای نصب و بازسازی](docs/BUILD_FA.md) · [راهنمای صدور و تعویض مجوز](docs/LICENSE_FA.md) · [آزمون‌ها](docs/TESTS_FA.md)
+[دریافت بستهٔ کامل ۳٫۷٫۴](https://github.com/davidkordmir-source/AD/releases/download/v3.7.4/FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip) · [راهنمای نصب و بازسازی](docs/BUILD_FA.md) · [راهنمای صدور و تعویض مجوز](docs/LICENSE_FA.md) · [آزمون‌ها](docs/TESTS_FA.md)
+
+## نشان و صفحهٔ آغاز
+
+<img src="design/Summit.svg" width="112" alt="Summit"/>
+
+[سورس برداری](design/Summit.svg) · [آیکون ده‌اندازهٔ ویندوز](design/Summit.ico) · [تصاویر قبل و بعد](https://github.com/davidkordmir-source/AD/tree/main/docs/3.7.4) · [هش فایل‌ها](MANIFEST.json)
+
+لوگوی PNG در مرکز صفحهٔ آغاز قرار می‌گیرد. قله و خطوط تراز، نشان ثابت برنامه‌اند. تصویر مشتری فقط روی شروع اثر دارد. خط نورانی نشان‌دهندهٔ ادامهٔ کار است و درصدی را تخمین نمی‌زند. با تنظیم کاهش حرکت، تصویر ثابت می‌ماند. انتقال به پنجرهٔ اصلی زمان انتظار اجباری ندارد.
 
 ### اولین بار از کجا شروع کنم؟
 
-ZIP کامل را در یک پوشهٔ محلی قابل نوشتن استخراج کنید. جابه‌جایی به درایو خاصی لازم نیست. **`FVS-Studio\Build.exe`** را باز کنید و روی **مدیریت هویت و صدور لایسنس** بزنید. در این نسخه، پنجرهٔ صدور داخل خود ابزار ساخت قرار دارد. برای ساخت فایل نصب نیازی به لایسنس مشتری نیست.
+ZIP کامل را در یک پوشهٔ محلی قابل نوشتن استخراج کنید. جابه‌جایی به درایو خاصی لازم نیست. **`FVS-Studio\Build.exe`** را باز کنید و روی **مدیریت هویت و صدور لایسنس** بزنید. پنجرهٔ صدور از داخل همان ابزار باز می‌شود. برای ساخت فایل نصب نیازی به لایسنس مشتری نیست.
 
 | وضعیت | مسیر |
 |---|---|
@@ -32,3 +40,6 @@ Extract the complete ZIP to a writable local folder on your chosen drive. Open `
 Use **Use for installer build**, select the startup PNG and choose **Build installer**. Provide only the customer setup and checksum in the new output folder. After installation the customer sends their device request privately. Select that `.fvrequest` in the issuer, enter the name, choose days from first activation or Unlimited, and save the `.fvlicense` outside the kit. Return that file privately to the same customer. Never distribute your issuer folder.
 
 **Settings** changes language and interface font. Both bundled fonts are licensed under SIL OFL 1.1. See [dependencies](docs/DEPENDENCIES_FA.md) and the two license files in `app/fonts`.
+
+
+The Summit artwork is supplied as editable SVG and ten Windows ICO frames. The owner image is centered on the opening screen only. The light indicates activity while the workspace is prepared. A system reduced-motion preference suppresses both animation and fade. This update keeps the existing Windows application identity and offline activation requirements.

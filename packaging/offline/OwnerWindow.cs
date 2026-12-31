@@ -67,7 +67,7 @@ namespace Studio {
         internal static RectangleF BoundsFor(Size image, Size canvas) {
             float ratio=Math.Min(364f/image.Width,206f/image.Height);
             float w=image.Width*ratio,h=image.Height*ratio,x=canvas.Width/820f,y=canvas.Height/456f;
-            return new RectangleF((226-w/2)*x,(132-h/2)*y,w*x,h*y);
+            return new RectangleF((410-w/2)*x,(149-h/2)*y,w*x,h*y);
         }
         internal Bitmap Render(int w,int h) {
             var result=new Bitmap(w,h);
@@ -75,7 +75,8 @@ namespace Studio {
                 g.InterpolationMode=InterpolationMode.HighQualityBicubic;
                 g.PixelOffsetMode=PixelOffsetMode.HighQuality;
                 g.DrawImage(background,new Rectangle(0,0,w,h),0,0,820,456,GraphicsUnit.Pixel);
-                if(logo!=null)using(var stream=new MemoryStream(logo,false))
+                if(logo==null) g.DrawImage(brand,Rectangle.Round(BoundsFor(brand.Size,result.Size)));
+                else using(var stream=new MemoryStream(logo,false))
                     using(var image=Image.FromStream(stream)) {
                         using(var attributes=new System.Drawing.Imaging.ImageAttributes()){
                             attributes.SetWrapMode(WrapMode.TileFlipXY);

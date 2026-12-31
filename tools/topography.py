@@ -1,5 +1,4 @@
 """Original terrain mark. Reproducible Win32 icon, drawn at each target size."""
-import math
 from pathlib import Path
 import struct
 import zlib
@@ -23,71 +22,58 @@ def png(w, h, rgba):
             + block(b"IDAT", data) + block(b"IEND", b""))
 
 
-def curve(x, points):
-    for (left, a), (right, b) in zip(points, points[1:]):
-        if x <= right:
-            return a + (b-a)*(x-left)/(right-left)
-    return points[-1][1]
+DESIGN = Path(__file__).resolve().parents[1] / 'design'
 
 
-def pixels(n):
-    small = n < 28
-    rate = 8 if n <= 48 else 4
-    count = n * rate
-    edge = .019 if not small else .01
-    summits = ((0,.652),(.155,.542),(.239,.453),(.284,.47),(.436,.227),
-               (.555,.39),(.605,.35),(.84,.598),(1,.656))
-    snow = ((0,.696),(.22,.562),(.307,.584),(.371,.46),(.412,.497),
-            (.451,.391),(.551,.515),(.603,.45),(.797,.661),(1,.718))
-    if small:
-        summits = ((0,.684),(.22,.49),(.272,.51),(.44,.205),(.546,.385),(.604,.35),(1,.731))
-        snow = ((0,.77),(.326,.583),(.439,.422),(.542,.548),(.623,.483),(1,.805))
-    columns = []
-    for i in range(count):
-        x = (i+.5)/count
-        wave = .654+.075*math.sin(x*6.2-.96)-.114*x
-        columns.append((max(abs(x-.5)-.28, 0)**2, (x-.726)**2,
-                        curve(x, summits), curve(x, snow), wave,
-                        .815+.067*math.sin(x*6.8-1.81)-.125*x,
-                        .906+.049*math.sin(x*7.1-2.44)-.119*x))
-    lines = bytearray()
-    for j in range(n):
-        samples = [[0, 0, 0, 0] for _ in range(n)]
-        for v in range(rate):
-            y = (j*rate+v+.5)/count
-            bound = (.22-edge)**2-max(abs(y-.5)-.28, 0)**2
-            sun = (.088 if small else .081)**2-(y-.249)**2
-            sky = (int(8+7*y), int(36+42*y), int(60+40*y))
-            for q, (dx, disc, top, ice, ridge, mid, deep) in enumerate(columns):
-                if dx > bound:
-                    continue
-                if disc <= sun:
-                    c = (255, 190, 83)
-                elif y < top:
-                    c = sky
-                elif y < ice:
-                    c = (240, 254, 255)
-                else:
-                    c = (39, 161, 169)
-                if y >= ridge:
-                    c = (74, 225, 196)
-                if y >= ridge + (.087 if small else .052):
-                    c = (12, 131, 135)
-                if y >= mid:
-                    c = (9, 82, 104)
-                    if not small and y < mid+.022:
-                        c = (67, 211, 183)
-                if y >= deep and not small:
-                    c = (9, 54, 79) if y >= deep+.018 else (44, 161, 157)
-                dest = samples[q//rate]
-                dest[0] += c[0]
-                dest[1] += c[1]
-                dest[2] += c[2]
-                dest[3] += 1
-        for r, g, b, total in samples:
-            div = max(1, total)
-            lines.extend((r//div, g//div, b//div, round(total*255/(rate*rate))))
-    return bytes(lines)
+def render(size):
+    """Developer command only. The offline builder needs no graphics libraries."""
+    import re
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImage, QPainter
+    from PySide6.QtSvg import QSvgRenderer
+    data = (DESIGN/'Summit.svg').read_bytes()
+    if size < 64:
+        data = re.sub(b'<g id="fine".*?</g>', b'', data, flags=re.S)
+    if size <= 24:
+        data = data.replace(b'viewBox="0 0 256 256"', b'viewBox="5 5 246 246"')
+    svg = QSvgRenderer(data)
+    if not svg.isValid():
+        raise ValueError("Invalid Summit vector")
+    surface = QImage(size*8, size*8, QImage.Format_ARGB32_Premultiplied)
+    surface.fill(0)
+    q = QPainter(surface)
+    try:
+        svg.render(q)
+    finally:
+        q.end()
+    result = surface.scaled(size, size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+    rgba = result.convertToFormat(QImage.Format_RGBA8888)
+    return bytes(rgba.constBits())
+
+
+def icon():
+    import hashlib
+    data = (DESIGN/'Summit.ico').read_bytes()
+    if hashlib.sha256(data).hexdigest() != 'c8c31cc3d76a6d8bb493a86154092a1e3d8c677e0e2ce51521eb822a8387cf94':
+        raise ValueError("Product artwork changed")
+    return data
+
+
+def pixels(size):
+    """Unpack the checked-in Windows frames without Qt or an imaging package."""
+    data = icon()
+    n, start = struct.unpack_from('<II', data, 6+16*SIZES.index(size)+8)
+    raw = data[start:start+n]
+    if size == 256:
+        scan = zlib.decompress(raw[41:-16])
+        step = 4*size+1
+        if len(scan) != step*size or any(scan[::step]):
+            raise ValueError("Unexpected PNG encoding")
+        return b''.join(scan[j+1:j+step] for j in range(0,len(scan),step))
+    stride = size*4
+    rgba = bytearray().join(raw[40+y*stride:40+(y+1)*stride] for y in reversed(range(size)))
+    rgba[::4], rgba[2::4] = rgba[2::4], rgba[::4]
+    return bytes(rgba)
 
 
 def dib(n, rgba):
@@ -106,11 +92,11 @@ def dib(n, rgba):
     return bytes(image + mask)
 
 
-def icon():
+def generate():
     index = bytearray(struct.pack("<HHH", 0, 1, len(SIZES)))
     body = bytearray()
     for n in SIZES:
-        rgba = pixels(n)
+        rgba = render(n)
         frame = png(n, n, rgba) if n == 256 else dib(n, rgba)
         index += struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32,
                              len(frame), 6+16*len(SIZES)+len(body))
@@ -122,10 +108,8 @@ if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("output", type=Path)
-    ap.add_argument("--preview", type=Path)
+    ap.add_argument("--rebuild", action="store_true", help="Render the SVG with PySide6 6.10.2")
     ns = ap.parse_args()
+    data = generate() if ns.rebuild else icon()
     with ns.output.open("xb") as stream:
-        stream.write(icon())
-    if ns.preview:
-        with ns.preview.open("xb") as stream:
-            stream.write(png(256, 256, pixels(256)))
+        stream.write(data)

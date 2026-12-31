@@ -24,10 +24,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WIN = ROOT / "packaging/windows"
-VERSION = "3.7.3"
-BASE = "e3933675717c10eddd5cd44abd060b2b64026cae"
+VERSION = "3.7.4"
+BASE = "8820f15df5355231181696bde7d5482d67c0d2f9"
 RUNTIME = "84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38"
-ARCHIVE = "98f19110ce59195c77fef823ce6468c55c34d48a3d9750ea9a967da03ca4fc5e"
+ARCHIVE = "29cdb0a64ae4322dbfd233262e94903d32d243cc6d3959754d57146a40838628"
 DEP_LOCK = "dependencies/windows-x64.json"
 NAME = "FastViewshed-Setup.exe"
 PROTECTED = ("licensing.py", "desktop_customization.py")
@@ -88,7 +88,7 @@ def check():
     need(len(app) == 29 and "assets/admin_default.json" not in app, "Unexpected program inventory")
     info = read(ROOT / "app/BUILD.json")
     need(info["version"] == VERSION and info["base"] == BASE and info["licensing_required"] is True
-         and info["startup"] == "studio-3.7.3", "Wrong application metadata")
+         and info["startup"] == "studio-3.7.4", "Wrong application metadata")
     need((ROOT / "app/VERSION.txt").read_text().strip() == VERSION, "Wrong version file")
     launcher = (WIN / "FastViewshedLauncher.cs").read_text(encoding="utf-8")
     for name, ref in app.items():
@@ -117,7 +117,8 @@ def check():
         need(len(flags) == 1 and ast.literal_eval(flags[0]) is True, "Distribution flag must remain enabled")
     dep = read(ROOT / DEP_LOCK)
     need(dep["version"] == VERSION and dep["source"]["sha256"] == ARCHIVE
-         and dep["source"]["asset_id"] == 704826655 and dep["source"]["bytes"] == 583294753,
+         and dep["source"]["asset_id"] == 976183872 and dep["source"]["bytes"] == 577444502
+         and dep["source"]["prefix"] == "FVS-Studio/Dependencies/",
          "Unexpected dependency source")
     lock = dep["files"]
     for n in lock:
@@ -152,7 +153,7 @@ def download(source, destination):
     target = external(destination)
     need(not target.exists(), "Choose a new archive file")
     url = source["url"]
-    need(url.startswith("https://github.com/davidkordmir-source/AD/releases/download/v3.6.2-private-kit/"),
+    need(url == "https://github.com/davidkordmir-source/AD/releases/download/v3.7.3/FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip",
          "Unexpected download location")
     target.parent.mkdir(parents=True, exist_ok=True)
     temp = target.with_name(target.name + ".partial")
@@ -253,7 +254,7 @@ def prepare(out, dependency, app, dep):
     png = icon.with_suffix(".png")
     with png.open("xb") as target:
         target.write(mark["png"](256, 256, mark["pixels"](256)))
-    need(filehash(icon) == "2561300a259dbc325e43d2e52a9250a98abb81d768af0fc2688475821d68b295", "Terrain artwork differs from the pinned source")
+    need(filehash(icon) == "c8c31cc3d76a6d8bb493a86154092a1e3d8c677e0e2ce51521eb822a8387cf94", "Terrain artwork differs from the pinned source")
     inventory = {**app, **dep["files"]}
     for f in (icon, png):
         inventory["assets/" + f.name] = {"size": f.stat().st_size, "sha256": filehash(f)}

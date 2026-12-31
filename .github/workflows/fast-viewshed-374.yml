@@ -1,0 +1,121 @@
+name: Validate 3.7.4 Summit branding, launch, issuer and installation
+on:
+  push:
+    branches: ['qa/fast-viewshed-3.7.4']
+permissions: {}
+jobs:
+  test:
+    if: >-
+      github.repository == 'davidkordmir-source/AD' &&
+      github.event.before == '8820f15df5355231181696bde7d5482d67c0d2f9' &&
+      github.event.forced == false
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ["clean","373","issuer","custom","pair","370","371"]
+    runs-on: ${{ (matrix.scenario == '371' || matrix.scenario == 'issuer' || matrix.scenario == 'custom') && 'windows-2025' || 'windows-2022' }}
+    timeout-minutes: 52
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Verify the exact source and public dependency archive
+        env:
+          HOSTED: ${{ runner.environment }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:HOSTED -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or ![Environment]::Is64BitProcess) { throw 'Disposable hosted x64 Windows required.' }
+          & git -c core.autocrlf=false init --quiet source
+          $pinned = $env:GITHUB_SHA
+          & git -C source fetch --quiet --no-tags --depth=1 https://github.com/davidkordmir-source/AD.git $pinned
+          if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
+          & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
+          if ($LASTEXITCODE -or (& git -C source rev-parse HEAD) -ne $pinned) { throw 'Wrong source commit.' }
+          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne '4109063f0ba9a3797255f1462674821b40462792ae320ab1cdbbd2ab31d8d07e') { throw 'Wrong manifest.' }
+          $inputs = Get-Content -LiteralPath .\source\MANIFEST.json -Raw | ConvertFrom-Json
+          foreach ($file in $inputs.files.PSObject.Properties) {
+            if ((Get-FileHash -LiteralPath (Join-Path 'source' $file.Name)).Hash -ne $file.Value.sha256) { throw 'Source file mismatch.' }
+          }
+          $url = 'https://github.com/davidkordmir-source/AD/releases/download/v3.7.3/FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip'
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'public.zip'
+          & curl.exe --silent --fail --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --output $zip $url
+          if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $zip).Length -ne 577444502) { throw 'Incomplete public download.' }
+          if ((Get-FileHash -LiteralPath $zip).Hash -ne '29cdb0a64ae4322dbfd233262e94903d32d243cc6d3959754d57146a40838628') { throw 'Wrong reference kit.' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::ExtractToDirectory($zip,$env:GITHUB_WORKSPACE)
+          [IO.File]::Delete($zip)
+          & python -IB .\source\qa\scope.py .\FVS-Studio\Source
+          if ($LASTEXITCODE) { throw 'Unexpected application changes.' }
+          & python -IB .\source\tools\index.py
+          if ($LASTEXITCODE) { throw 'Inventory mismatch.' }
+          if ('${{ matrix.scenario }}' -notin @('issuer','373')) {
+            $url = 'https://github.com/davidkordmir-source/AD/releases/download/v3.7.1-rc.1/FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip'
+            $zip = Join-Path $env:GITHUB_WORKSPACE 'public.zip'
+            & curl.exe --silent --fail --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --output $zip $url
+            if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $zip).Length -ne 575055563) { throw 'Incomplete public download.' }
+            if ((Get-FileHash -LiteralPath $zip).Hash -ne '0c1457f375b2793383ffff70f9708fabee79a855e1acaa4341b75ae3c83ec997') { throw 'Wrong reference kit.' }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            [IO.Compression.ZipFile]::ExtractToDirectory($zip,$env:GITHUB_WORKSPACE)
+            [IO.File]::Delete($zip)
+          }
+      - name: Reproduce the exact distribution with verified developer tools
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & python -IB .\source\tools\builder.py --cache .\cache --download
+          if ($LASTEXITCODE) { throw 'Compiler failed verification.' }
+          & python -IB .\source\tools\release.py --dependencies .\FVS-Studio\Dependencies --out .\first --cache .\cache
+          if ($LASTEXITCODE) { throw 'Public build failed.' }
+          $zip = '.\first\FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip'
+          if ((Get-Item $zip).Length -ne 578386629 -or (Get-FileHash $zip).Hash -ne '7920fa5cd09fdb37166d80c89a8dafbafececd749b894611e1d8da3113a1bb0d') { throw 'Archive does not match the reviewed bytes.' }
+          & python -IB .\source\tools\release.py --verify $zip --cache .\cache
+          if ($LASTEXITCODE) { throw 'Rebuild did not match.' }
+          Write-Output 'FVS-DIST 7920fa5cd09fdb37166d80c89a8dafbafececd749b894611e1d8da3113a1bb0d'
+      - name: Exercise public owner and customer entry points with disposable fixtures
+        env:
+          HOSTED: ${{ runner.environment }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PIP_NO_INDEX='1'
+          $env:PIP_DISABLE_PIP_VERSION_CHECK='1'
+          $env:PROJ_NETWORK='OFF'
+          $zip = (Resolve-Path '.\first\FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip').ProviderPath
+          $old = (Resolve-Path .\FVS-Studio).ProviderPath
+          if ($env:SCENARIO -in @('issuer','373')) {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $env:GITHUB_WORKSPACE 'New'))
+            $new = (Resolve-Path .\New\FVS-Studio).ProviderPath
+            if ($env:SCENARIO -eq 'issuer') {
+              & .\source\qa\windows\Test-Issuer.ps1 -OldKit $old -NewKit $new
+            } else {
+              & .\source\qa\windows\Upgrade372.ps1 -OldKit $old -NewKit $new
+            }
+          } elseif ($env:SCENARIO -eq 'custom') {
+            if ([IO.Path]::GetPathRoot($env:GITHUB_WORKSPACE) -ine 'D:\' -or $env:SystemDrive -ieq 'D:' -or [IO.DriveInfo]::new('D:\').DriveType -ne [IO.DriveType]::Fixed) { throw 'Need a non-system fixed D disk in the disposable Windows guest.' }
+            Write-Output 'PASS workspace on fixed non-system D disk in a GitHub-hosted Windows VM'
+            . .\source\qa\windows\Run-Hosted.ps1 -Scenario $env:SCENARIO -KitZip $zip -Baseline (Resolve-Path '.\FVS-3.7.1-Offline').ProviderPath -Original373 $old
+            $onDisk = @(Get-OutputSetups)
+            if ($onDisk.Count -ne 1 -or $kit.Length -ne 120 -or $kit -notlike 'D:\*' -or $arguments.CustomParent -notlike 'D:\*' -or !$result.non_latin_path) { throw 'Expected distinct hosted D paths.' }
+            $directSetup = $onDisk[0].FullName
+            Assert-Setup $directSetup
+            Assert-EntryWindow $directSetup 'setup'
+            Write-Output 'PASS direct launch of Setup.exe in the deep D drive Output with a foreign CWD, responsive UI and cancel'
+            Write-Output 'PASS extraction and separate installation on fixed D in the Windows guest'
+          } else {
+            & .\source\qa\windows\Run-Hosted.ps1 -Scenario $env:SCENARIO -KitZip $zip -Baseline (Resolve-Path '.\FVS-3.7.1-Offline').ProviderPath -Original373 $old
+          }
+      - name: Keep synthetic interface images and non-identifying result flags
+        if: always() && runner.environment == 'github-hosted'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-${{ matrix.scenario }}-evidence
+          path: |
+            QA-*/Evidence.json
+            QA-issuer/Views/Issuer-*.png
+            QA-clean/Views/Owner/*.png
+            QA-clean/Views/Wizard/*.png
+            QA-clean/Views/Opening/*.png
+            QA-clean/Views/Account-*/*.png
+            QA-clean/Views/Samples/*-100.png
+          if-no-files-found: warn
+          retention-days: 45

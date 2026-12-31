@@ -26,6 +26,21 @@ namespace Studio {
             ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore storage);
         [DllImport("ole32.dll")]
         static extern int PropVariantClear(ref Variant value);
+        // EXE names stay stable across upgrades and restores. Ask Explorer to
+        // reread these specific items only, without clearing any global cache.
+        [DllImport("shell32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+        static extern void SHChangeNotify(int change,uint flags,
+            [MarshalAs(UnmanagedType.LPWStr)] string item,IntPtr unused);
+        internal static void NotifyItem(string path,bool removed=false) {
+            if(!Product.Windows)return;
+            const int UpdateItem=0x2000, DeleteItem=0x0004;
+            const uint PathW=0x0005, FlushNoWait=0x2000;
+            try { SHChangeNotify(removed?DeleteItem:UpdateItem,PathW|FlushNoWait,path,IntPtr.Zero); }
+            catch(Exception) {
+                // Shell notifications are advisory. The completed registration
+                // must not be rolled back just because Explorer is unavailable.
+            }
+        }
         // The automation interface rejected a valid Persian install path. Keep
         // both directions of the link contract in UTF-16 via IShellLinkW.
         [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -53,7 +68,7 @@ namespace Studio {
             var shell=Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046"),true);
             return (IWideLink)Activator.CreateInstance(shell);
         }
-        internal static bool Matches(string file,string target,string args) {
+        internal static bool Matches(string file,string target,string args,string icon=null) {
             var link=NewLink();
             try {
                 ((System.Runtime.InteropServices.ComTypes.IPersistFile)link).Load(file,0);
@@ -61,8 +76,16 @@ namespace Studio {
                 var flags=new System.Text.StringBuilder(32768);
                 link.GetPath(path,path.Capacity,IntPtr.Zero,4);
                 link.GetArguments(flags,flags.Capacity);
-                return String.Equals(path.ToString(),target,StringComparison.OrdinalIgnoreCase) &&
-                       flags.ToString()==args;
+                if(!String.Equals(path.ToString(),target,StringComparison.OrdinalIgnoreCase) ||
+                    flags.ToString()!=args)return false;
+                if(icon==null)return true;
+                var image=new System.Text.StringBuilder(1024);
+                int index;
+                link.GetIconLocation(image,image.Capacity,out index);
+                // The shell may omit an explicit icon when the target itself
+                // supplies the default group at index zero.
+                string location=image.Length==0?target:Environment.ExpandEnvironmentVariables(image.ToString());
+                return index==0 && String.Equals(location,icon,StringComparison.OrdinalIgnoreCase);
             } catch(COMException) {return false;}
             finally {Marshal.FinalReleaseComObject(link);}
         }
@@ -80,7 +103,7 @@ namespace Studio {
                     link.SetDescription(Product.Name);
                     ((System.Runtime.InteropServices.ComTypes.IPersistFile)link).Save(temporary,true);
                 } finally {Marshal.FinalReleaseComObject(link);}
-                Product.Check(Matches(temporary,target,args),"مسیر کامل ثبت‌شده در منوی شروع با محل نصب تطبیق ندارد.");
+                Product.Check(Matches(temporary,target,args,icon),"مسیر کامل ثبت‌شده در منوی شروع با محل نصب تطبیق ندارد.");
                 Product.CommitFile(temporary,file);
             } finally {
                 if(File.Exists(temporary)&&!Product.Reparse(temporary)&&Matches(temporary,target,args))File.Delete(temporary);

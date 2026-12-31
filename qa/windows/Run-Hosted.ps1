@@ -4,7 +4,7 @@ param(
     [ValidateSet('clean','370','371','pair','custom')][string]$Scenario,
     [Parameter(Mandatory=$true)][string]$KitZip,
     [Parameter(Mandatory=$true)][string]$Baseline,
-    [Parameter(Mandatory=$true)][string]$Original372
+    [Parameter(Mandatory=$true)][string]$Original373
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -19,7 +19,7 @@ $art = Join-Path $root 'Art'
 $extract = $root
 if ($Scenario -eq 'custom') {
     $letters = -join ([char[]](0x622,0x632,0x645,0x648,0x646))
-    $deep = 'Downloads\Fast Viewshed Studio Ultra 3.7.3 Windows x64\' + $letters + ' Owner workspace\Offline kit'
+    $deep = 'Downloads\Fast Viewshed Studio Ultra 3.7.4 Windows x64\' + $letters + ' Owner workspace\Offline kit'
     $extract = Join-Path $root $deep
     [void][IO.Directory]::CreateDirectory($extract)
 }
@@ -91,7 +91,7 @@ $wide = Join-Path $art 'wide.png'
 $empty = Join-Path $art 'empty.png'
 $spec = Join-Path $source 'tools\index.py'
 Invoke-Tool @($spec)
-Invoke-Tool @((Join-Path $source 'qa\scope.py'),(Join-Path $Original372 'Source'))
+Invoke-Tool @((Join-Path $source 'qa\scope.py'),(Join-Path $Original373 'Source'))
 # Only a synthetic GitHub-hosted Windows profile. Observe the real EXE without arguments.
 function Assert-EntryWindow([string]$File,[string]$Kind) {
     Assert-Test ((Split-Path $File) -ne $root) 'Use a foreign working directory.'
@@ -108,9 +108,7 @@ function Assert-EntryWindow([string]$File,[string]$Kind) {
             $proc.Refresh()
             if ($proc.MainWindowHandle -eq [IntPtr]::Zero -or !$proc.Responding) { continue }
             $title = $proc.MainWindowTitle
-            if ($Kind -eq 'old') {
-                $found = $title -ceq 'Fast Viewshed Studio Ultra' -and [StudioDialogProbe]::HasHint($proc.MainWindowHandle)
-            } elseif ($Kind -eq 'owner') {
+            if ($Kind -eq 'owner') {
                 $found = $title.StartsWith('Fast Viewshed Studio Ultra   ') -and $title.Contains([char]0x2022)
             } else {
                 $found = ($title.EndsWith(' Fast Viewshed Studio Ultra') -or $title -ceq 'Fast Viewshed Studio Ultra Setup')
@@ -119,7 +117,7 @@ function Assert-EntryWindow([string]$File,[string]$Kind) {
         }
         Assert-Test $found ('Unexpected real entry window: ' + $Kind)
         Assert-Test ($proc.CloseMainWindow() -and $proc.WaitForExit(30000)) ('Entry did not close: ' + $Kind)
-        $expected = @{old=1;owner=0;setup=2}
+        $expected = @{owner=0;setup=2}
         Assert-Test ($proc.ExitCode -eq $expected[$Kind]) ('Unexpected response: ' + $Kind)
     } finally {
         if (!$proc.HasExited) { [void]$proc.CloseMainWindow() }
@@ -127,35 +125,10 @@ function Assert-EntryWindow([string]$File,[string]$Kind) {
     }
 }
 if ($Scenario -eq 'custom') {
-    Add-Type -TypeDefinition @'
-using System;
-using System.Text;
-using System.Runtime.InteropServices;
-public static class StudioDialogProbe {
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
-    static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string cls,string name);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
-    static extern IntPtr SendMessageTimeout(IntPtr window,int msg,IntPtr size,StringBuilder text,int flags,int timeout,out IntPtr count);
-    public static bool HasHint(IntPtr form) {
-        var item=IntPtr.Zero;
-        while((item=FindWindowEx(form,item,"Static",null))!=IntPtr.Zero) {
-            var text=new StringBuilder(512);
-            IntPtr count;
-            if(SendMessageTimeout(item,13,(IntPtr)512,text,2,1500,out count)!=IntPtr.Zero &&
-                    text.ToString().Contains(@"C:\FVS-Studio"))return true;
-        }
-        return false;
-    }
-}
-'@
     Assert-Test ($kit.Length -gt 100 -and $kit.Length -lt 158 -and $kit -match '[\u0600-\u06ff]' -and $kit.Contains(' ')) 'Missing long Unicode fixture.'
     Assert-Test (([IO.Path]::GetPathRoot($kit)).TrimEnd('\') -ne $env:SystemDrive) 'Expected hosted non-system work drive.'
-    $previousPath = Join-Path $extract 'Old372'
-    [IO.Directory]::Move($Original372,$previousPath)
-    Assert-EntryWindow (Join-Path $previousPath 'Build.exe') 'old'
-    Write-Output 'PASS original 3.7.2 reproduced the C-drive hint on a deep extraction before showing the owner form'
     Assert-EntryWindow $builder 'owner'
-    Write-Output ('PASS freshly extracted 3.7.3 owner GUI on non-system workspace drive, foreign CWD and Persian path of length ' + $kit.Length)
+    Write-Output ('PASS freshly extracted 3.7.4 owner GUI on non-system workspace drive, foreign CWD and Persian path of length ' + $kit.Length)
 }
 $scenarioName = 'old-' + $Scenario
 if ($Scenario -eq 'clean') {

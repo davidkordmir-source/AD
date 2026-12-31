@@ -11,7 +11,7 @@ using System.Web.Script.Serialization;
 
 namespace Studio {
     internal static class Branding {
-        public const string IconHash = "2561300a259dbc325e43d2e52a9250a98abb81d768af0fc2688475821d68b295";
+        public const string IconHash = "c8c31cc3d76a6d8bb493a86154092a1e3d8c677e0e2ce51521eb822a8387cf94";
         const int Limit = 32 * 1024 * 1024;
         [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
         static extern IntPtr LoadLibraryExW(string file, IntPtr reserved, uint flags);
@@ -142,14 +142,14 @@ namespace Studio {
             byte[] fixedInfo;
             using (var data = new MemoryStream())
             using (var w = new BinaryWriter(data)) {
-                foreach (uint value in new uint[]{0xfeef04bd, 0x10000, 0x30007, 0x30000, 0x30007, 0x30000,
+                foreach (uint value in new uint[]{0xfeef04bd, 0x10000, 0x30007, 0x40000, 0x30007, 0x40000,
                             0x3f, 0, 0x40004, 1, 0, 0, 0}) w.Write(value);
                 fixedInfo=data.ToArray();
             }
             return Node("VS_VERSION_INFO",0,fixedInfo,
                 Node("StringFileInfo",1,empty,
                     Node("040904B0",1,empty, Field("FileDescription","Fast Viewshed Studio Ultra"),
-                        Field("FileVersion","3.7.3.0"), Field("ProductVersion","3.7.3"),
+                        Field("FileVersion","3.7.4.0"), Field("ProductVersion","3.7.4"),
                         Field("ProductName","Fast Viewshed Studio Ultra"),Field("OriginalFilename","FastViewshed.exe"))),
                 Node("VarFileInfo",1,empty,Node("Translation",0,new byte[]{9,4,0xb0,4})));
         }

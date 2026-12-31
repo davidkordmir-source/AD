@@ -80,7 +80,7 @@ def background(factor, image):
     out.fill(C.Qt.transparent)
     out.setDevicePixelRatio(factor)
     painter = G.QPainter(out)
-    landscape(painter, image, "3.7.3", icon)
+    landscape(painter, image, "3.7.4", icon)
     frame(painter, 0, True, False)
     painter.end()
     return out
@@ -90,12 +90,12 @@ def validate(image, result, shape, size):
     area = logo_bounds(image)
     assert max(area.width()/364, area.height()/206) > .9999
     assert abs(area.width()/area.height() - image.width()/image.height()) < .001
-    assert area.top() >= 28 and area.bottom() <= 236 and area.right() <= 409
+    assert area.top() >= 46 and area.bottom() <= 252 and area.right() <= 592
     # Read the rendered logo bounds, not just its input file dimensions.
     import numpy as np
     converted = result.convertToFormat(G.QImage.Format_RGBA8888)
     arr = np.frombuffer(converted.constBits(), dtype=np.uint8).reshape(result.height(), result.width(), 4)
-    section = arr[:round(244*size), :round(424*size)]
+    section = arr[:round(262*size), :round(616*size)]
     gold = ((section[:, :, 0] > 245) & (section[:, :, 1] > 165)
             & (section[:, :, 1] < 196) & (section[:, :, 2] < 89))
     purple = (section[:, :, 0] == 88) & (section[:, :, 1] == 51) & (section[:, :, 2] == 172)
@@ -103,16 +103,16 @@ def validate(image, result, shape, size):
     assert x.size > 500 and purple.sum() > 500
     observed = ((x.max()-x.min()+1)/size, (y.max()-y.min()+1)/size)
     assert abs(observed[0]-area.width()) < 3 and abs(observed[1]-area.height()) < 3
-    assert abs((x.max()+x.min()+1)/2/size - 226) < 2 and abs((y.max()+y.min()+1)/2/size - 132) < 2
+    assert abs((x.max()+x.min()+1)/2/size - 410) < 2 and abs((y.max()+y.min()+1)/2/size - 149) < 2
     print("PASS", shape, round(100*size), "percent:", round(observed[0], 1), "x", round(observed[1], 1))
 
 
 def startup_modes():
-    # No wait and no forced duration. Use a fixed clock offset for a completed pass.
+    # Reduced motion and continuous indeterminate feedback are distinct modes.
     messages, headers, footers = [], [], []
     for language, direction in (("fa", C.Qt.RightToLeft), ("en", C.Qt.LeftToRight)):
         logo = fixture("wide")
-        widget = Opening(logo, "3.7.3", geometry=(0, 0, WIDTH, HEIGHT), icon=icon, language=language)
+        widget = Opening(logo, "3.7.4", geometry=(0, 0, WIDTH, HEIGHT), icon=icon, language=language)
         widget.show()
         app.processEvents()
         assert widget.still and not widget.clock.isActive()
@@ -121,9 +121,9 @@ def startup_modes():
         messages.append(widget.accessibleName())
         assert messages[-1] == status_text(language)
         shot = widget.grab().toImage().scaled(WIDTH, HEIGHT)
-        assert shot.pixelColor(625, 86).name() != "#222a34"
-        headers.append(shot.copy(452, 0, 360, 250))
-        footers.append(shot.copy(174, 317, 598, 42))
+        assert sum(shot.pixelColor(x, y).green() > 155 for x in range(21, 73) for y in range(19, 71)) > 275
+        headers.append(shot.copy(0, 0, 820, 350))
+        footers.append(shot.copy(190, 376, 440, 42))
         widget.fail()
         assert widget.accessibleName() == status_text(language, True) != messages[-1]
         assert not widget.clock.isActive()
@@ -131,10 +131,18 @@ def startup_modes():
         assert not widget.isVisible()
         app.processEvents()
     assert headers[0] == headers[1] and footers[0] != footers[1] and messages[0] != messages[1]
-    widget = Opening(G.QImage(), "3.7.3", start=time.monotonic() - 2, still=False, icon=icon)
+    widget = Opening(G.QImage(), "3.7.4", start=time.monotonic() - 2, still=False, icon=icon)
     widget.show()
     app.processEvents()
-    assert widget.isVisible() and not widget.clock.isActive()
+    assert widget.isVisible() and widget.clock.isActive()
+    snapshot = widget.grab().toImage()
+    first = widget.art.cacheKey()
+    widget.epoch -= .75
+    assert snapshot != widget.grab().toImage() and first == widget.art.cacheKey()
+    widget.hide()
+    assert not widget.clock.isActive()
+    widget.show()
+    assert widget.clock.isActive()
     widget.finish(None)
     assert not widget.isVisible()
     print("PASS fixed application mark, bilingual startup and errors, reduced motion, single window and immediate close")
@@ -184,7 +192,7 @@ else:
     with tempfile.TemporaryDirectory(prefix="fvs-splash-") as tmp:
         prefs = Preferences(folder=Path(tmp))
         assert prefs.logo_locked and prefs.embedded_logo == launcher_resource(101)
-        widget = create_splash(prefs, program/"assets/aircraft.png", "3.7.3")
+        widget = create_splash(prefs, program/"assets/aircraft.png", "3.7.4")
         widget.setFixedSize(WIDTH, HEIGHT)
         widget.show()
         app.processEvents()

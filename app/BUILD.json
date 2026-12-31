@@ -1,10 +1,10 @@
 {
-  "base": "e3933675717c10eddd5cd44abd060b2b64026cae",
+  "base": "8820f15df5355231181696bde7d5482d67c0d2f9",
   "licensing_required": true,
   "product": "Fast Viewshed Studio Ultra",
-  "startup": "studio-3.7.3",
+  "startup": "studio-3.7.4",
   "type": "standalone",
-  "version": "3.7.3",
+  "version": "3.7.4",
   "windows_installation_validation": "see versioned release evidence",
   "display_name": "Fast Viewshed Studio Ultra",
   "app_id": "FastViewshed.Studio.Ultra",

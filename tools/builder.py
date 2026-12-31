@@ -24,7 +24,7 @@ PACKAGES = {
 }
 ASSEMBLIES = ('mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms',
               'System.IO.Compression', 'System.Web.Extensions', 'System.Xml', 'System.Security')
-BACKGROUND = '7814d921e01c50f7f4744fc3cbd314a80101642cc2ed0f42a37e42c98dd4e2a5'
+BACKGROUND = 'e0de43dcc95290e37df704fc032d725977a5f199c759f0b7fbec8ae752026d6f'
 
 
 def digest(p):
@@ -91,7 +91,7 @@ def compile_builder(cache, output):
                 'Unexpected neutral preview background')
         (folder / 'Opening.png').write_bytes(data)
         english = base64.b64decode(b''.join((ROOT / 'packaging/offline/Opening.en.b64').read_bytes().split()), validate=True)
-        require(hashlib.sha256(english).hexdigest() == '2c07e59209e84d0155d597dc6ffd8d4251105a834c7a922f718599944568b45d',
+        require(hashlib.sha256(english).hexdigest() == '1294259991e67cd028ada475299affe771423f81a0db4e61b6de54094235aabf',
                 'Unexpected English preview background')
         (folder / 'English.png').write_bytes(english)
         art = runpy.run_path(str(ROOT / 'tools/topography.py'))

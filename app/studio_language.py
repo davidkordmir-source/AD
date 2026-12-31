@@ -181,6 +181,16 @@ def set_font(name):
 
 def reveal(window, splash):
     """Show precisely one normal, restorable maximized top-level window."""
+    screen = splash.screen()
+    if screen and screen != window.screen():
+        if hasattr(window, 'setScreen'):
+            window.setScreen(screen)
+        bounds = screen.availableGeometry()
+        window.setMinimumSize(window.minimumSize().boundedTo(bounds.size()))
+        normal = window.geometry()
+        normal.setSize(normal.size().boundedTo(bounds.size()))
+        normal.moveCenter(bounds.center())
+        window.setGeometry(normal)
     window.showMaximized()
     splash.finish(window)
     window.raise_()
@@ -766,3 +776,27 @@ class FontDialog(W.QDialog):
             _warning(self)
             return
         super().accept()
+
+
+class ProductMark(W.QLabel):
+    """Keep one fixed application icon sharp as the window moves between screens."""
+
+    def __init__(self, icon, side):
+        super().__init__()
+        self._source = G.QIcon(icon)
+        self._scale = None
+        self.setObjectName('studioIdentity')
+        self.setAccessibleName('Fast Viewshed Studio Ultra')
+        self.setFixedSize(side, side)
+        self.setAlignment(C.Qt.AlignCenter)
+
+    def event(self, event):
+        kind = event.type()
+        if kind in (C.QEvent.Show, C.QEvent.DevicePixelRatioChange, C.QEvent.Paint):
+            # A native DPI notification may only reach the top-level window.
+            # Check again on paint, without rerasterizing at the same scale.
+            scale = self.devicePixelRatioF()
+            if kind != C.QEvent.Paint or scale != self._scale:
+                self._scale = scale
+                self.setPixmap(self._source.pixmap(self.size(), scale))
+        return super().event(event)

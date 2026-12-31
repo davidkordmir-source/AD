@@ -197,7 +197,7 @@ namespace Studio {
         // 3.7.2 introduced the shared installation identity and backup marker.
         // Older version-specific entries still use the legacy migration checks.
         static bool SupportedVersion(string version) {
-            return version==Product.Version || version=="3.7.2";
+            return version==Product.Version || version=="3.7.3" || version=="3.7.2";
         }
         internal static string RegisteredRoot(Dictionary<string,object> record) {
             if(record==null)return null;
@@ -332,6 +332,11 @@ namespace Studio {
                 DiscardCopy(stage,digest);
                 if(success && replacing)DiscardCopy(hold,Lookup(prior,"DesktopFileSHA256"));
             }
+            // The desktop copy, Installed apps icon and Start link point at
+            // the newly verified bytes only after registration has committed.
+            ShellIdentity.NotifyItem(source);
+            ShellIdentity.NotifyItem(target);
+            foreach(var link in files)ShellIdentity.NotifyItem(link);
         }
         static void DiscardCopy(string path,string digest) {
             try {
@@ -368,6 +373,8 @@ namespace Studio {
             }
             if(stagedExe)DiscardCopy(heldExe,Lookup(prior,"DesktopFileSHA256"));
             if(stagedLink)DiscardCopy(heldLink,linkHash);
+            if(stagedExe)ShellIdentity.NotifyItem(exe,true);
+            if(stagedLink)ShellIdentity.NotifyItem(link,true);
         }
         // Only published application modules. No settings, license state, customer
         // data, saved results, or owner material are scanned or copied.

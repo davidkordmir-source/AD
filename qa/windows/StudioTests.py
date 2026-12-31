@@ -33,7 +33,7 @@ import studio_profile
 
 app = W.QApplication([])
 app.setApplicationName('Fast Viewshed Studio Ultra')
-app.setApplicationVersion('3.7.3')
+app.setApplicationVersion('3.7.4')
 app.setFont(G.QFont('Segoe UI', 10))
 app.setQuitOnLastWindowClosed(False)
 if os.name == 'nt' and not native:
@@ -163,6 +163,23 @@ def preferences(root):
     return prefs
 
 
+def verify_product_mark(widget, side):
+    from studio_language import ProductMark
+    mark = widget.findChild(ProductMark, 'studioIdentity')
+    assert mark is not None and mark.isVisible() and mark.size() == C.QSize(side, side)
+    assert not mark.pixmap().isNull() and not widget.windowIcon().isNull()
+    # Deliver a real Qt DPI event at the current native scaling. The runner
+    # exercises each of 100%, 125%, 150% and 200% in a separate process.
+    with patch.object(mark, 'setPixmap', wraps=mark.setPixmap) as update:
+        C.QCoreApplication.sendEvent(mark, C.QEvent(C.QEvent.DevicePixelRatioChange))
+        image = update.call_args.args[0]
+    expected = app.windowIcon().pixmap(mark.size(), mark.devicePixelRatioF())
+    assert image.toImage() == expected.toImage()
+    assert abs(image.width() - side * mark.devicePixelRatioF()) <= 1
+    assert abs(image.height() - side * mark.devicePixelRatioF()) <= 1
+    print('PASS fixed application mark', side, 'at scale', mark.devicePixelRatioF())
+
+
 def preview(widget, name):
     # Let the queued resize pass finish before measuring the new layout.
     app.processEvents()
@@ -176,7 +193,7 @@ def preview(widget, name):
 def fixture_window(prefs):
     if args.program:
         import FastViewshed_GUI as gui
-        assert gui.APP_VERSION == '3.7.3' and gui.APP_ID == 'FastViewshed.Studio.Ultra'
+        assert gui.APP_VERSION == '3.7.4' and gui.APP_ID == 'FastViewshed.Studio.Ultra'
         # The workspace here has no map or project data. The installed
         # application mark is the sole asset needed by these UI assertions.
         assets = gui.application_asset
@@ -285,6 +302,7 @@ def workspace_display(window, prefs):
     assert window.language_actions['fa'].isChecked()
     window.language_actions['en'].trigger()
     preview(window, 'Workspace-English')
+    verify_product_mark(window, 32)
     assert display.english() and display._load() == ('en', '')
     assert window.layoutDirection() == C.Qt.LeftToRight and window.heading.accessibleName() == title
     assert window.license_management.text().startswith('Manage license')
@@ -395,6 +413,8 @@ def account(root, prefs):
     dialog = ActivationDialog(guard, 'یک فایل معتبر برای همین دستگاه انتخاب کنید.')
     dialog.show()
     preview(dialog, 'Activation')
+    if args.program:
+        verify_product_mark(dialog, 38)
     assert dialog.layoutDirection() == C.Qt.RightToLeft and dialog.import_button.isDefault()
     assert not dialog.export_request(root / 'wrong.txt') and not dialog.export_request(root / 'absent' / 'file.fvrequest')
     with patch.object(W.QFileDialog, 'getSaveFileName', return_value=(str(root / 'fixture'), '')):

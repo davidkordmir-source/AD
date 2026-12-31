@@ -3,7 +3,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$OldKit,
-    [Parameter(Mandatory=$true)][string]$NewKit
+    [Parameter(Mandatory=$true)][string]$NewKit,
+    [ValidateSet('3.7.2','3.7.3')][string]$OldVersion = '3.7.3'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -34,7 +35,9 @@ $desk = [Environment]::GetFolderPath('DesktopDirectory')
 $desktop = Join-Path $desk ($name + '.exe')
 $start = Join-Path $menu ($name + '.lnk')
 $settings = Join-Path $env:APPDATA 'FastViewshedStudio\Current'
-$root = Join-Path $workspace 'QA-372'
+$NewVersion = '3.7.4'
+$scenario = $OldVersion.Replace('.','')
+$root = Join-Path $workspace ('QA-' + $scenario)
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 foreach ($existing in @($base,$settings,$root,$reg,($reg+'370'),($reg+'371'),
     (Join-Path $env:LOCALAPPDATA 'Programs\FastViewshed'),
@@ -51,14 +54,15 @@ $report = Join-Path $root 'Evidence.json'
 $protected = Join-Path $settings 'QA-preserve.txt'
 $canary = Join-Path $app 'QA-initial-install.txt'
 $checks = [ordered]@{
-    version = '3.7.3'
-    source_version = '3.7.2'
+    version = $NewVersion
+    source_version = $OldVersion
     windows_build = [Environment]::OSVersion.Version.Build
     status = 'running'
     activation_tested = $false
     analysis_ran = $false
     installation = $false
     single_identity = $false
+    icon_resources_verified = $false
     restored = $false
     upgraded_again = $false
     uninstall = $false
@@ -113,6 +117,15 @@ function Assert-Version([string]$Version) {
     $shortcut = $shell.Namespace($menu).ParseName([IO.Path]::GetFileName($start)).GetLink
     Assert-State ($shortcut.Path -eq $exe -and -not $shortcut.Arguments) 'Wrong Start target.'
 }
+function Assert-Artwork([string]$Kit,[string]$SetupFile) {
+    # Compare all icon sizes with that release's own published art. A file
+    # digest alone would also change for a version bump with a stale icon.
+    $probe = Join-Path $Kit 'Source\qa\icons.py'
+    $builder = Join-Path $Kit 'Build.exe'
+    $maintenance = Join-Path $app 'Maintenance.exe'
+    & python -I -B $probe --launcher $exe --program $desktop --program $builder --program $SetupFile --program $maintenance
+    if ($LASTEXITCODE -ne 0) { throw 'The installed icon differs from the corresponding release.' }
+}
 function Assert-Backup([string]$Hash) {
     $versions = @(Get-ChildItem -LiteralPath $backups -Directory -Filter 'FVSStudio-*' | Sort-Object Name -Descending)
     Assert-State ($versions.Length -gt 0) 'Missing previous installation.'
@@ -135,13 +148,14 @@ try {
     } finally { $graphics.Dispose(); $bitmap.Dispose() }
 
     $checks.failure_stage = 'build-predecessor'
-    $previous = New-Setup $OldKit '3.7.2'
+    $previous = New-Setup $OldKit $OldVersion
     $checks.failure_stage = 'build-current'
-    $current = New-Setup $NewKit '3.7.3'
+    $current = New-Setup $NewKit $NewVersion
     Write-Output 'PASS both setups built with the same disposable public verifier'
     $checks.failure_stage = 'install-predecessor'
     Invoke-Isolated $previous '--quiet'
-    Assert-Version '3.7.2'
+    Assert-Version $OldVersion
+    Assert-Artwork $OldKit $previous
     $first = (Get-FileHash -LiteralPath $desktop).Hash
     $checks.installation = $true
     [void][IO.Directory]::CreateDirectory($settings)
@@ -149,16 +163,18 @@ try {
     [IO.File]::WriteAllText($canary,'QA preserve')
     $checks.failure_stage = 'upgrade'
     Invoke-Isolated $current '--quiet'
-    Assert-Version '3.7.3'
+    Assert-Version $NewVersion
+    Assert-Artwork $NewKit $current
     Assert-Backup $first
     $next = (Get-FileHash -LiteralPath $desktop).Hash
     Assert-State ($next -ne $first -and -not (Test-Path -LiteralPath $canary)) 'Did not replace the application safely.'
     $checks.single_identity = $true
-    Write-Output 'PASS same-directory upgrade 3.7.2 to 3.7.3, one desktop EXE, Start and Installed apps'
+    Write-Output ("PASS same-directory upgrade $OldVersion to $NewVersion, one desktop EXE, Start and Installed apps")
     $checks.failure_stage = 'restore'
     $manager = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $app + '\Manage.ps1" -Action '
     Invoke-Isolated $ps ($manager+'Restore -Quiet')
-    Assert-Version '3.7.2'
+    Assert-Version $OldVersion
+    Assert-Artwork $OldKit $previous
     Assert-Backup $next
     Assert-State ((Get-FileHash -LiteralPath $desktop).Hash -eq $first -and
         [IO.File]::ReadAllText($canary) -ceq 'QA preserve') 'Original installation not restored intact.'
@@ -166,10 +182,12 @@ try {
     Write-Output 'PASS rollback restored original EXE, registration version, runtime marker and user file'
     $checks.failure_stage = 'repeat'
     Invoke-Isolated $current '--quiet'
-    Assert-Version '3.7.3'
+    Assert-Version $NewVersion
+    Assert-Artwork $NewKit $current
     Assert-Backup $first
     Assert-State ((Get-FileHash -LiteralPath $desktop).Hash -eq $next) 'Unexpected desktop content after second upgrade.'
     $checks.upgraded_again = $true
+    $checks.icon_resources_verified = $true
     $checks.failure_stage = 'uninstall'
     $remove = (Get-ItemProperty -LiteralPath $reg).QuietUninstallString
     Assert-State ($remove -eq ('"'+$ps+'" '+$manager+'Uninstall -Quiet')) 'Unexpected uninstall action.'
@@ -190,4 +208,4 @@ try {
     [IO.File]::WriteAllText($report,$json,[Text.Encoding]::ASCII)
     Write-Output ('FVS-QA ' + $json)
 }
-Write-Output 'PASS scenario 372'
+Write-Output ('PASS scenario ' + $scenario)

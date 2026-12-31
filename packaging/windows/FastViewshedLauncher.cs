@@ -7,8 +7,8 @@ using System.Windows.Forms;
 
 
 [assembly: System.Reflection.AssemblyProduct("Fast Viewshed Studio Ultra")]
-[assembly: System.Reflection.AssemblyVersion("3.7.3.0")]
-[assembly: System.Reflection.AssemblyFileVersion("3.7.3.0")]
+[assembly: System.Reflection.AssemblyVersion("3.7.4.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.7.4.0")]
 internal static class FastViewshedLauncher
 {
     [STAThread]
@@ -84,22 +84,22 @@ internal static class FastViewshedLauncher
         if (new FileInfo(stamp).Length>128 ||
             File.ReadAllText(stamp,Encoding.UTF8)!="FastViewshed-Studio-Ultra|stable|x64|v2" ||
             Digest(installed)!=Digest(runningImage))
-            throw new IOException("This executable needs its matching installed Fast Viewshed 3.7.3 app.");
+            throw new IOException("This executable needs its matching installed Fast Viewshed 3.7.4 app.");
         // The licensed application and its startup scripts are fixed at build time.
         // Only the launcher resources change between authorized logo selections.
         string[,] inputs=new string[,] {
-            {"BUILD.json","77e672fa8fc00d65d1907322e0eafc59095567d22a987127451f1c3e787ebba2"},
+            {"BUILD.json","c3b07fc499c75e7353843f77d47bf04973e410e7e3af4895dceb9e1ebf2d13b1"},
             {"Check_Package.bat","79fbfb8685d565878e6855069c7a45acc8ca6679afa666148a3ec9f822966f23"},
             {"DEPENDENCIES.json","e4d210b6c502d9642601deaa0962f865fbf950ca16df1d75042b7a17f395be1e"},
-            {"FastViewshed_GUI.py","2a0f332703261d0cc9bf4dd5bb3a50f2f537e34e2f18d890c3fb906f9c120c7d"},
+            {"FastViewshed_GUI.py","18f78cba3904f584b4b759096ac567242a3574afba13e8f2841c253da8041edb"},
             {"Install_Fast_Viewshed.bat","abaa0731986d328116279169f1322a5abda67e5c036dfc79b4dd98f79482abd9"},
-            {"RUNTIME_MANIFEST.json","159c1464360629dbf63df73a1074afcbc882a579cc61dc4e005e464b62955d09"},
+            {"RUNTIME_MANIFEST.json","462f898587d3cd91b0aaa578ddef84a2d6d0e4dc6eff25a9b60d91ef11d5af1c"},
             {"Run_Fast_Viewshed.bat","dbd6a06466dbd07d5b468bcbf1bbeaab224b9585e38c80591e76f7c1ebadf22e"},
-            {"VERSION.txt","c5c590b00cd6c1d7a69736ea08aa29cdd07d75eae430122c5b6651d299368c49"},
+            {"VERSION.txt","ca55f5e83e89fc12dca7a46e705a708a050d83ec4a0567fab5e647bc39236b79"},
             {"_Activate_Offline.bat","16560af71f804b9a96528a5c4e4dbeda20cbd446f31e5b9f764e67180b7472b2"},
             {"_Finalize_Offline.bat","5584068a5a583ed90f7bcd20d62ecc1647351c19fb5ac8ef7b950f75d43ae9d7"},
             {"app_resources.py","f0f9cfd36134fbaf69888a1f10d01ace33d757087be6be55ef4ff0ffc7722eb9"},
-            {"desktop_customization.py","2c22df3bdd03a55830d2c5b06f75583a6caf89b774155491f6bdcb32d5beae2a"},
+            {"desktop_customization.py","f9dfbee8e02d2dfb4df40f0b718f077964038967f098ce48c6d0f0cb886640ed"},
             {"desktop_workflow.py","18bae45c3845b6eed5e0de9439c92f461f8013b73b0f4b6e491ae4955be7778d"},
             {"device_identity.py","3d54f6bebc76371c07efbdd82b224642a95f4a537e69010ae903c73ce04f9626"},
             {"fonts/Inter-OFL.txt","5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57"},
@@ -107,16 +107,16 @@ internal static class FastViewshedLauncher
             {"fonts/Vazirmatn-OFL.txt","17e355067c8284f47743a1ee3b1ef7ff684ff0601eda357f9353b10b3016ab31"},
             {"fonts/Vazirmatn.ttf","696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca"},
             {"license_clock.py","02699b5b742d841e1a9321dfee04476fecc1c034f729fb4c4ddb7efa2e766801"},
-            {"license_dialog.py","d015994486f58d5a5c4fd0285752ab430a5a2f0f5273ab66561376ebcb63f976"},
+            {"license_dialog.py","9df7a9a22a8b24822415ca548028ea8faf753cdbb13b8a59d873224f67ec1186"},
             {"licensing.py","dd0f44cab9d6024f3173557b88b764a0ce132eea49cd15131efec07652847abf"},
-            {"professional_ui.py","04d365eeb591d226d76b8454716ffcc4d281e8407ed3014ea8706ca385f188e4"},
+            {"professional_ui.py","43d8ba5a53a2522845c1a621b3606b3c306f09319294cc7d6ac8b55de820b766"},
             {"sample_spacing.py","7ed47f1cb223308c908bbeb678f900433224d09cb264aa3215f6dfb004e1a586"},
             {"scripts/install_offline.ps1","fcdbcf7dfece9586a73a8187a50a7ff5280a5b3efcf91066f8baa3207a66c6da"},
             {"scripts/verify_runtime.py","7c53912b6c7fe16928d631588ae183042c138595b37e7b06f9bbeb05ee0496ce"},
-            {"studio_language.py","6fe41231b6851cf414c7b7c2f322547882f58b4e90d48e1d457beae4039be662"},
+            {"studio_language.py","87b980786ae33d404eb4967b911175d1a1095dbe6f22df6a0fba42d169323a67"},
             {"studio_profile.py","cd1b669ac239d6bcb3595cc16f5e94c8804e60a87ff32c47dcc498ae8b9a52c0"},
-            {"studio_splash.py","ca59b9aecb89c236b0f0b834650b442a5d5b9ffce7359d888da0860620e7a3e1"},
-            {"verify_package.py","9a0a48aeb2a67599b723f48698dc758c9cad5eec926e1dcb370353ecb1e5dfce"},
+            {"studio_splash.py","bbfc018754d93b8a7d56535ab9cc884862a051e0bafb7845e755b6085b39b44b"},
+            {"verify_package.py","8061ba96432ebe40a1f4da3e0cdeaabefafdecde0d09638941547131d8888f04"},
         };
         for(int i=0;i<inputs.GetLength(0);++i) {
             string path=Path.Combine(app,inputs[i,0]);
@@ -139,7 +139,7 @@ internal static class FastViewshedLauncher
         var ready=Marker(Path.Combine(app,"RUNTIME_READY.json"));
         var installed=Marker(Path.Combine(runtime,".offline-ready.json"));
         if(!Object.Equals(ready["status"],"passed") || !Object.Equals(ready["runtime_prerequisites"],true) ||
-           !Object.Equals(installed["version"],"3.7.3") ||
+           !Object.Equals(installed["version"],"3.7.4") ||
            !Object.Equals(installed["sha256"],"84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38") ||
            !String.Equals(Convert.ToString(installed["path"]),runtime,StringComparison.OrdinalIgnoreCase))
             throw new IOException();
@@ -168,7 +168,7 @@ internal static class FastViewshedLauncher
                 if(key==null)root=ResolveInstallation(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                                       Application.ExecutablePath);
                 else {
-                    if(Convert.ToString(key.GetValue("DisplayVersion"))!="3.7.3" ||
+                    if(Convert.ToString(key.GetValue("DisplayVersion"))!="3.7.4" ||
                        Convert.ToString(key.GetValue("DisplayName"))!="Fast Viewshed Studio Ultra")
                         throw new IOException("Unexpected installation registration.");
                     root=ResolveAt(Convert.ToString(key.GetValue("InstallLocation",null,
@@ -187,7 +187,7 @@ internal static class FastViewshedLauncher
             using (StreamWriter log = new StreamWriter(logPath, false, Encoding.UTF8))
             {
                 log.AutoFlush = true;
-                log.WriteLine(DateTime.Now.ToString("s") + " Starting Fast Viewshed Studio Ultra 3.7.3");
+                log.WriteLine(DateTime.Now.ToString("s") + " Starting Fast Viewshed Studio Ultra 3.7.4");
                 ProcessStartInfo start = new ProcessStartInfo();
                 start.FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe");
                 start.Arguments = @"/d /v:off /c .\Run_Fast_Viewshed.bat --launcher";

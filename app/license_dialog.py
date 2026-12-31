@@ -126,9 +126,8 @@ class ActivationDialog(QtWidgets.QDialog):
         layout.setSpacing(14)
         brand = QtWidgets.QHBoxLayout()
         brand.setSpacing(10)
-        icon = QtWidgets.QLabel()
-        icon.setPixmap(self.windowIcon().pixmap(QtCore.QSize(38, 38), self.devicePixelRatioF()))
-        brand.addWidget(icon)
+        from studio_language import ProductMark
+        brand.addWidget(ProductMark(self.windowIcon(), 38))
         name = QtWidgets.QLabel('Fast Viewshed Studio Ultra')
         name.setObjectName('product')
         name.setWordWrap(True)

@@ -65,7 +65,7 @@ internal static class SetupUiTests {
             Check(BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant()==args[1],
                   "Setup digest mismatch");
         var exe=Assembly.LoadFile(file);
-        Check(exe.GetName().Version.ToString()=="3.7.3.0" && exe.EntryPoint.DeclaringType.FullName=="Studio.Setup",
+        Check(exe.GetName().Version.ToString()=="3.7.4.0" && exe.EntryPoint.DeclaringType.FullName=="Studio.Setup",
               "Unexpected installer entry point");
         bool first=false,finished=false;
         bool english=args.Length==4;

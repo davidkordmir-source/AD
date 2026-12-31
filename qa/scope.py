@@ -31,14 +31,19 @@ def require(ok, message):
 # Pin only the four reviewed interface files. Compare every other file in
 # full, plus all unmodified functions in the main window and license dialog.
 PRESENTATION = {
-    'app/FastViewshed_GUI.py': {'FastWindow.build_ui', 'fast_main'},
+    'app/FastViewshed_GUI.py': {
+        'FastWindow.build_ui', 'fast_main', '_BoundaryMapBase.__init__',
+        'OfflineBoundaryMap.mousePressEvent', 'OfflineBoundaryMap.mouseReleaseEvent',
+        'OfflineBoundaryMap.mouseMoveEvent', 'OfflineBoundaryMap.animate_zoom',
+        'OfflineBoundaryMap.moving', 'OfflineBoundaryMap._stop_zoom', 'OfflineBoundaryMap._complete_pan',
+    },
     'app/license_dialog.py': {'ActivationDialog.__init__'},
 }
 REVIEWED = {
-    'app/FastViewshed_GUI.py': '18f78cba3904f584b4b759096ac567242a3574afba13e8f2841c253da8041edb',
+    'app/FastViewshed_GUI.py': '5286fa446023048a06e0a020ef8f4f76b534b4ef63fabaf2e873cd7e877a77c3',
     'app/license_dialog.py': '9df7a9a22a8b24822415ca548028ea8faf753cdbb13b8a59d873224f67ec1186',
-    'app/studio_language.py': '87b980786ae33d404eb4967b911175d1a1095dbe6f22df6a0fba42d169323a67',
-    'app/studio_splash.py': 'bbfc018754d93b8a7d56535ab9cc884862a051e0bafb7845e755b6085b39b44b',
+    'app/studio_language.py': '22f2f6e98b29f4bc1df4a9a5abbd8daa1bb287b8bc82d6d25aa0b32de836fe5b',
+    'app/studio_splash.py': 'd9cc27d7fc521f44dc584a9b4702a75fb272b1324e5d52785f756beb5ba5bf65',
 }
 
 

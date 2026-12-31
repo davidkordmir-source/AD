@@ -300,7 +300,15 @@ def workspace_display(window, prefs):
     menu = window.display_settings.menu()
     assert set(window.language_actions.values()).issubset(menu.actions()) and window.font_action in menu.actions()
     assert window.language_actions['fa'].isChecked()
+    glide = menu.findChild(G.QAction, 'glidePreference')
+    assert glide and glide.isChecked() and glide.text() == 'حرکت نرم پس از رها کردن ماوس'
+    glide.trigger()
+    assert not window.map_view.glide.enabled and display._read('glide') == 'off'
     window.language_actions['en'].trigger()
+    assert glide.text() == 'Glide after mouse release' and not glide.isChecked()
+    glide.trigger()
+    assert window.map_view.glide.enabled and display._read('glide') == 'on'
+    print('PASS persistent Persian/English motion toggle')
     preview(window, 'Workspace-English')
     verify_product_mark(window, 32)
     assert display.english() and display._load() == ('en', '')

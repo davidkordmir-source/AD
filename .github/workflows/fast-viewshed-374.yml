@@ -7,7 +7,7 @@ jobs:
   test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == '8820f15df5355231181696bde7d5482d67c0d2f9' &&
+      github.event.before == '20204c897df924d9311fc99109d39dc88217ff93' &&
       github.event.forced == false
     strategy:
       fail-fast: false
@@ -31,7 +31,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
           & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
           if ($LASTEXITCODE -or (& git -C source rev-parse HEAD) -ne $pinned) { throw 'Wrong source commit.' }
-          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne '4109063f0ba9a3797255f1462674821b40462792ae320ab1cdbbd2ab31d8d07e') { throw 'Wrong manifest.' }
+          if ((Get-FileHash .\source\MANIFEST.json).Hash -ne '1ce299a25916ce31499da8a3bdec47c4fd8d7a9d2175cc87ce39c2a77d5644ac') { throw 'Wrong manifest.' }
           $inputs = Get-Content -LiteralPath .\source\MANIFEST.json -Raw | ConvertFrom-Json
           foreach ($file in $inputs.files.PSObject.Properties) {
             if ((Get-FileHash -LiteralPath (Join-Path 'source' $file.Name)).Hash -ne $file.Value.sha256) { throw 'Source file mismatch.' }
@@ -66,10 +66,10 @@ jobs:
           & python -IB .\source\tools\release.py --dependencies .\FVS-Studio\Dependencies --out .\first --cache .\cache
           if ($LASTEXITCODE) { throw 'Public build failed.' }
           $zip = '.\first\FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip'
-          if ((Get-Item $zip).Length -ne 578386629 -or (Get-FileHash $zip).Hash -ne '7920fa5cd09fdb37166d80c89a8dafbafececd749b894611e1d8da3113a1bb0d') { throw 'Archive does not match the reviewed bytes.' }
+          if ((Get-Item $zip).Length -ne 578406037 -or (Get-FileHash $zip).Hash -ne '1eb3fc56b82fb8af18f4a2103f7ebe8f8f270767601ab999edcc6413b1a9f6f5') { throw 'Archive does not match the reviewed bytes.' }
           & python -IB .\source\tools\release.py --verify $zip --cache .\cache
           if ($LASTEXITCODE) { throw 'Rebuild did not match.' }
-          Write-Output 'FVS-DIST 7920fa5cd09fdb37166d80c89a8dafbafececd749b894611e1d8da3113a1bb0d'
+          Write-Output 'FVS-DIST 1eb3fc56b82fb8af18f4a2103f7ebe8f8f270767601ab999edcc6413b1a9f6f5'
       - name: Exercise public owner and customer entry points with disposable fixtures
         env:
           HOSTED: ${{ runner.environment }}

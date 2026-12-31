@@ -12,6 +12,8 @@
 
 لوگوی PNG در مرکز صفحهٔ آغاز قرار می‌گیرد. قله و خطوط تراز، نشان ثابت برنامه‌اند. تصویر مشتری فقط روی شروع اثر دارد. خط نورانی نشان‌دهندهٔ ادامهٔ کار است و درصدی را تخمین نمی‌زند. با تنظیم کاهش حرکت، تصویر ثابت می‌ماند. انتقال به پنجرهٔ اصلی زمان انتظار اجباری ندارد.
 
+در نمای اصلی، کشیدن سریع پس‌زمینه با دکمهٔ چپ ماوس به‌آرامی متوقف می‌شود. کلیک یا چرخاندن چرخ ماوس حرکت را قطع می‌کند. از «تنظیمات ← حرکت نرم پس از رها کردن ماوس» می‌توانید آن را خاموش کنید. کاهش حرکت ویندوز اولویت دارد.
+
 ### اولین بار از کجا شروع کنم؟
 
 ZIP کامل را در یک پوشهٔ محلی قابل نوشتن استخراج کنید. جابه‌جایی به درایو خاصی لازم نیست. **`FVS-Studio\Build.exe`** را باز کنید و روی **مدیریت هویت و صدور لایسنس** بزنید. پنجرهٔ صدور از داخل همان ابزار باز می‌شود. برای ساخت فایل نصب نیازی به لایسنس مشتری نیست.
@@ -43,3 +45,5 @@ Use **Use for installer build**, select the startup PNG and choose **Build insta
 
 
 The Summit artwork is supplied as editable SVG and ten Windows ICO frames. The owner image is centered on the opening screen only. The light indicates activity while the workspace is prepared. A system reduced-motion preference suppresses both animation and fade. This update keeps the existing Windows application identity and offline activation requirements.
+
+For the main canvas, **Settings → Glide after mouse release** controls inertial hand scrolling. A click, a wheel gesture or new navigation stops it. Item interaction, modified drags, selection and reduced motion do not start a glide.

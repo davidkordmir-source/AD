@@ -86,6 +86,7 @@ qa/windows/FullPayload.cs
 qa/windows/IssuerClient.py
 qa/windows/IssuerTests.cs
 qa/windows/OwnerTests.cs
+qa/windows/PanTests.py
 qa/windows/Run-Hosted.ps1
 qa/windows/SetupUiTests.cs
 qa/windows/SplashTest.py

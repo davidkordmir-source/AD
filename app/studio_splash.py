@@ -150,6 +150,14 @@ def frame(p, phase, still=False, error=False, language='fa'):
         p.setBrush(g)
         p.drawRoundedRect(track, 1.5, 1.5)
         if not (still or error):
+            # A narrow, soft highlight travels over the broader gradient.
+            center = 266 + 288*(.15+.7*pos)
+            pulse = G.QLinearGradient(center-55, 0, center+55, 0)
+            pulse.setColorAt(0., Color(128,255,240,0))
+            pulse.setColorAt(.5, Color(196,255,243,232))
+            pulse.setColorAt(1., Color(128,255,240,0))
+            p.setBrush(pulse)
+            p.drawRoundedRect(track, 1.5, 1.5)
             for side in (0, 1):
                 y = 55 + (1.-pos if side else pos)*345
                 glint = G.QLinearGradient(0, y-148, 0, y+148)
@@ -202,8 +210,17 @@ class Opening(W.QWidget):
         else:
             self.setGeometry(C.QRect(*geometry))
         self.clock = C.QTimer(self)
-        self.clock.setInterval(33)
-        self.clock.timeout.connect(self.update)
+        self.clock.setTimerType(Qt.PreciseTimer)
+        self.clock.setInterval(16)
+        self.clock.timeout.connect(self.animate)
+
+    def animate(self):
+        # Keep the central logo and title out of the moving region.
+        sx, sy = self.width()/WIDTH, self.height()/HEIGHT
+        left = G.QRegion(R(0, 0, 290*sx, self.height()).toAlignedRect())
+        right = G.QRegion(R(608*sx, 0, 212*sx, self.height()).toAlignedRect())
+        track = G.QRegion(R(262*sx, 362*sy, 296*sx, 10*sy).toAlignedRect())
+        self.update(left | right | track)
 
     def follow(self, screen):
         if screen is None or self.done:
@@ -288,6 +305,7 @@ class Opening(W.QWidget):
         self.close()
         self.art = None
         self.logo = G.QImage()
+        self.icon = None
         self.deleteLater()
 
 

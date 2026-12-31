@@ -332,6 +332,8 @@ try {
             'if errorlevel 1 exit /b 1','set "PYTHONDONTWRITEBYTECODE=1"','set "PROJ_NETWORK=OFF"')
         $commands += ('"' + $python + '" -B -s "' + $qa + '\BrandViews.py" "' + $Views + '\Opening" "' + $env:GITHUB_WORKSPACE + '\FVS-Studio\Source" "' + $app + '"')
         $commands += 'if errorlevel 1 exit /b 5'
+        $commands += ('"' + $python + '" -B -s "' + $qa + '\PanTests.py" "' + $app + '"')
+        $commands += 'if errorlevel 1 exit /b 6'
         $commands += ('"' + $python + '" -B -s "' + $qa + '\SplashTest.py" "' + $Views + '\Samples"')
         $commands += 'if errorlevel 1 exit /b 2'
         foreach ($scale in @('1','1.25','1.5','2')) {

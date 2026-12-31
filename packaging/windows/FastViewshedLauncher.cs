@@ -91,7 +91,7 @@ internal static class FastViewshedLauncher
             {"BUILD.json","c3b07fc499c75e7353843f77d47bf04973e410e7e3af4895dceb9e1ebf2d13b1"},
             {"Check_Package.bat","79fbfb8685d565878e6855069c7a45acc8ca6679afa666148a3ec9f822966f23"},
             {"DEPENDENCIES.json","e4d210b6c502d9642601deaa0962f865fbf950ca16df1d75042b7a17f395be1e"},
-            {"FastViewshed_GUI.py","18f78cba3904f584b4b759096ac567242a3574afba13e8f2841c253da8041edb"},
+            {"FastViewshed_GUI.py","5286fa446023048a06e0a020ef8f4f76b534b4ef63fabaf2e873cd7e877a77c3"},
             {"Install_Fast_Viewshed.bat","abaa0731986d328116279169f1322a5abda67e5c036dfc79b4dd98f79482abd9"},
             {"RUNTIME_MANIFEST.json","462f898587d3cd91b0aaa578ddef84a2d6d0e4dc6eff25a9b60d91ef11d5af1c"},
             {"Run_Fast_Viewshed.bat","dbd6a06466dbd07d5b468bcbf1bbeaab224b9585e38c80591e76f7c1ebadf22e"},
@@ -113,9 +113,9 @@ internal static class FastViewshedLauncher
             {"sample_spacing.py","7ed47f1cb223308c908bbeb678f900433224d09cb264aa3215f6dfb004e1a586"},
             {"scripts/install_offline.ps1","fcdbcf7dfece9586a73a8187a50a7ff5280a5b3efcf91066f8baa3207a66c6da"},
             {"scripts/verify_runtime.py","7c53912b6c7fe16928d631588ae183042c138595b37e7b06f9bbeb05ee0496ce"},
-            {"studio_language.py","87b980786ae33d404eb4967b911175d1a1095dbe6f22df6a0fba42d169323a67"},
+            {"studio_language.py","22f2f6e98b29f4bc1df4a9a5abbd8daa1bb287b8bc82d6d25aa0b32de836fe5b"},
             {"studio_profile.py","cd1b669ac239d6bcb3595cc16f5e94c8804e60a87ff32c47dcc498ae8b9a52c0"},
-            {"studio_splash.py","bbfc018754d93b8a7d56535ab9cc884862a051e0bafb7845e755b6085b39b44b"},
+            {"studio_splash.py","d9cc27d7fc521f44dc584a9b4702a75fb272b1324e5d52785f756beb5ba5bf65"},
             {"verify_package.py","8061ba96432ebe40a1f4da3e0cdeaabefafdecde0d09638941547131d8888f04"},
         };
         for(int i=0;i<inputs.GetLength(0);++i) {

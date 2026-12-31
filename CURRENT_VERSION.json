@@ -70,5 +70,11 @@
   ],
   "source_url": "https://github.com/davidkordmir-source/AD/tree/v3.7.4",
   "release_url": "https://github.com/davidkordmir-source/AD/releases/tag/v3.7.4",
-  "download": "https://github.com/davidkordmir-source/AD/releases/download/v3.7.4/FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip"
+  "download": "https://github.com/davidkordmir-source/AD/releases/download/v3.7.4/FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip",
+  "viewport_motion": {
+    "scope": "hand scrolling in the main viewport",
+    "setting": "Glide after mouse release",
+    "reduced_motion_override": true,
+    "synthetic_canvas_only": true
+  }
 }

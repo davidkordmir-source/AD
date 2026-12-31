@@ -33,7 +33,7 @@ namespace Studio {
                 Product.Hash(Path.Combine(dir,"desktop_customization.py"))==Pins.Brand &&
                 Product.Hash(Path.Combine(dir,"FastViewshed_GUI.py"))==Pins.Gui &&
                 Product.Hash(Path.Combine(dir,"professional_ui.py"))==Pins.Ui &&
-                File.ReadAllText(Path.Combine(dir,"VERSION.txt")).Trim()=="3.7.3",
+                File.ReadAllText(Path.Combine(dir,"VERSION.txt")).Trim()==Product.Version,
                 "The versioned application files do not match.");
             Store.Mark(dir);
         }
@@ -44,7 +44,7 @@ namespace Studio {
             try {
                 Stage(root);
                 Product.Check(Store.Owned(root),"Incomplete payload.");
-                Console.WriteLine("PASS 3.7.3 x64  "+DisplayLanguage.Pick(
+                Console.WriteLine("PASS "+Product.Version+" x64  "+DisplayLanguage.Pick(
                     "همهٔ منابع تأیید و فایل‌های برنامه استخراج شدند. برنامه نصب یا فعال نشد.",
                     "Verified all resources and extracted the application. No installation or activation was performed."));
             } finally { Product.CleanTemporary(root); }

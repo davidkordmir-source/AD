@@ -12,8 +12,8 @@ using System.Threading;
 
 [assembly: AssemblyTitle("Fast Viewshed Studio Ultra")]
 [assembly: AssemblyProduct("Fast Viewshed Studio Ultra")]
-[assembly: AssemblyVersion("3.7.3.0")]
-[assembly: AssemblyFileVersion("3.7.3.0")]
+[assembly: AssemblyVersion("3.7.4.0")]
+[assembly: AssemblyFileVersion("3.7.4.0")]
 
 namespace Studio {
     // This one local display setting is shared by the owner tools, setup and Qt.
@@ -50,7 +50,7 @@ namespace Studio {
     }
     internal static class Product {
         public const string Name = "Fast Viewshed Studio Ultra";
-        public const string Version = "3.7.3";
+        public const string Version = "3.7.4";
         public const string HomeName = "FVSStudio";
         public const string AppId = "FastViewshed.Studio.Ultra";
         public const string SetupName = "FastViewshed-Setup.exe";

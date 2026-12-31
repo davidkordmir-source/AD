@@ -41,3 +41,6 @@ Tools/**/obj/
 Builds/
 FVS-Boot-*/
 Dependencies/runtime_win64.zip
+
+# The public multi-resolution artwork is an audited source input.
+!/design/Summit.ico

@@ -81,21 +81,23 @@ namespace Studio {
                 File.Copy(exe,target,false);
                 ShellIdentity.CreateLink(link,target,"",localized,target);
                 ShellIdentity.Assign(link);
-                Expect(ShellIdentity.Matches(link,target,"") && !ShellIdentity.Matches(link,exe,"") &&
-                       !ShellIdentity.Matches(link,target,"--unrelated"),"Persian shell path and strict argument ownership");
+                Expect(ShellIdentity.Matches(link,target,"",target) && !ShellIdentity.Matches(link,target,"",exe) &&
+                       !ShellIdentity.Matches(link,exe,"") &&
+                       !ShellIdentity.Matches(link,target,"--unrelated"),"Persian shell path, icon location and strict argument ownership");
                 Expect(Refused(delegate {ShellIdentity.CreateLink(link,exe,"",app,exe);}) &&
                        ShellIdentity.Matches(link,target,""),"existing shell file is never replaced");
                 var add=new Action(delegate {Platform.RegisterAt(app,menu,desktop,record,Save);});
                 var remove=new Action(delegate {Platform.UnregisterAt(app,menu,desktop,record,Save);});
                 add();
                 Expect(File.Exists(start) && !File.Exists(recovery) && Directory.GetFiles(menu,"*.lnk").Length==1,"Only one Start application entry");
-                Expect(record!=null && (string)record["DisplayName"]==Product.Name && (string)record["DisplayVersion"]=="3.7.3"
+                Expect(record!=null && (string)record["DisplayName"]==Product.Name && (string)record["DisplayVersion"]=="3.7.4"
                     && (string)record["InstallLocation"]==app && (string)record["DisplayIcon"]==exe
                     && ((string)record["UninstallString"]).Contains("Manage.ps1") && ((string)record["QuietUninstallString"]).EndsWith(" -Quiet"),
                     "Installed apps metadata captured in memory");
                 Expect(!File.Exists(foreignLink) && Directory.GetFiles(desktop,"*.lnk").Length==0,"no Desktop .lnk created");
                 Expect(Directory.GetFiles(desktop).Length==1 && Product.Hash(primary)==before,"desktop contains only the branded launcher");
                 VerifyPe(primary);
+                Expect(ShellIdentity.Matches(start,exe,"",exe),"Start icon references the installed launcher");
                 Expect(Binding(local,primary,app) && Binding(local,exe,app),"both real entry points resolve the verified installed application");
                 Expect(Refused(delegate{Binding(Path.Combine(home,"absent"),primary,app);}),"a missing installation is refused");
                 Expect(CustomBinding(primary,(string)record["InstallLocation"]),"registration path and verified desktop entry agree");
@@ -117,9 +119,11 @@ namespace Studio {
                     ReplaceLauncher(app,other);
                     Expect(Refused(delegate {Binding(local,primary,app);}),"stale desktop launcher rejected after an identity change");
                     add();
-                    Expect(Product.Hash(primary)!=before && Binding(local,primary,app),"repair refreshes only the managed executable");
+                    Expect(Product.Hash(primary)!=before && Binding(local,primary,app) &&
+                        ShellIdentity.Matches(start,exe,"",exe),"repair refreshes the managed executable and preserves its Start icon");
                     ReplaceLauncher(app,installer);add();
-                    Expect(Product.Hash(primary)==before && Binding(local,primary,app),"restore reinstates the original managed executable");
+                    Expect(Product.Hash(primary)==before && Binding(local,primary,app) &&
+                        ShellIdentity.Matches(start,exe,"",exe),"restore reinstates the original managed executable and icon");
                 }
                 File.WriteAllText(primary,"foreign content");
                 Expect(Refused(add) && File.ReadAllText(primary)=="foreign content" && !File.Exists(second),

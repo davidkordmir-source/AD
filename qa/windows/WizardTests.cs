@@ -73,7 +73,7 @@ namespace Studio {
             Expect(Refuses(delegate{Platform.ValidateRoot(Path.Combine(start,"..","FVSStudio"));}),"Ambiguous path");
             Expect(Refuses(delegate{Platform.ValidateRoot(Path.Combine(start,new string('f',64),"FVSStudio"));}),"Long path");
             Expect(Refuses(delegate{Platform.ValidateRoot(Path.Combine(start,"FVS370"));}),"Previous version");
-            var vals=new Dictionary<string,object>{{"DisplayName",Product.Name},{"DisplayVersion","3.7.3"},{"InstallLocation",Path.Combine(proposed,"App")}};
+            var vals=new Dictionary<string,object>{{"DisplayName",Product.Name},{"DisplayVersion","3.7.4"},{"InstallLocation",Path.Combine(proposed,"App")}};
             Expect(Platform.RegisteredRoot(vals)==proposed,"Custom location persisted in a mock installation record");
             vals["DisplayVersion"]="3.7.2";
             Expect(Platform.RegisteredRoot(vals)==proposed,"Existing location preserved through upgrade");

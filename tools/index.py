@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = 'e3933675717c10eddd5cd44abd060b2b64026cae'
-VERSION = '3.7.3'
+BASE = '8820f15df5355231181696bde7d5482d67c0d2f9'
+VERSION = '3.7.4'
 # Any addition, even a new test, is an explicit review decision. Never walk an owner's kit.
 PUBLIC = """\
 .gitattributes
@@ -46,6 +46,8 @@ app/studio_profile.py
 app/studio_splash.py
 app/verify_package.py
 dependencies/windows-x64.json
+design/Summit.ico
+design/Summit.svg
 docs/BUILD_FA.md
 docs/DEPENDENCIES_FA.md
 docs/LICENSE_FA.md
@@ -76,6 +78,7 @@ qa/desktop.py
 qa/icons.py
 qa/owner.py
 qa/scope.py
+qa/windows/BrandViews.py
 qa/windows/DesktopTests.cs
 qa/windows/DisposableClaims.ps1
 qa/windows/FileTests.cs
@@ -83,6 +86,7 @@ qa/windows/FullPayload.cs
 qa/windows/IssuerClient.py
 qa/windows/IssuerTests.cs
 qa/windows/OwnerTests.cs
+qa/windows/PanTests.py
 qa/windows/Run-Hosted.ps1
 qa/windows/SetupUiTests.cs
 qa/windows/SplashTest.py
@@ -106,7 +110,11 @@ def record(name):
         raise ValueError('Missing or linked public source: ' + name)
     raw = path.read_bytes()
     fonts = {'app/fonts/Vazirmatn.ttf': '696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca', 'app/fonts/Inter.ttf': '29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031'}
-    if name in fonts:
+    if name == 'design/Summit.ico':
+        import runpy
+        if raw != runpy.run_path(str(ROOT/'tools/topography.py'))['icon']():
+            raise ValueError('Unexpected Windows icon')
+    elif name in fonts:
         if hashlib.sha256(raw).hexdigest() != fonts[name]:
             raise ValueError('Unexpected distribution font')
     else:

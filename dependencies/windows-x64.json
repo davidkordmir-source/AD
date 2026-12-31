@@ -468,12 +468,12 @@
   "platform": "windows-x86_64",
   "schema": 1,
   "source": {
-    "asset_id": 704826655,
-    "bytes": 583294753,
-    "prefix": "FastViewshed_Private_Logo_Kit/Payload/",
-    "release_tag": "v3.6.2-private-kit",
-    "sha256": "98f19110ce59195c77fef823ce6468c55c34d48a3d9750ea9a967da03ca4fc5e",
-    "url": "https://github.com/davidkordmir-source/AD/releases/download/v3.6.2-private-kit/FastViewshed_Licensed_Private_Kit_v3.6.2.zip"
+    "asset_id": 976183872,
+    "bytes": 577444502,
+    "prefix": "FVS-Studio/Dependencies/",
+    "release_tag": "v3.7.3",
+    "sha256": "29cdb0a64ae4322dbfd233262e94903d32d243cc6d3959754d57146a40838628",
+    "url": "https://github.com/davidkordmir-source/AD/releases/download/v3.7.3/FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip"
   },
-  "version": "3.7.3"
+  "version": "3.7.4"
 }

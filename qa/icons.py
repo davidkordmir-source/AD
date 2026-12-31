@@ -91,7 +91,7 @@ def main():
     parser.add_argument("--program", type=Path, action="append", default=[], help="Additional installer or maintenance EXE")
     args = parser.parse_args()
     ico = runpy.run_path(str(ROOT / "tools" / "topography.py"))["icon"]()
-    require(sha256(ico).hexdigest() == "2561300a259dbc325e43d2e52a9250a98abb81d768af0fc2688475821d68b295",
+    require(sha256(ico).hexdigest() == "c8c31cc3d76a6d8bb493a86154092a1e3d8c677e0e2ce51521eb822a8387cf94",
             "Unexpected product artwork")
     logos = set()
     issuer = None

@@ -75,7 +75,7 @@ internal static class OwnerTests {
                 Console.WriteLine("PASS bilingual build entry, four scales, small desktop and public selections retained");
             }
             using(var full=(Bitmap)Run(form,"Render",820,456)) {
-                Check(full.GetPixel(226,132).B>130,"No test image in startup preview");
+                Check(full.GetPixel(410,149).B>130,"No test image in startup preview");
                 full.Save(Path.Combine(views,"Preview.png"), ImageFormat.Png);
             }
             Console.WriteLine("PASS owner UI, 4 scales, small desktop, selection, previews, button states");

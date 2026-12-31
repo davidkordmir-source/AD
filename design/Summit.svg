@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Summit · Fast Viewshed Studio Ultra</title>
+  <desc>Three rising, folded contours with a glacier-blue eastern face. Original abstract geometry.</desc>
+  <defs>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="60%" y2="100%">
+      <stop stop-color="#607d8c"/><stop offset=".6" stop-color="#2c4859"/><stop offset="1" stop-color="#162837"/>
+    </linearGradient>
+    <linearGradient id="slate" x1="0%" y1="0%" x2="38%" y2="100%">
+      <stop stop-color="#233746"/><stop offset=".56" stop-color="#101f2c"/><stop offset="1" stop-color="#0a1826"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="0%" y1="0%" x2="8%" y2="100%">
+      <stop stop-color="#cdfff7"/><stop offset=".4" stop-color="#6ff5df"/><stop offset="1" stop-color="#1cdbc1"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0%" y1="0%" x2="72%" y2="100%">
+      <stop stop-color="#62e5e1"/><stop offset=".48" stop-color="#0caecf"/><stop offset="1" stop-color="#2677ee"/>
+    </linearGradient>
+    <linearGradient id="shelf" x1="0%" y1="0%" x2="100%" y2="15%">
+      <stop stop-color="#16dac2"/><stop offset=".48" stop-color="#1abfd1"/><stop offset="1" stop-color="#2a8df1"/>
+    </linearGradient>
+    <linearGradient id="base" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop stop-color="#0d999e"/><stop offset=".49" stop-color="#10b8cc"/><stop offset="1" stop-color="#2470ec"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#rim)"/>
+  <rect x="10" y="10" width="236" height="236" rx="54" fill="url(#slate)"/>
+  <g id="peak">
+    <path fill="url(#ice)" d="M29 162 C61 139 96 83 120 54 Q127 45 134 45 Q151 59 137 90 C116 126 74 155 29 162Z"/>
+    <path fill="url(#face)" d="M133 45 C150 44 171 113 227 144 Q180 139 136 91 Q149 61 133 45Z"/>
+  </g>
+  <path id="fold" fill="url(#shelf)" d="M34 178 C78 166 109 150 128 129 Q139 117 150 127 C172 147 196 154 224 159 C201 172 170 168 143 152 C137 149 134 151 128 155 Q86 185 34 178Z"/>
+  <path id="valley" fill="url(#base)" d="M54 194 C91 193 109 186 128 174 C139 167 146 169 159 175 Q180 184 204 180 Q185 198 151 194 C140 192 135 193 124 197 Q87 209 54 194Z"/>
+  <g id="fine" fill="none" stroke="#54c9ce" stroke-width="3.4" stroke-linecap="round">
+    <path d="M36 110 C63 94 71 57 95 50 S113 32 140 33 C175 34 175 88 221 98" opacity=".43"/>
+    <path d="M32 91 C55 79 59 50 84 40 M164 30 C184 40 193 76 223 79" opacity=".29"/>
+    <path d="M33 71 Q46 63 55 47 M192 37 Q207 57 220 59" opacity=".20"/>
+  </g>
+</svg>

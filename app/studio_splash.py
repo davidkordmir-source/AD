@@ -62,33 +62,61 @@ def logo_bounds(image):
         return R()
     scale = min(364.0 / image.width(), 206.0 / image.height())
     w, h = image.width()*scale, image.height()*scale
-    return R(226-w/2, 132-h/2, w, h)
+    return R(410-w/2, 149-h/2, w, h)
+
+
+def contours(side, index):
+    """Nested cubic isolines. Coordinates are original artwork, in logical pixels."""
+    path = G.QPainterPath()
+    if side == 0:
+        path.moveTo(-80, 3)
+        path.cubicTo(87, 53, 13, 168, 140, 221)
+        path.cubicTo(258, 271, 159, 370, 318, 426)
+        path.cubicTo(390, 452, 400, 479, 410, 560)
+        path.translate(-56-6*index, 7*index)
+    else:
+        path.moveTo(392, -158)
+        path.cubicTo(444, 46, 572, -34, 589, 101)
+        path.cubicTo(607, 246, 738, 131, 771, 291)
+        path.cubicTo(789, 390, 917, 325, 976, 436)
+        path.translate(24+7*index, -6*index)
+    return path
 
 
 def landscape(p, logo, version, icon=None):
-    """Paint the same fixed geometry for the preview and the installed app."""
+    """The Build preview uses the same static layer as the application."""
     p.save()
     try:
         p.setRenderHints(G.QPainter.Antialiasing | G.QPainter.TextAntialiasing | G.QPainter.SmoothPixmapTransform)
         p.setLayoutDirection(Qt.LeftToRight)
-        p.fillRect(R(0, 0, WIDTH, HEIGHT), Color('#171C23'))
-        p.fillRect(R(0, 0, WIDTH, 264), Color('#222A34'))
+        area = R(0, 0, WIDTH, HEIGHT)
+        p.fillRect(area, Color('#101c27'))
+        for cx, cy, radius, color in ((795, 34, 320, '#17445a'), (35, 436, 306, '#104248')):
+            glow = G.QRadialGradient(cx, cy, radius)
+            glow.setColorAt(0., Color(color))
+            glow.setColorAt(1., Color('#101c27'))
+            p.fillRect(area.intersected(R(cx-radius,cy-radius,2*radius,2*radius)), glow)
+        for side in (0, 1):
+            for i in range(-4, 26):
+                color = Color('#52d4d2' if not side else '#5ec3fa')
+                color.setAlpha(max(9, 50-abs(i-5)*3))
+                p.setPen(G.QPen(color, 1.35 if i%5 == 0 else .85))
+                p.drawPath(contours(side, i))
         if not logo.isNull():
             p.drawImage(logo_bounds(logo), logo)
-        p.fillRect(R(442, 60, 1, 144), Color('#414D5A'))
         if icon is None:
             icon = W.QApplication.windowIcon().pixmap(128, 128).toImage()
         if not icon.isNull():
-            p.drawImage(R(585, 46, 80, 80), icon)
-        p.setFont(font(36, 700, -.9))
-        p.setPen(Color('#F3F6FA'))
-        p.drawText(R(454, 136, 342, 54), Qt.AlignCenter, 'Fast Viewshed')
-        p.setFont(font(14, 600, 3.2))
-        p.setPen(Color('#64E0C3'))
-        p.drawText(R(454, 189, 342, 28), Qt.AlignCenter, 'STUDIO ULTRA')
-        p.setFont(font(15, 500, .4))
-        p.setPen(Color('#B7C6D6'))
-        p.drawText(R(48, 317, 116, 42), Qt.AlignLeft | Qt.AlignVCenter, 'v' + version)
+            p.drawImage(R(21, 19, 52, 52), icon)
+        p.setFont(font(39, 600, -1.25))
+        p.setPen(Color('#f6fbff'))
+        p.drawText(R(190, 266, 440, 54), Qt.AlignCenter, 'Fast Viewshed')
+        p.setFont(font(14, 600, 3.8))
+        p.setPen(Color('#7ceadb'))
+        p.drawText(R(193, 318, 438, 27), Qt.AlignCenter, 'STUDIO ULTRA')
+        p.setFont(font(13, 500, .5))
+        p.setPen(Color('#c3d9e4'))
+        p.drawText(R(684, 28, 104, 34), Qt.AlignRight | Qt.AlignVCenter, 'v' + version)
     finally:
         p.restore()
 
@@ -100,31 +128,60 @@ def status_text(language, error=False):
 
 
 def frame(p, phase, still=False, error=False, language='fa'):
+    """A travelling highlight, never a percentage. No timer in reduced motion."""
     p.save()
     try:
         p.setRenderHints(G.QPainter.Antialiasing | G.QPainter.TextAntialiasing)
         p.setLayoutDirection(Qt.RightToLeft if language == 'fa' else Qt.LeftToRight)
-        p.setFont(font(18, 500, persian=language == 'fa'))
-        p.setPen(Color('#FFAC9E' if error else '#F3F6FA'))
-        p.drawText(R(174, 317, 598, 42), Qt.AlignVCenter | Qt.AlignAbsolute | Qt.AlignRight,
-                   status_text(language, error))
+        p.setFont(font(16 if language == 'fa' else 15, 500, persian=language == 'fa'))
+        p.setPen(Color('#ffb09f' if error else '#c6d8e3'))
+        p.drawText(R(200, 380, 420, 34), Qt.AlignCenter, status_text(language, error))
         p.setPen(Qt.NoPen)
-        p.setBrush(Color('#36424F'))
-        p.drawRoundedRect(R(48, 379, 724, 4), 2, 2)
-        # One gentle pass, independent of load progress. Never hold back the app.
-        x = 48 if still or error else 48 + 548 * (.5 - .5 * math.cos(math.pi * min(1., phase)))
-        if language == 'fa' and not (still or error):
-            x = WIDTH - x - 176
-        p.setBrush(Color('#FFAC9E' if error else '#64E0C3'))
-        p.drawRoundedRect(R(x, 379, 724 if still or error else 176, 4), 2, 2)
+        p.setBrush(Color('#2b4252'))
+        track = R(266, 366, 288, 3)
+        p.drawRoundedRect(track, 1.5, 1.5)
+        pos = .5 if still or error else .5-.5*math.cos(2*math.pi*phase)
+        if language == 'fa':
+            pos = 1.-pos
+        g = G.QLinearGradient(266, 0, 554, 0)
+        for offset in (0., 1.):
+            g.setColorAt(offset, Color('#2b4252'))
+        g.setColorAt(.15+.7*pos, Color('#ffb09f' if error else '#66ebd8'))
+        p.setBrush(g)
+        p.drawRoundedRect(track, 1.5, 1.5)
+        if not (still or error):
+            # A narrow, soft highlight travels over the broader gradient.
+            center = 266 + 288*(.15+.7*pos)
+            pulse = G.QLinearGradient(center-55, 0, center+55, 0)
+            pulse.setColorAt(0., Color(128,255,240,0))
+            pulse.setColorAt(.5, Color(196,255,243,232))
+            pulse.setColorAt(1., Color(128,255,240,0))
+            p.setBrush(pulse)
+            p.drawRoundedRect(track, 1.5, 1.5)
+            for side in (0, 1):
+                y = 55 + (1.-pos if side else pos)*345
+                glint = G.QLinearGradient(0, y-148, 0, y+148)
+                glint.setColorAt(0., Color(100,244,228,0))
+                glint.setColorAt(.5, Color(100,244,228,112))
+                glint.setColorAt(1., Color(100,244,228,0))
+                p.setPen(G.QPen(glint, 1.25))
+                p.setBrush(Qt.NoBrush)
+                p.drawPath(contours(side, 5))
     finally:
         p.restore()
+
+
+def fitted(bounds):
+    factor = min(1., bounds.width()*.92/WIDTH, bounds.height()*.92/HEIGHT)
+    rect = C.QRect(0, 0, max(1,round(WIDTH*factor)), max(1,round(HEIGHT*factor)))
+    rect.moveCenter(bounds.center())
+    return rect
 
 
 class Opening(W.QWidget):
     def __init__(self, logo, version, start=None, still=None, geometry=None, *, icon=None, language=None):
         super().__init__(None, Qt.SplashScreen | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint |
-                        Qt.WindowDoesNotAcceptFocus)
+                        Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
         if language is None:
             from studio_language import english
             language = 'en' if english() else 'fa'
@@ -142,17 +199,45 @@ class Opening(W.QWidget):
         self.logo = logo
         self.icon = icon
         self.version = version
+        self.transition = None
+        self.done = False
+        self.monitor = None
         if geometry is None:
-            bounds = self.screen().availableGeometry()
-            factor = min(1., bounds.width()*.92/WIDTH, bounds.height()*.92/HEIGHT)
-            rect = C.QRect(0, 0, round(WIDTH*factor), round(HEIGHT*factor))
-            rect.moveCenter(bounds.center())
+            screen = G.QGuiApplication.screenAt(G.QCursor.pos()) or self.screen()
+            if hasattr(self, "setScreen"):
+                self.setScreen(screen)
+            self.follow(screen)
         else:
-            rect = C.QRect(*geometry)
-        self.setGeometry(rect)
+            self.setGeometry(C.QRect(*geometry))
         self.clock = C.QTimer(self)
-        self.clock.setInterval(25)
-        self.clock.timeout.connect(self.update)
+        self.clock.setTimerType(Qt.PreciseTimer)
+        self.clock.setInterval(16)
+        self.clock.timeout.connect(self.animate)
+
+    def animate(self):
+        # Keep the central logo and title out of the moving region.
+        sx, sy = self.width()/WIDTH, self.height()/HEIGHT
+        left = G.QRegion(R(0, 0, 290*sx, self.height()).toAlignedRect())
+        right = G.QRegion(R(608*sx, 0, 212*sx, self.height()).toAlignedRect())
+        track = G.QRegion(R(262*sx, 362*sy, 296*sx, 10*sy).toAlignedRect())
+        self.update(left | right | track)
+
+    def follow(self, screen):
+        if screen is None or self.done:
+            return
+        if self.monitor is not screen:
+            if self.monitor is not None:
+                try:
+                    self.monitor.availableGeometryChanged.disconnect(self.fit)
+                except (RuntimeError, TypeError):
+                    pass
+            self.monitor = screen
+            screen.availableGeometryChanged.connect(self.fit)
+        self.fit(screen.availableGeometry())
+
+    def fit(self, bounds):
+        if not self.done:
+            self.setGeometry(fitted(bounds))
 
     def paintEvent(self, event):
         dpr = self.devicePixelRatioF()
@@ -170,19 +255,20 @@ class Opening(W.QWidget):
         try:
             p.drawPixmap(0, 0, self.art)
             p.scale(self.width()/WIDTH, self.height()/HEIGHT)
-            phase = max(0., (time.monotonic() - self.epoch) / 1.3)
-            if phase >= 1:
-                self.clock.stop()
+            phase = max(0., (time.monotonic() - self.epoch) / 3.6) % 1.
             frame(p, phase, self.still, self.failed, self.language)
         finally:
             p.end()
 
     def showEvent(self, event):
         super().showEvent(event)
+        if self.monitor and self.windowHandle() and not getattr(self, "_tracking", False):
+            self.windowHandle().screenChanged.connect(self.follow)
+            self._tracking = True
         self.keep_moving()
 
     def keep_moving(self):
-        if self.isVisible() and not self.still and not self.failed and not self.clock.isActive():
+        if not self.done and self.isVisible() and not self.still and not self.failed and not self.clock.isActive():
             self.clock.start()
 
     def hideEvent(self, event):
@@ -196,10 +282,30 @@ class Opening(W.QWidget):
         self.repaint()
 
     def finish(self, window):
+        if self.done:
+            return
+        self.done = True
         self.clock.stop()
+        # The maximized application is already live underneath. Never block
+        # keyboard input, a native paint or the event loop to finish a fade.
+        if (window is not None and window.isVisible() and self.isVisible()
+                and not self.failed and not self.still and not reduced_motion()
+                and G.QGuiApplication.platformName() == 'windows'):
+            fade = self.transition = C.QPropertyAnimation(self, b'windowOpacity', self)
+            fade.setStartValue(1.)
+            fade.setEndValue(0.)
+            fade.setEasingCurve(C.QEasingCurve.OutCubic)
+            fade.setDuration(145)
+            fade.finished.connect(self.retire)
+            fade.start()
+        else:
+            self.retire()
+
+    def retire(self):
         self.close()
         self.art = None
         self.logo = G.QImage()
+        self.icon = None
         self.deleteLater()
 
 

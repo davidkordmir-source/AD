@@ -516,4 +516,4 @@ class PersonalizationDialog(QtWidgets.QDialog):
 def create_splash(preferences, default_logo=None):
     """Compatibility entry point. Use the same opening as the installed program."""
     from studio_splash import create_splash as opening
-    return opening(preferences, default_logo, QtWidgets.QApplication.applicationVersion() or '3.7.3')
+    return opening(preferences, default_logo, QtWidgets.QApplication.applicationVersion() or '3.7.4')

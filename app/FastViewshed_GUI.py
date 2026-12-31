@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import traceback
-APP_VERSION = '3.7.3'
+APP_VERSION = '3.7.4'
 APP_NAME = 'Fast Viewshed Studio Ultra'
 APP_ID = 'FastViewshed.Studio.Ultra'
 os.environ['PROJ_NETWORK'] = 'OFF'
@@ -934,6 +934,7 @@ try:
             self.setTransformationAnchor(QtWidgets.QGraphicsView.NoAnchor)
             self.setLayoutDirection(QtCore.Qt.LeftToRight)
             self._dragging = False
+            self.glide = display.HandGlide(self)
             self._animation = QtCore.QTimer(self)
             self._animation.setTimerType(QtCore.Qt.PreciseTimer)
             self._animation.setInterval(16)
@@ -1257,6 +1258,7 @@ try:
 
         def mouseMoveEvent(self, event):
             super().mouseMoveEvent(event)
+            self.glide.sample(event)
             self.hovered.emit(self.mapToScene(event.position().toPoint()))
 
         def leaveEvent(self, event):
@@ -1300,7 +1302,7 @@ try:
                 event.ignore()
 
         def moving(self):
-            return self._animation.isActive() or self._dragging
+            return self._animation.isActive() or self._dragging or self.glide.active()
 
         def _viewport_center(self):
             return QtCore.QPointF(self.viewport().width()/2, self.viewport().height()/2)
@@ -1338,6 +1340,7 @@ try:
             return max(1e-7, min(value, 10.))
 
         def animate_zoom(self, factor, point=None):
+            self.glide.stop()
             if self._dragging:
                 return
             current = self.transform().m11()
@@ -1369,6 +1372,7 @@ try:
                 self._stop_zoom()
 
         def _stop_zoom(self):
+            self.glide.stop()
             if not self._animation.isActive():
                 return
             self._animation.stop()
@@ -1394,22 +1398,33 @@ try:
             self._dragging = event.button() == QtCore.Qt.LeftButton
             self._pan_start = self._scene_at(self._viewport_center())
             super().mousePressEvent(event)
+            self.glide.press(event)
 
         def mouseReleaseEvent(self, event):
             super().mouseReleaseEvent(event)
             self._dragging = False
             start = getattr(self, '_pan_start', None)
             self._pan_start = None
+            if start is not None and self.glide.release(event, lambda: self._complete_pan(start)):
+                event.accept()
+                return
+            if self._complete_pan(start):
+                event.accept()
+
+        def _complete_pan(self, start):
+            # A drag and its optional coast remain one logical UI gesture.
+            moved = False
             if start is not None:
                 delta = self._scene_at(self._viewport_center()) - start
                 scale = self.transform().m11()
                 if delta.manhattanLength() * scale > 1:
-                    event.accept()
+                    moved = True
                     self.initial_fit = False
                     self.panned.emit(delta.x() * scale / self.viewport().width(),
                                      delta.y() * scale / self.viewport().height())
             self.tiles.moved()
             self.viewport().update()
+            return moved
 
         def pan_relative(self, x, y):
             self._stop_zoom()
@@ -1656,14 +1671,8 @@ try:
             self.heading.setTextFormat(QtCore.Qt.PlainText)
             self.heading.setMaximumWidth(220)
             self.heading.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Fixed)
-            mark = QtWidgets.QLabel()
             brand = application_asset('aircraft.ico')
-            if brand:
-                mark.setPixmap(QtGui.QIcon(str(brand)).pixmap(QtCore.QSize(32, 32), self.devicePixelRatioF()))
-            mark.setAccessibleName(APP_NAME)
-            mark.setObjectName('studioIdentity')
-            mark.setAlignment(QtCore.Qt.AlignCenter)
-            mark.setFixedSize(32, 32)
+            mark = display.ProductMark(QtGui.QIcon(str(brand)) if brand else self.windowIcon(), 32)
             header_row.addWidget(mark)
             header_row.addWidget(self.heading)
             header_row.addSpacing(7)
@@ -3184,6 +3193,10 @@ try:
                 raise ValueError('Invalid report destination')
             with output.open('x', encoding='utf-8') as stream:
                 json.dump(result, stream, indent=2)
+        # Set the same taskbar identity as the Start entry before Qt creates native windows.
+        if os.name == 'nt':
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
         app.setApplicationName(APP_NAME)
         app.setApplicationDisplayName(APP_NAME)
@@ -3193,8 +3206,6 @@ try:
         if icon:
             app.setWindowIcon(QtGui.QIcon(str(icon)))
         if os.name == 'nt':
-            import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
             app._desktop_mutex = ctypes.windll.kernel32.CreateMutexW(None, False, 'FastViewshed.Desktop.Running')
         guard = licensing.LicenseGuard() if licensing.LICENSING_REQUIRED else None
         license_payload = None
@@ -3219,6 +3230,7 @@ try:
         splash.keep_moving()
         try:
             window = FastWindow(preferences)
+            splash.repaint()
             if guard is not None:
                 enforce_runtime_license(window, guard)
                 window.show_license_status(license_payload)

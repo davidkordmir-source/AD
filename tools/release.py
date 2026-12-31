@@ -11,7 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 api = SimpleNamespace(**runpy.run_path(str(ROOT / "tools/build.py")))
-NAME = "FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip"
+NAME = "FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip"
 PREFIX = "FVS-Studio/"
 EXTRA = {"README_FA.txt": "docs/OFFLINE_FA.txt"}
 BLOCKED = {"ownerpin.cs", "inputpins.cs", "ownerform.cs", "builder.cs", "public_key.json",
@@ -34,7 +34,8 @@ def sources(deps, builder):
         if name.startswith("Source/"):
             source = Path(name.removeprefix("Source/"))
             api.need(source.name in (".gitignore", ".gitattributes") or
-                     name in {"Source/packaging/offline/Startup.png.b64", "Source/packaging/offline/Opening.en.b64",
+                     name in {"Source/design/Summit.ico", "Source/design/Summit.svg",
+                              "Source/packaging/offline/Startup.png.b64", "Source/packaging/offline/Opening.en.b64",
                               "Source/app/fonts/Inter.ttf", "Source/app/fonts/Vazirmatn.ttf"} or
                      source.suffix in {".bat", ".cs", ".json", ".md", ".ps1", ".py", ".txt"},
                      "Only approved public files may be shipped")

@@ -29,7 +29,7 @@ def tr(fa, en):
 
 def _location(name):
     base = Path(os.environ.get('LOCALAPPDATA', ''))
-    if name not in ('font', 'language') or not base.is_absolute() or str(base).startswith('\\\\'):
+    if name not in ('font', 'language', 'glide') or not base.is_absolute() or str(base).startswith('\\\\'):
         raise OSError('A local display profile is required')
     product = base / 'FastViewshedStudio'
     folder = product / 'Display'
@@ -181,6 +181,16 @@ def set_font(name):
 
 def reveal(window, splash):
     """Show precisely one normal, restorable maximized top-level window."""
+    screen = splash.screen()
+    if screen and screen != window.screen():
+        if hasattr(window, 'setScreen'):
+            window.setScreen(screen)
+        bounds = screen.availableGeometry()
+        window.setMinimumSize(window.minimumSize().boundedTo(bounds.size()))
+        normal = window.geometry()
+        normal.setSize(normal.size().boundedTo(bounds.size()))
+        normal.moveCenter(bounds.center())
+        window.setGeometry(normal)
     window.showMaximized()
     splash.finish(window)
     window.raise_()
@@ -498,6 +508,7 @@ _TEXT = {
     "وضعیت صف پردازش": "Queue status",
     "تنظیمات ▾": "Settings ▾",
     "زبان، قلم و ظاهر": "Language, font and appearance",
+    "حرکت نرم پس از رها کردن ماوس": "Glide after mouse release",
     "قلم رابط…": "Interface font…",
     "ظاهر برنامه…": "Appearance…",
     "محور X": "X axis",
@@ -683,6 +694,20 @@ def settings_button(window):
     window.font_action = menu.addAction('قلم رابط…')
     window.font_action.triggered.connect(lambda: FontDialog(window).exec())
     menu.addAction('ظاهر برنامه…', window.open_personalization)
+    glide = menu.addAction('حرکت نرم پس از رها کردن ماوس')
+    glide.setObjectName('glidePreference')
+    glide.setCheckable(True)
+    glide.setChecked(_read('glide') != 'off')
+
+    def select_motion(checked):
+        if not _write('glide', 'on' if checked else 'off'):
+            glide.setChecked(not checked)
+            _warning(window)
+            return
+        window.map_view.glide.stop()
+        window.map_view.glide.enabled = checked
+
+    glide.triggered.connect(select_motion)
     button.setMenu(menu)
     window.display_settings = button
     return button
@@ -766,3 +791,157 @@ class FontDialog(W.QDialog):
             _warning(self)
             return
         super().accept()
+
+
+class ProductMark(W.QLabel):
+    """Keep one fixed application icon sharp as the window moves between screens."""
+
+    def __init__(self, icon, side):
+        super().__init__()
+        self._source = G.QIcon(icon)
+        self._scale = None
+        self.setObjectName('studioIdentity')
+        self.setAccessibleName('Fast Viewshed Studio Ultra')
+        self.setFixedSize(side, side)
+        self.setAlignment(C.Qt.AlignCenter)
+
+    def event(self, event):
+        kind = event.type()
+        if kind in (C.QEvent.Show, C.QEvent.DevicePixelRatioChange, C.QEvent.Paint):
+            # A native DPI notification may only reach the top-level window.
+            # Check again on paint, without rerasterizing at the same scale.
+            scale = self.devicePixelRatioF()
+            if kind != C.QEvent.Paint or scale != self._scale:
+                self._scale = scale
+                self.setPixmap(self._source.pixmap(self.size(), scale))
+        return super().event(event)
+
+
+class HandGlide(C.QObject):
+    """Momentum for a hand-scrolled QGraphicsView, in logical scrollbar pixels.
+
+    Follow the displacement actually accepted by the view. Never generate
+    mouse events, take over an item drag, or change the scene or transform.
+    """
+    def __init__(self, view):
+        super().__init__(view)
+        self.view = view
+        self.enabled = _read('glide') != 'off'
+        self.timer = C.QTimer(self)
+        self.timer.setTimerType(C.Qt.PreciseTimer)
+        self.timer.setInterval(16)
+        self.timer.timeout.connect(self._advance)
+        self.time = C.QElapsedTimer()
+        self.samples = []
+        self.finished = None
+
+    def active(self):
+        return self.timer.isActive()
+
+    def _position(self):
+        return C.QPoint(self.view.horizontalScrollBar().value(), self.view.verticalScrollBar().value())
+
+    def _hand(self):
+        return (self.enabled and self.view.isEnabled() and self.view.isVisible()
+                and self.view.dragMode() == W.QGraphicsView.ScrollHandDrag
+                and self.view.scene() is not None and self.view.scene().mouseGrabberItem() is None)
+
+    def press(self, event):
+        self.stop()
+        if (event.button() != C.Qt.LeftButton or event.buttons() != C.Qt.LeftButton
+                or event.modifiers() or not self._hand()):
+            return
+        from studio_splash import reduced_motion
+        if not reduced_motion():
+            self.time.start()
+            self.samples = [(0, self._position())]
+
+    def sample(self, event):
+        if not self.samples:
+            return
+        if event.buttons() != C.Qt.LeftButton or event.modifiers() or not self._hand():
+            self.samples.clear()
+            return
+        now, pos = self.time.elapsed(), self._position()
+        # Start a new velocity estimate after a pause or direction reversal.
+        prev = self.samples[-1]
+        if now-prev[0] > 85:
+            self.samples = [(now, pos)]
+        elif pos != prev[1]:
+            if len(self.samples) > 1 and C.QPoint.dotProduct(pos-prev[1], prev[1]-self.samples[-2][1]) < 0:
+                self.samples = [prev]
+            self.samples.append((now, pos))
+            self.samples = [(t,p) for t,p in self.samples[-30:] if now-t <= 105]
+
+    def release(self, event, finished):
+        history, self.samples = self.samples, []
+        if (len(history) < 2 or event.button() != C.Qt.LeftButton or event.buttons()
+                or event.modifiers() or not self._hand()):
+            return False
+        from studio_splash import reduced_motion
+        if reduced_motion():
+            return False
+        t, pos = history[-1]
+        lag = self.time.elapsed() - t
+        elapsed = t - history[0][0]
+        delta = C.QPointF(pos - history[0][1])
+        distance = (delta.x()**2 + delta.y()**2)**.5
+        if lag > 70 or elapsed < 16 or distance < max(7, W.QApplication.startDragDistance()):
+            return False
+        speed = min(2.15, distance / (elapsed + lag*1.6))
+        if speed < .16:
+            return False
+        # Cubic ease-out starts at the measured velocity and comes to rest.
+        # Limit travel on small windows and cap elapsed steps after a stall.
+        self.duration = min(435., 145.+142.*speed)
+        travel = min(speed*self.duration/3., .42*min(self.view.viewport().width(), self.view.viewport().height()))
+        self.offset = delta*(travel/distance)
+        self.start = self.last = self._position()
+        self.transform = self.view.transform()
+        self.elapsed = 0
+        self.finished = finished
+        self.time.start()
+        W.QApplication.instance().installEventFilter(self)
+        self.timer.start()
+        return True
+
+    def eventFilter(self, obj, event):
+        kind = event.type()
+        E = C.QEvent
+        if kind in (E.MouseButtonPress, E.MouseButtonDblClick, E.Wheel, E.KeyPress,
+                    E.TabletPress, E.TouchBegin, E.DragEnter, E.NativeGesture,
+                    E.ApplicationDeactivate, E.WindowDeactivate) or (
+                kind in (E.Hide, E.Close, E.Resize, E.FocusOut) and
+                obj in (self.view, self.view.viewport(), self.view.window())):
+            self.stop()
+        return False
+
+    def stop(self):
+        self.samples.clear()
+        if not self.active():
+            return
+        self.timer.stop()
+        W.QApplication.instance().removeEventFilter(self)
+        finish, self.finished = self.finished, None
+        if finish is not None:
+            finish()
+
+    def _advance(self):
+        if not self.active():
+            return
+        if (not self._hand() or self.view.transform() != self.transform
+                or self.last != self._position()):
+            self.stop()
+            return
+        step = self.time.restart()
+        if step > 95:
+            self.stop()
+            return
+        self.elapsed += min(32, step)
+        t = min(1., self.elapsed/self.duration)
+        dest = self.start + (self.offset*(1.-(1.-t)**3)).toPoint()
+        self.view.horizontalScrollBar().setValue(dest.x())
+        self.view.verticalScrollBar().setValue(dest.y())
+        self.last = self._position()
+        if t == 1. or dest != self.last:
+            self.stop()

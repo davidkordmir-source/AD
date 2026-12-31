@@ -1,19 +1,19 @@
 {
   "project": "Fast Viewshed Studio Ultra",
-  "current_version": "3.7.3",
-  "current_branch": "source/fast-viewshed-3.7.3",
-  "current_branch_url": "https://github.com/davidkordmir-source/AD/tree/source/fast-viewshed-3.7.3",
-  "current_commit": "8820f15df5355231181696bde7d5482d67c0d2f9",
-  "current_commit_url": "https://github.com/davidkordmir-source/AD/commit/8820f15df5355231181696bde7d5482d67c0d2f9",
-  "release_documentation": "https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/README.md",
-  "source_manifest": "https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/MANIFEST.json",
-  "build_guide": "https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/docs/BUILD_FA.md",
-  "test_report": "https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/docs/TESTS_FA.md",
-  "changelog": "https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/CHANGELOG.md",
+  "current_version": "3.7.4",
+  "current_branch": "source/fast-viewshed-3.7.4",
+  "current_branch_url": "https://github.com/davidkordmir-source/AD/tree/source/fast-viewshed-3.7.4",
+  "current_commit": "d01479874f4c8ca808c94995fb994ec50763286a",
+  "current_commit_url": "https://github.com/davidkordmir-source/AD/commit/d01479874f4c8ca808c94995fb994ec50763286a",
+  "release_documentation": "https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/README.md",
+  "source_manifest": "https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/MANIFEST.json",
+  "build_guide": "https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/docs/BUILD_FA.md",
+  "test_report": "https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/docs/TESTS_FA.md",
+  "changelog": "https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/CHANGELOG.md",
   "distribution_type": "offline_build_kit",
   "required_base_version": null,
-  "github_release_tag": "v3.7.3",
-  "git_tag": "v3.7.3",
+  "github_release_tag": "v3.7.4",
+  "git_tag": "v3.7.4",
   "public_installer": false,
   "release_status": "official_offline_build_kit",
   "source_status": "complete_public_source_with_pinned_dependencies",
@@ -21,13 +21,13 @@
   "windows_installation_validation": "passed_isolated_server_2022_and_2025_x64_consumer_desktop_not_verified",
   "activation_validation": "synthetic_local_lifecycle_only_real_license_unverified",
   "official_release": true,
-  "version_evidence": "Public offline owner kit with integrated issuer. Tested on disposable Windows runners with synthetic data only.",
+  "version_evidence": "Summit identity and new bilingual startup for the offline owner kit. Tested on disposable Windows runners with synthetic data only.",
   "source_note": "Includes application, offline issuer, build and packaging tools. No owner identity, real license, client or signing data.",
   "previous_distribution": {
-    "version": "3.7.2",
-    "branch": "source/fast-viewshed-3.7.2",
-    "commit": "e3933675717c10eddd5cd44abd060b2b64026cae",
-    "release_documentation": "https://github.com/davidkordmir-source/AD/blob/e3933675717c10eddd5cd44abd060b2b64026cae/README.md",
+    "version": "3.7.3",
+    "branch": "source/fast-viewshed-3.7.3",
+    "commit": "8820f15df5355231181696bde7d5482d67c0d2f9",
+    "release_documentation": "https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/README.md",
     "distribution_type": "offline_build_kit",
     "required_base_version": null,
     "release_status": "official_offline_build_kit",
@@ -35,13 +35,13 @@
     "windows_installation_validation": "passed_isolated_server_2022_and_2025_x64_consumer_desktop_not_verified"
   },
   "latest_official_release": {
-    "version": "3.7.3",
-    "tag": "v3.7.3",
-    "url": "https://github.com/davidkordmir-source/AD/releases/tag/v3.7.3"
+    "version": "3.7.4",
+    "tag": "v3.7.4",
+    "url": "https://github.com/davidkordmir-source/AD/releases/tag/v3.7.4"
   },
   "metadata_updated_utc": "2026-12-31",
   "maintenance": "Preserve full source, dependencies, evidence and previous tags. Verify one current downloadable artifact and update README.md and CURRENT_VERSION.json together.",
-  "license_guide": "https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/docs/LICENSE_FA.md",
+  "license_guide": "https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/docs/LICENSE_FA.md",
   "previous_source_candidate": {
     "version": "3.7.0",
     "branch": "source/fast-viewshed-3.7.0",
@@ -49,13 +49,13 @@
     "status": "source_candidate_private_build",
     "documentation": "https://github.com/davidkordmir-source/AD/blob/aa94f803fd2932bc19485198f922dc7c3cef0407/README.md"
   },
-  "base_commit": "e3933675717c10eddd5cd44abd060b2b64026cae",
+  "base_commit": "8820f15df5355231181696bde7d5482d67c0d2f9",
   "platform": "Windows x64",
   "app_id": "FastViewshed.Studio.Ultra",
   "previous_official_release": {
-    "version": "3.7.2",
-    "tag": "v3.7.2",
-    "url": "https://github.com/davidkordmir-source/AD/releases/tag/v3.7.2"
+    "version": "3.7.3",
+    "tag": "v3.7.3",
+    "url": "https://github.com/davidkordmir-source/AD/releases/tag/v3.7.3"
   },
   "previous_prerelease": {
     "version": "3.7.1",
@@ -65,13 +65,13 @@
     "status": "prerelease"
   },
   "kit": {
-    "asset": "FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip",
-    "asset_id": 976183872,
-    "sha256": "29cdb0a64ae4322dbfd233262e94903d32d243cc6d3959754d57146a40838628",
-    "size": 577444502,
-    "download": "https://github.com/davidkordmir-source/AD/releases/download/v3.7.3/FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip",
-    "manifest_sha256": "70b2386ca043db73744f8acbba72dde94e623308f093b6ee92c616961ffcb5bf",
-    "build_exe_sha256": "a32fb94904113cf5977c6c3cc9f5d2469000f1b2e0f2119d6e92dc2198e1e523",
+    "asset": "FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip",
+    "asset_id": 976462779,
+    "sha256": "1eb3fc56b82fb8af18f4a2103f7ebe8f8f270767601ab999edcc6413b1a9f6f5",
+    "size": 578406037,
+    "download": "https://github.com/davidkordmir-source/AD/releases/download/v3.7.4/FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip",
+    "manifest_sha256": "1ce299a25916ce31499da8a3bdec47c4fd8d7a9d2175cc87ce39c2a77d5644ac",
+    "build_exe_sha256": "8f9421212d8a10162cf734d37fb6180b0dc39c3576456e57b87b7665ae041663",
     "owner_entry": "FVS-Studio/Build.exe",
     "customer_setup": "FastViewshed-Setup.exe",
     "contains_runtime": true,
@@ -101,29 +101,52 @@
     "unlimited": true,
     "license_starts": "first_activation",
     "installer_root_max_chars": 54,
-    "kit_root_70_character_gate": false
+    "kit_root_70_character_gate": false,
+    "dependency_source_tag": "v3.7.3"
   },
   "checks": {
-    "public_source_tree": "e40dc518f4f7c88bd358815bf3a48247311d79ce",
-    "qa_commit": "d2e15abe6dbe4f698cdc8eec2f577d51527f9028",
-    "windows_validation": "https://github.com/davidkordmir-source/AD/actions/runs/52908145443",
-    "build_run": "https://github.com/davidkordmir-source/AD/actions/runs/52909447239",
-    "download_retest": "https://github.com/davidkordmir-source/AD/actions/runs/52909657104",
+    "startup_handoff": {
+      "run": 52917867663,
+      "job": 163830654874,
+      "duration_ms": 145,
+      "observed_opacity_updates": {
+        "fa_reduced": 0,
+        "fa_animated": 10,
+        "en_reduced": 0,
+        "en_animated": 10
+      },
+      "simulated_windows_preferences": true,
+      "clock_stopped": true,
+      "opening_widget_disposed": true,
+      "restorable_maximized_window": true,
+      "fixture": "native Qt window with synthetic logo on hosted Windows"
+    },
+    "synthetic_hand_gesture_ms": {
+      "forward": 266,
+      "reverse": 266,
+      "job": 163825868844,
+      "description": "Observed timings for the test drag only. Travel depends on gesture speed."
+    },
+    "public_source_tree": "7c612ea3f5de29b2f4a9cdaafa1e964478283f06",
+    "qa_commit": "3e20159d3c71fe443b2fd9b280136355b8d2f33e",
+    "windows_validation": "https://github.com/davidkordmir-source/AD/actions/runs/52916407962",
+    "build_run": "https://github.com/davidkordmir-source/AD/actions/runs/52917867663",
+    "download_retest": "https://github.com/davidkordmir-source/AD/actions/runs/52918177993",
     "scenarios": [
       "clean",
+      "373",
       "issuer",
       "custom",
-      "372",
+      "pair",
       "370",
-      "371",
-      "pair"
+      "371"
     ],
-    "verified_download_sha256": "29cdb0a64ae4322dbfd233262e94903d32d243cc6d3959754d57146a40838628",
+    "verified_download_sha256": "1eb3fc56b82fb8af18f4a2103f7ebe8f8f270767601ab999edcc6413b1a9f6f5",
     "byte_identical_cross_platform_zip": true,
     "bundled_sources_match_tag": true,
-    "source_file_count": 87,
+    "source_file_count": 91,
     "redistributed_dependency_files": 116,
-    "offline_kit_file_count": 206,
+    "offline_kit_file_count": 210,
     "runtime_archive_entries": 22844,
     "runtime_crc_verified": true,
     "rebuilt_offline_from_release_source_and_dependencies": true,
@@ -149,22 +172,22 @@
       150,
       200
     ],
-    "scope_comparison": "179 unchanged non-UI functions in mixed modules, original licensing core, device checks and dependency lock. Public presentation strings only.",
-    "checked_unchanged_functions": 179,
+    "scope_comparison": "178 unchanged functions outside the reviewed display and navigation methods in mixed modules, original licensing core, device checks and 116 redistributed file hashes. Distribution references resolve to the verified public 3.7.3 archive.",
+    "checked_unchanged_functions": 178,
     "installation_workspace_drive": "D (GitHub-hosted Windows VM)",
     "extracted_kit_path_chars": 120,
-    "drive_verification": "https://github.com/davidkordmir-source/AD/actions/runs/52909945163",
-    "drive_verification_job": 163804704721,
+    "drive_verification": "https://github.com/davidkordmir-source/AD/actions/runs/52918177993",
+    "drive_verification_job": 163831660651,
     "setup_from_deep_output": true,
     "setup_from_desktop": true,
     "foreign_working_directory": true,
     "scenario_flags": "The status field describes each complete scenario. Optional coverage flags are true only for cases exercised in that job. Real activation and analysis are excluded throughout.",
     "windows_evidence": {
       "370": {
-        "job_id": 163798838965,
+        "job_id": 163825868749,
         "report": {
           "product": "Fast Viewshed Studio Ultra",
-          "version": "3.7.3",
+          "version": "3.7.4",
           "host": "Windows x64",
           "windows_build": 20348,
           "status": "passed",
@@ -190,13 +213,13 @@
           "settings_and_account_ui": false,
           "failure_stage": null
         },
-        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52908145443/job/163798838965"
+        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52916407962/job/163825868749"
       },
       "371": {
-        "job_id": 163798838984,
+        "job_id": 163825868613,
         "report": {
           "product": "Fast Viewshed Studio Ultra",
-          "version": "3.7.3",
+          "version": "3.7.4",
           "host": "Windows x64",
           "windows_build": 26100,
           "status": "passed",
@@ -222,53 +245,33 @@
           "settings_and_account_ui": false,
           "failure_stage": null
         },
-        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52908145443/job/163798838984"
+        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52916407962/job/163825868613"
       },
-      "372": {
-        "job_id": 163798839075,
+      "373": {
+        "job_id": 163825868380,
         "report": {
-          "version": "3.7.3",
-          "source_version": "3.7.2",
+          "version": "3.7.4",
+          "source_version": "3.7.3",
           "windows_build": 20348,
           "status": "passed",
           "activation_tested": false,
           "analysis_ran": false,
           "installation": true,
           "single_identity": true,
+          "icon_resources_verified": true,
           "restored": true,
           "upgraded_again": true,
           "uninstall": true,
           "user_data_preserved": true,
           "failure_stage": null
         },
-        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52908145443/job/163798839075"
-      },
-      "issuer": {
-        "job_id": 163798838652,
-        "report": {
-          "version": "3.7.3",
-          "status": "passed",
-          "windows_build": 26100,
-          "activation_tested": false,
-          "analysis_ran": false,
-          "synthetic_only": true,
-          "consent_and_dpapi": true,
-          "owner_to_build": true,
-          "installation": true,
-          "request_export": true,
-          "issued_from_gui": true,
-          "current_client": true,
-          "previous_client": true,
-          "uninstall": true,
-          "failure_stage": null
-        },
-        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52908145443/job/163798838652"
+        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52916407962/job/163825868380"
       },
       "custom": {
-        "job_id": 163798838948,
+        "job_id": 163825868682,
         "report": {
           "product": "Fast Viewshed Studio Ultra",
-          "version": "3.7.3",
+          "version": "3.7.4",
           "host": "Windows x64",
           "windows_build": 26100,
           "status": "passed",
@@ -294,45 +297,13 @@
           "settings_and_account_ui": false,
           "failure_stage": null
         },
-        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52908145443/job/163798838948"
-      },
-      "clean": {
-        "job_id": 163798839024,
-        "report": {
-          "product": "Fast Viewshed Studio Ultra",
-          "version": "3.7.3",
-          "host": "Windows x64",
-          "windows_build": 20348,
-          "status": "passed",
-          "activation_tested": false,
-          "analysis_ran": false,
-          "installation": true,
-          "start_shortcut": true,
-          "desktop_executable": true,
-          "no_desktop_shortcut": true,
-          "license_gate": true,
-          "live_activation_window": true,
-          "repaired_and_backed_up": true,
-          "restored": true,
-          "uninstall": true,
-          "user_data_preserved": true,
-          "source_version": "fresh",
-          "upgrade_and_return": false,
-          "same_issuer_only": true,
-          "consolidated_two_versions": false,
-          "non_latin_path": false,
-          "single_identity": true,
-          "damaged_startup_refused": true,
-          "settings_and_account_ui": true,
-          "failure_stage": null
-        },
-        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52908145443/job/163798839024"
+        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52916407962/job/163825868682"
       },
       "pair": {
-        "job_id": 163798839088,
+        "job_id": 163825868696,
         "report": {
           "product": "Fast Viewshed Studio Ultra",
-          "version": "3.7.3",
+          "version": "3.7.4",
           "host": "Windows x64",
           "windows_build": 20348,
           "status": "passed",
@@ -358,15 +329,88 @@
           "settings_and_account_ui": false,
           "failure_stage": null
         },
-        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52908145443/job/163798839088"
+        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52916407962/job/163825868696"
+      },
+      "issuer": {
+        "job_id": 163825868762,
+        "report": {
+          "version": "3.7.4",
+          "status": "passed",
+          "windows_build": 26100,
+          "activation_tested": false,
+          "analysis_ran": false,
+          "synthetic_only": true,
+          "consent_and_dpapi": true,
+          "owner_to_build": true,
+          "installation": true,
+          "request_export": true,
+          "issued_from_gui": true,
+          "current_client": true,
+          "previous_client": true,
+          "uninstall": true,
+          "failure_stage": null
+        },
+        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52916407962/job/163825868762"
+      },
+      "clean": {
+        "job_id": 163825868844,
+        "report": {
+          "product": "Fast Viewshed Studio Ultra",
+          "version": "3.7.4",
+          "host": "Windows x64",
+          "windows_build": 20348,
+          "status": "passed",
+          "activation_tested": false,
+          "analysis_ran": false,
+          "installation": true,
+          "start_shortcut": true,
+          "desktop_executable": true,
+          "no_desktop_shortcut": true,
+          "license_gate": true,
+          "live_activation_window": true,
+          "repaired_and_backed_up": true,
+          "restored": true,
+          "uninstall": true,
+          "user_data_preserved": true,
+          "source_version": "fresh",
+          "upgrade_and_return": false,
+          "same_issuer_only": true,
+          "consolidated_two_versions": false,
+          "non_latin_path": false,
+          "single_identity": true,
+          "damaged_startup_refused": true,
+          "settings_and_account_ui": true,
+          "failure_stage": null
+        },
+        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52916407962/job/163825868844"
       }
     },
     "release_download_checks": {
+      "373": {
+        "job_id": 163831660996,
+        "report": {
+          "version": "3.7.4",
+          "source_version": "3.7.3",
+          "windows_build": 20348,
+          "status": "passed",
+          "activation_tested": false,
+          "analysis_ran": false,
+          "installation": true,
+          "single_identity": true,
+          "icon_resources_verified": true,
+          "restored": true,
+          "upgraded_again": true,
+          "uninstall": true,
+          "user_data_preserved": true,
+          "failure_stage": null
+        },
+        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52918177993/job/163831660996"
+      },
       "custom": {
-        "job_id": 163803762064,
+        "job_id": 163831660651,
         "report": {
           "product": "Fast Viewshed Studio Ultra",
-          "version": "3.7.3",
+          "version": "3.7.4",
           "host": "Windows x64",
           "windows_build": 26100,
           "status": "passed",
@@ -392,29 +436,130 @@
           "settings_and_account_ui": false,
           "failure_stage": null
         },
-        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52909657104/job/163803762064"
+        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52918177993/job/163831660651"
       },
-      "issuer": {
-        "job_id": 163803762383,
+      "clean": {
+        "job_id": 163831660921,
         "report": {
-          "version": "3.7.3",
+          "product": "Fast Viewshed Studio Ultra",
+          "version": "3.7.4",
+          "host": "Windows x64",
+          "windows_build": 20348,
           "status": "passed",
-          "windows_build": 26100,
           "activation_tested": false,
           "analysis_ran": false,
-          "synthetic_only": true,
-          "consent_and_dpapi": true,
-          "owner_to_build": true,
           "installation": true,
-          "request_export": true,
-          "issued_from_gui": true,
-          "current_client": true,
-          "previous_client": true,
+          "start_shortcut": true,
+          "desktop_executable": true,
+          "no_desktop_shortcut": true,
+          "license_gate": true,
+          "live_activation_window": true,
+          "repaired_and_backed_up": true,
+          "restored": true,
           "uninstall": true,
+          "user_data_preserved": true,
+          "source_version": "fresh",
+          "upgrade_and_return": false,
+          "same_issuer_only": true,
+          "consolidated_two_versions": false,
+          "non_latin_path": false,
+          "single_identity": true,
+          "damaged_startup_refused": true,
+          "settings_and_account_ui": true,
           "failure_stage": null
         },
-        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52909657104/job/163803762383"
+        "job_url": "https://github.com/davidkordmir-source/AD/actions/runs/52918177993/job/163831660921"
       }
     }
+  },
+  "brand": {
+    "source": "https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/design/Summit.svg",
+    "icon": "https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/design/Summit.ico",
+    "ico_sha256": "c8c31cc3d76a6d8bb493a86154092a1e3d8c677e0e2ce51521eb822a8387cf94",
+    "frames": [
+      16,
+      20,
+      24,
+      32,
+      40,
+      48,
+      64,
+      96,
+      128,
+      256
+    ],
+    "gallery": "https://github.com/davidkordmir-source/AD/tree/main/docs/3.7.4",
+    "owner_png": "startup only, centered and alpha-trimmed",
+    "motion": "indeterminate and reduced motion aware",
+    "physical_multiple_monitors_verified": false,
+    "taskbar_pin_appearance_verified": false,
+    "screenshots": {
+      "Launch-3.7.3-fa.png": {
+        "path": "docs/3.7.4/Launch-3.7.3-fa.png",
+        "git_sha": "de4c88e3a164d2d6509cf8094802d258c7e99071",
+        "sha256": "59ca7edbb65b4ca7926b077eeeab3cfeaa31e3c0e820f3da79891d55790bb2fa",
+        "size": 24733,
+        "pixels": [
+          820,
+          456
+        ]
+      },
+      "Launch-3.7.3-en.png": {
+        "path": "docs/3.7.4/Launch-3.7.3-en.png",
+        "git_sha": "7685833df9d432bc8ea136e8797a124d43047f54",
+        "sha256": "ee7db7d1c05981af6598df0e64e21ad755cfc8591df8502ebb7e7654b1e64342",
+        "size": 25336,
+        "pixels": [
+          820,
+          456
+        ]
+      },
+      "Launch-3.7.4-fa.png": {
+        "path": "docs/3.7.4/Launch-3.7.4-fa.png",
+        "git_sha": "e73cd55063b4c5fe504a274070a0a98ef1b98062",
+        "sha256": "2b72b806e725cb8f0a427ee289dbcfedb7241c4b497e36e090af629fd7d40ba2",
+        "size": 134828,
+        "pixels": [
+          820,
+          456
+        ]
+      },
+      "Launch-3.7.4-en.png": {
+        "path": "docs/3.7.4/Launch-3.7.4-en.png",
+        "git_sha": "e78aabea16101ab237f54a602e057ace1681982b",
+        "sha256": "05d29b8e49fe2864857cad44eebdc6e3adb362783c7c7b920d25150620f63e1e",
+        "size": 135103,
+        "pixels": [
+          820,
+          456
+        ]
+      },
+      "Icon-sizes.png": {
+        "path": "docs/3.7.4/Icon-sizes.png",
+        "git_sha": "4fa93a9aa9ed8dd8882b25e1430cc6dd40543908",
+        "sha256": "455beb2dc9ad835d409c38c66eedf5b2c432a85b3b19f276c684066cbb4e22aa",
+        "size": 110304,
+        "pixels": [
+          1080,
+          716
+        ]
+      },
+      "Summit.png": {
+        "path": "docs/3.7.4/Summit.png",
+        "git_sha": "8e1dcb4493c1c90205ddc5fed73af590fd8f181b",
+        "sha256": "27c2dd1192060f8be89e965491f259dce29bba2b4566ef22ca850cf442df06e6",
+        "size": 29184,
+        "pixels": [
+          256,
+          256
+        ]
+      }
+    }
+  },
+  "viewport_motion": {
+    "setting": "Glide after mouse release",
+    "scope": "ScrollHandDrag only",
+    "system_reduced_motion_override": true,
+    "validation": "disposable QGraphicsView with synthetic rectangle and no GIS data"
   }
 }

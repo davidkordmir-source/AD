@@ -1,6 +1,24 @@
 # Fast Viewshed Studio Ultra
 
-## [دانلود کیت کامل ۳٫۷٫۳ برای Windows x64](https://github.com/davidkordmir-source/AD/releases/download/v3.7.3/FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip)
+## [دانلود کیت کامل ۳٫۷٫۴ برای Windows x64](https://github.com/davidkordmir-source/AD/releases/download/v3.7.4/FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip)
+
+[سورس کامل v3.7.4](https://github.com/davidkordmir-source/AD/tree/d01479874f4c8ca808c94995fb994ec50763286a) · [بردار قابل ویرایش](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/design/Summit.svg) · [آیکون ICO](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/design/Summit.ico) · [تغییرات](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/CHANGELOG.md)
+
+### نشان قله و آغاز برنامه
+
+لوگوی شما وسط صفحهٔ آغاز قرار می‌گیرد. خطوط گوشه‌ها از منحنی‌های برداری ساخته شده‌اند. حرکت نور ادامهٔ آماده‌سازی را نشان می‌دهد. با کاهش حرکت در ویندوز، تصویر ثابت می‌ماند. برنامه بدون مکث اجباری در حالت بیشینه باز می‌شود و می‌توانید اندازهٔ آن را بازگردانید.
+
+| ۳٫۷٫۳ | ۳٫۷٫۴ |
+|---|---|
+| ![آغاز پیشین](docs/3.7.4/Launch-3.7.3-fa.png) | ![آغاز جدید](docs/3.7.4/Launch-3.7.4-fa.png) |
+
+[نمای انگلیسی](docs/3.7.4/Launch-3.7.4-en.png) · [مقایسهٔ ده اندازهٔ نشان](docs/3.7.4/Icon-sizes.png) · [تصاویر و روش تهیه](docs/3.7.4)
+
+تصاویر از پنجره‌های Qt روی ویندوز موقت گرفته شده‌اند. نشان طلایی فقط نمونهٔ آزمایش است. نشان ثابت ویندوز در Build، نصب‌کننده، برنامه، ورودی Start و فایل اجرایی دسکتاپ یکسان است. انتخاب تصویر مالک این نشان را تغییر نمی‌دهد.
+
+### حرکت نرم روی بوم اصلی
+
+با کشیدن سریع پس‌زمینه و رها کردن دکمهٔ چپ، حرکت به‌آرامی متوقف می‌شود. برای توقف فوری کلیک کنید یا چرخ ماوس را بچرخانید. در «تنظیمات ← حرکت نرم پس از رها کردن ماوس» می‌توانید این رفتار را خاموش کنید. انتخاب و گرفتن آیتم، کشیدن آهسته یا فعال بودن کاهش حرکت، لغزش ایجاد نمی‌کند.
 
 **ساخت نصب‌کننده، انتخاب لوگوی آغاز و صدور لایسنس در یک برنامهٔ آفلاین**  
 برای ساخت، فایل لایسنس مشتری لازم نیست. ZIP را کامل در یک پوشهٔ محلی قابل نوشتن استخراج کنید و **`FVS-Studio\Build.exe`** را باز کنید. فایل‌های Source و Dependencies باید کنار آن بمانند. به نصب نسخهٔ قبلی یا انتقال پوشه به درایو C نیاز ندارید.
@@ -21,27 +39,32 @@
 
 برای نصب تازه، مسیر پیشنهادی حساب ویندوز یا پوشه‌ای روی دیسک محلی ثابت را انتخاب کنید. به دلیل طول فایل‌های محیط اجرا و پشتیبان، طول ریشهٔ نهایی نصب با نام FVSStudio حداکثر ۵۴ نویسه است. برای تایپ مسیر از Ctrl+L و برای انتخاب پوشه از F4 استفاده کنید. این سقف به محل استخراج کیت مربوط نمی‌شود. در ارتقا مسیر ثبت‌شده حفظ می‌شود. فایل دسکتاپ یک EXE مرتبط با نصب است و بدون نصب برنامه کار نمی‌کند.
 
-[شروع سریع انگلیسی و راهنمای سورس](https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/README.md#english-quick-start) · [نصب و بازسازی](https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/docs/BUILD_FA.md) · [صدور و تعویض مجوز](https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/docs/LICENSE_FA.md) · [تغییرات](https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/CHANGELOG.md)
+[شروع سریع انگلیسی و راهنمای سورس](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/README.md#english-quick-start) · [نصب و بازسازی](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/docs/BUILD_FA.md) · [صدور و تعویض مجوز](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/docs/LICENSE_FA.md) · [تغییرات](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/CHANGELOG.md)
 
 ## کنترل کیفیت
 
-- [آزمون‌های Windows x64](https://github.com/davidkordmir-source/AD/actions/runs/52908145443) شامل صدور با دو هویت موقت، نصب تمیز، مسیر فارسی تودرتو، ارتقا از ۳٫۷٫۰، ۳٫۷٫۱ و ۳٫۷٫۲، بازگردانی و حذف بودند. در آزمون مسیر، نسخهٔ ۳٫۷٫۲ با عبور طول مسیر کیت از ۷۰ نویسه پیش از نمایش فرم ساخت متوقف شد. ابزار جدید از مسیر ۱۲۰ نویسه‌ای روی درایو غیرسیستمی اجرا شد. در [آزمون درایو D](https://github.com/davidkordmir-source/AD/actions/runs/52909945163) هر دو فایل اجرایی از مسیر تودرتوی ماشین مجازی ویندوز باز شدند. محل نصب روی همان درایو و جدا از کیت بود.
-- [ساخت از سورس نسخه](https://github.com/davidkordmir-source/AD/actions/runs/52909447239) و [آزمون دانلود واقعی](https://github.com/davidkordmir-source/AD/actions/runs/52909657104) با بررسی SHA-256 انجام شدند. [گزارش نسخه](CURRENT_VERSION.json) و [روش آزمون](https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/docs/TESTS_FA.md) جزئیات را ثبت می‌کنند.
-- آزمون‌ها روی ویندوز سرور موقت با ورودی‌های مصنوعی انجام شده‌اند. فعال‌سازی واقعی، رایانهٔ شخصی مالک، رومیزی Windows 10/11 و امضای Authenticode تأیید نشده‌اند. موتور تحلیل در این آزمون‌ها اجرا نشده است.
+- [آزمون‌های Windows x64](https://github.com/davidkordmir-source/AD/actions/runs/52916407962) شامل صدور با دو هویت موقت، نصب تمیز، مسیر فارسی تودرتو، ارتقا از ۳٫۷٫۰، ۳٫۷٫۱ و ۳٫۷٫۳، بازگردانی و حذف بودند. ابزار جدید از مسیر ۱۲۰ نویسه‌ای روی درایو غیرسیستمی اجرا شد. در [آزمون درایو D](https://github.com/davidkordmir-source/AD/actions/runs/52918177993) هر دو فایل اجرایی از مسیر تودرتوی ماشین مجازی ویندوز باز شدند. محل نصب روی همان درایو و جدا از کیت بود.
+- [ساخت از سورس نسخه](https://github.com/davidkordmir-source/AD/actions/runs/52917867663) و [آزمون دانلود واقعی](https://github.com/davidkordmir-source/AD/actions/runs/52918177993) با بررسی SHA-256 انجام شدند. [گزارش نسخه](CURRENT_VERSION.json) و [روش آزمون](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/docs/TESTS_FA.md) جزئیات را ثبت می‌کنند.
+- [آزمون گذار صفحهٔ آغاز](https://github.com/davidkordmir-source/AD/actions/runs/52917867663/job/163830654874) در پنجرهٔ بومی Qt، هر دو زبان و دو حالت حرکتی شبیه‌سازی‌شده را بررسی کرد. در حالت عادی، محوشدن ۱۴۵ میلی‌ثانیه‌ای هم‌زمان با نمایش پنجرهٔ بیشینه اجرا شد. در حالت کاهش حرکت، پنجره مستقیم نمایش داده شد. توقف تایمر، آزاد شدن پنجرهٔ آغاز و بازگردانی اندازهٔ پنجرهٔ اصلی در هر چهار اجرا تأیید شدند.
+- حرکت پس از رها کردن ماوس با یک شکل ساختگی و بدون دادهٔ نقشه بررسی شد. آزمون حرکت در هر دو جهت، توقف با کلیک و چرخ، رسیدن به لبه و حفظ رفتار انتخاب را پوشش داد.
+- آزمون‌ها روی ویندوز سرور موقت با ورودی‌های مصنوعی انجام شده‌اند. فعال‌سازی واقعی، رایانهٔ شخصی مالک، دو نمایشگر فیزیکی، آیکون‌های سنجاق‌شده در رومیزی Windows 10/11 و امضای Authenticode تأیید نشده‌اند. موتور تحلیل در این آزمون‌ها اجرا نشده است.
 
-**SHA-256** · 577,444,502 bytes
+برای بازتولید آزمون مقایسهٔ سورس، نام پوشهٔ نمونه در `docs/TESTS_FA.md` صرفاً مثال است. ورودی `qa/scope.py` باید پوشهٔ `Source` از [کیت عمومی ۳٫۷٫۳](https://github.com/davidkordmir-source/AD/releases/tag/v3.7.3) باشد. برای ساخت عادی با Build.exe نیازی به دریافت نسخهٔ قبلی ندارید.
+
+**SHA-256** · 578,406,037 bytes
 
 ```text
-29cdb0a64ae4322dbfd233262e94903d32d243cc6d3959754d57146a40838628
+1eb3fc56b82fb8af18f4a2103f7ebe8f8f270767601ab999edcc6413b1a9f6f5
 ```
 
-[سورس دقیق v3.7.3](https://github.com/davidkordmir-source/AD/tree/8820f15df5355231181696bde7d5482d67c0d2f9) · [فهرست هش‌ها](https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/MANIFEST.json) · [منشأ وابستگی‌ها](https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/docs/DEPENDENCIES_FA.md) · [شاخهٔ سورس](https://github.com/davidkordmir-source/AD/tree/source/fast-viewshed-3.7.3)
+[سورس دقیق v3.7.4](https://github.com/davidkordmir-source/AD/tree/d01479874f4c8ca808c94995fb994ec50763286a) · [فهرست هش‌ها](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/MANIFEST.json) · [منشأ وابستگی‌ها](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/docs/DEPENDENCIES_FA.md) · [شاخهٔ سورس](https://github.com/davidkordmir-source/AD/tree/source/fast-viewshed-3.7.4)
 
 <details>
 <summary>نسخه‌های قبلی و مستندات</summary>
 
 | نسخه / شاخه | محل مستندات | وضعیت |
 | --- | --- | --- |
+| 3.7.3 | [سورس و راهنمای کیت مالک](https://github.com/davidkordmir-source/AD/tree/8820f15df5355231181696bde7d5482d67c0d2f9) | صدور مجوز و رابط دو‌زبانه |
 | 3.7.2 | [کیت ساخت و سورس قبلی](https://github.com/davidkordmir-source/AD/tree/e3933675717c10eddd5cd44abd060b2b64026cae) | نسخهٔ پیشین، راهنمای صدور بدون ابزار امضا |
 | 3.7.1 | [سورس و راهنمای ساخت](https://github.com/davidkordmir-source/AD/blob/3cd9a4cfa0c18364414fd6d96167f63879d97e39/README.md) | پیش‌انتشار کیت آفلاین |
 | 3.7.0 | [سورس و راهنما](https://github.com/davidkordmir-source/AD/blob/aa94f803fd2932bc19485198f922dc7c3cef0407/README.md) | نامزد سورس و ساخت خصوصی |

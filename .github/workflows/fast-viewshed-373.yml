@@ -1,4 +1,4 @@
-name: Validate 3.7.3 owner issuer, kit and installation
+name: Publish verified 3.7.3 owner kit
 on:
   push:
     branches: ['qa/fast-viewshed-3.7.3']
@@ -7,13 +7,12 @@ jobs:
   test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == '9d692a5e97596759f77db629cccac825aa4a8466' &&
+      github.event.before == 'd2e15abe6dbe4f698cdc8eec2f577d51527f9028' &&
       github.event.forced == false
-    strategy:
-      fail-fast: false
-      matrix:
-        scenario: ["clean","issuer","custom","372","370","371","pair"]
-    runs-on: ${{ (matrix.scenario == '371' || matrix.scenario == 'issuer' || matrix.scenario == 'custom') && 'windows-2025' || 'windows-2022' }}
+    permissions:
+      contents: write
+      actions: read
+    runs-on: windows-2022
     timeout-minutes: 52
     defaults:
       run:
@@ -26,7 +25,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if ($env:HOSTED -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or ![Environment]::Is64BitProcess) { throw 'Disposable hosted x64 Windows required.' }
           & git -c core.autocrlf=false init --quiet source
-          $pinned = $env:GITHUB_SHA
+          $pinned = '8820f15df5355231181696bde7d5482d67c0d2f9'
           & git -C source fetch --quiet --no-tags --depth=1 https://github.com/davidkordmir-source/AD.git $pinned
           if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
           & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
@@ -48,16 +47,6 @@ jobs:
           if ($LASTEXITCODE) { throw 'Unexpected application changes.' }
           & python -IB .\source\tools\index.py
           if ($LASTEXITCODE) { throw 'Inventory mismatch.' }
-          if ('${{ matrix.scenario }}' -notin @('issuer','372')) {
-            $url = 'https://github.com/davidkordmir-source/AD/releases/download/v3.7.1-rc.1/FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip'
-            $zip = Join-Path $env:GITHUB_WORKSPACE 'public.zip'
-            & curl.exe --silent --fail --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --output $zip $url
-            if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $zip).Length -ne 575055563) { throw 'Incomplete public download.' }
-            if ((Get-FileHash -LiteralPath $zip).Hash -ne '0c1457f375b2793383ffff70f9708fabee79a855e1acaa4341b75ae3c83ec997') { throw 'Wrong reference kit.' }
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            [IO.Compression.ZipFile]::ExtractToDirectory($zip,$env:GITHUB_WORKSPACE)
-            [IO.File]::Delete($zip)
-          }
       - name: Reproduce the exact distribution with verified developer tools
         run: |
           $ErrorActionPreference = 'Stop'
@@ -70,41 +59,42 @@ jobs:
           & python -IB .\source\tools\release.py --verify $zip --cache .\cache
           if ($LASTEXITCODE) { throw 'Rebuild did not match.' }
           Write-Output 'FVS-DIST 29cdb0a64ae4322dbfd233262e94903d32d243cc6d3959754d57146a40838628'
-      - name: Exercise public owner and customer entry points with disposable fixtures
+      - name: Publish only the exact tested archive on a new release tag
+        shell: bash
         env:
-          HOSTED: ${{ runner.environment }}
-          SCENARIO: ${{ matrix.scenario }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: davidkordmir-source/AD
+          SOURCE: 8820f15df5355231181696bde7d5482d67c0d2f9
+          KIT: FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip
+          TAG: v3.7.3
+          DIGEST: 29cdb0a64ae4322dbfd233262e94903d32d243cc6d3959754d57146a40838628
+          RUN: '52908145443'
         run: |
-          $ErrorActionPreference = 'Stop'
-          $env:PIP_NO_INDEX='1'
-          $env:PIP_DISABLE_PIP_VERSION_CHECK='1'
-          $env:PROJ_NETWORK='OFF'
-          $zip = (Resolve-Path '.\first\FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip').ProviderPath
-          $old = (Resolve-Path .\FVS-Studio).ProviderPath
-          if ($env:SCENARIO -in @('issuer','372')) {
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $env:GITHUB_WORKSPACE 'New'))
-            $new = (Resolve-Path .\New\FVS-Studio).ProviderPath
-            if ($env:SCENARIO -eq 'issuer') {
-              & .\source\qa\windows\Test-Issuer.ps1 -OldKit $old -NewKit $new
-            } else {
-              & .\source\qa\windows\Upgrade372.ps1 -OldKit $old -NewKit $new
-            }
-          } else {
-            & .\source\qa\windows\Run-Hosted.ps1 -Scenario $env:SCENARIO -KitZip $zip -Baseline (Resolve-Path '.\FVS-3.7.1-Offline').ProviderPath -Original372 $old
-          }
-      - name: Keep synthetic interface images and non-identifying result flags
-        if: always() && runner.environment == 'github-hosted'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: windows-${{ matrix.scenario }}-evidence
-          path: |
-            QA-*/Evidence.json
-            QA-issuer/Views/Issuer-*.png
-            QA-clean/Views/Owner/*.png
-            QA-clean/Views/Wizard/*.png
-            QA-clean/Views/Opening/*.png
-            QA-clean/Views/Account-*/*.png
-            QA-clean/Views/Samples/*-100.png
-          if-no-files-found: warn
-          retention-days: 45
+          set -euo pipefail
+          test "$(gh api "repos/$REPO/git/matching-refs/tags/$TAG" --jq length)" = 0
+          test "$(gh api "repos/$REPO/git/ref/heads/source/fast-viewshed-3.7.3" --jq .object.sha)" = "$SOURCE"
+          test "$(gh api "repos/$REPO/git/ref/heads/qa/fast-viewshed-3.7.3" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$REPO/actions/runs/$RUN" --jq '.head_sha+" "+.conclusion')" = "d2e15abe6dbe4f698cdc8eec2f577d51527f9028 success"
+          test "$(sha256sum "first/$KIT" | cut -d' ' -f1)" = "$DIGEST"
+          cat > notes.md <<'RELEASE_NOTE'
+          **یک کیت آفلاین برای ویندوز x64 با ابزار ساخت و صدور مجوز**
+          
+          ZIP پیوست را کامل در یک پوشهٔ محلی قابل نوشتن باز کنید. فایل `FVS-Studio\Build.exe` را همان‌جا اجرا کنید. Source و Dependencies کنار آن بمانند. به کپی کردن در ریشهٔ درایو C نیاز ندارید.
+          
+          1. برای مشتریان قبلی، در همان حساب ویندوزِ صادرکننده، از «مدیریت هویت و صدور لایسنس» پوشهٔ اصلی `License_OwnerData` را باز کنید. هویت تازه برای مجوزهای قبلی سازگار نیست.
+          2. «استفاده در ساخت نصب‌کننده» را بزنید، PNG صفحهٔ آغاز را انتخاب کنید و خروجی بگیرید. فقط Setup و هش آن را توزیع کنید.
+          3. برای صدور از همان پنجره یا `Build.exe --issuer` درخواست دستگاه، نام، تعداد روز از اولین فعال‌سازی یا نامحدود را وارد کنید. فایل مجوز را خصوصی به همان مشتری بدهید.
+          
+          تنظیمات برنامه شامل فارسی و English، انتخاب قلم همراه با پیش‌نمایش، Vazirmatn و Inter است. نشان ثابت باقی مانده است. مسیر نصب تازه را می‌توانید تایپ کنید. به دلیل طول مسیرهای پشتیبان، مقصد نهایی شامل FVSStudio حداکثر ۵۴ نویسه است.
+          
+          آزمون‌ها در ویندوز موقت با هویت و دادهٔ ساختگی اجرا شدند. فعال‌سازی واقعی، امضای Authenticode و رابط دسکتاپ ویندوز ۱۰ یا ۱۱ تأیید نشده‌اند. بسته فاقد کلید و مجوز مشتری است. سورسِ خودکار GitHub به‌تنهایی وابستگی‌های همراه ZIP را ندارد.
+          
+          **Windows x64 offline owner kit**
+          
+          Extract the attached ZIP. Open `FVS-Studio\Build.exe`, choose English, then Identity and license issuer. Existing customers require the original issuer under the original Windows account. A new identity is incompatible with prior licenses. Only ship the generated installer and checksum. Deliver each device license privately.
+          
+          SHA-256 `29cdb0a64ae4322dbfd233262e94903d32d243cc6d3959754d57146a40838628`
+          
+          [سورس نسخه](https://github.com/davidkordmir-source/AD/tree/8820f15df5355231181696bde7d5482d67c0d2f9) · [راهنما](https://github.com/davidkordmir-source/AD/blob/8820f15df5355231181696bde7d5482d67c0d2f9/docs/LICENSE_FA.md) · [آزمون ویندوز](https://github.com/davidkordmir-source/AD/actions/runs/52908145443)
+          RELEASE_NOTE
+          gh release create "$TAG" "first/$KIT" --repo "$REPO" --target "$SOURCE" --latest --title 'Fast Viewshed Studio Ultra 3.7.3 · Windows x64' --notes-file notes.md

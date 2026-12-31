@@ -134,6 +134,11 @@ def _sync():
             refresh(widget)
 
 
+def _load():
+    code = _read('language')
+    return ('en' if code == 'en' else 'fa'), _available(_read('font'))
+
+
 def initialize():
     """Initialize only after QApplication exists. Importing this module is side-effect free."""
     global _language, _preference, _controller
@@ -141,8 +146,7 @@ def initialize():
     if app is None or _controller is not None:
         return
     _register_fonts()
-    _language = 'en' if _read('language') == 'en' else 'fa'
-    _preference = _available(_read('font'))
+    _language, _preference = _load()
     _controller = _DisplayEvents(app)
     app.installEventFilter(_controller)
     _sync()
@@ -153,7 +157,7 @@ def set_language(language):
     initialize()
     if language not in ('fa', 'en') or _controller is None:
         return False
-    if language == _language:
+    if language == _language and _read('language') == language:
         return True
     if not _write('language', language):
         return False
@@ -212,6 +216,9 @@ QFrame#workspaceMapTools QToolButton {background:transparent; border:1px solid t
 QFrame#workspaceMapTools QToolButton:checked {background:#17554d; color:#a9f5e4;}
 QFrame#workspaceMapTools QToolButton:hover, QFrame#workspaceMapTools QToolButton:focus {
     background:#34424d; border-color:#64e0c3;}
+QFrame#workspaceMapTools QToolButton#toolsToggle:checked {
+    background:#2d3845; color:#b7c6d6;}
+QFrame#workspaceMapTools QToolButton#toolsToggle:hover {background:#33444e; color:white;}
 QPushButton#drawerToggle {background:#222a34;border:1px solid #637284;border-radius:10px;padding:0;}
 QPushButton#drawerToggle:checked, QPushButton#drawerToggle:hover {background:#12544e;border-color:#64e0c3;}
 QFrame#workspaceOptions {padding:3px;}
@@ -511,7 +518,26 @@ _TEXT = {
     "DEM · جزئیات همین نما": "DEM · Current detail",
     "خطا در نقشهٔ جدید؛ نقشهٔ قبلی حفظ شد.": "Could not load the new map. The previous map was kept.",
     "نقشهٔ پیش‌فرض شما: area و point — فقط پس‌زمینهٔ پیش‌نمایش": "Default map • area and point • Preview only",
-    "فیروزه‌ای: قابل‌دید • صورتی: پنهان • بنفش: نامعلوم • سفید: بیرون قطاع": "Turquoise = visible • Pink = hidden • Purple = unknown • White = outside the sector"
+    "فیروزه‌ای: قابل‌دید • صورتی: پنهان • بنفش: نامعلوم • سفید: بیرون قطاع": "Turquoise = visible • Pink = hidden • Purple = unknown • White = outside the sector",
+    "مرز مقایسهٔ زمین و پوشش دید": "Terrain and coverage divider",
+    "مرز را بکشید یا از کلیدهای چپ و راست استفاده کنید": "Drag the divider or use the arrow keys",
+    "فقط زمین": "Terrain only",
+    "زمین با پوشش دید": "Terrain with coverage",
+    "راهنمای ارتفاع بر حسب متر": "Elevation legend in meters",
+    "انتخاب…": "Browse…",
+    "پیشرفت تحلیل": "Progress",
+    "برنامه آماده نشد. فایل نصب همان صادرکننده را باز کنید و «ترمیم» را بزنید.": "The application could not start. Run the installer from the same issuer and choose Repair.",
+    "ویندوز اجازهٔ دسترسی نداد. پوشهٔ تنظیمات و دسترسی حساب فعلی را بررسی کنید.": "Windows denied access. Check your account and settings folder permissions.",
+    "اعتبارسنجی مجوز انجام نشد. از صادرکنندهٔ اصلی کمک بگیرید. سوابق خود را حذف نکنید.": "License validation failed. Contact the original issuer. Keep your existing records.",
+    "پوشهٔ تنظیمات خوانده نشد. دسترسی حساب فعلی را بررسی کنید.": "Cannot read settings. Check your account permissions.",
+    "تنظیمات محلی سالم نیست. فایل قبلی نگه داشته شد. از نسخهٔ پشتیبان معتبر تنظیمات استفاده کنید.": "Local settings are damaged. The previous file was kept. Restore a trusted settings backup.",
+    "برای حفظ فایل اصلی، تنظیمات از مسیر پیوندی خوانده یا نوشته نشد.": "Settings cannot be opened or saved through a link. The original file was kept.",
+    "خواندن فایل تنظیمات ممکن نیست. دسترسی پوشه را بررسی کنید.": "Cannot read settings. Check folder permissions.",
+    "حجم تنظیمات بیشتر از حد مجاز است. فایل قبلی حفظ شد.": "Settings exceed the size limit. The previous file was kept.",
+    "تلاش‌های ناموفق زیاد است؛ پس از ۳۰ ثانیه دوباره امتحان کنید.": "Too many attempts. Try again in 30 seconds.",
+    "رمز حداقل ۵ نویسه داشته باشد.": "The password must contain at least 5 characters.",
+    "برای هر نقطهٔ موفق یک فایل نام‌گذاری‌شده؛ لایه‌های کمکی در details ذخیره می‌شوند.": "One named file per successful point. Additional layers are saved in details.",
+    "نمایش یا بستن ابزار نقشه": "Show or hide map tools"
 }
 
 
@@ -553,6 +579,7 @@ def localize(root):
         elif isinstance(widget, W.QAbstractSpinBox):
             _swap(widget, 'specialValueText')
     for action in root.findChildren(G.QAction):
+        _swap(action, 'toolTip')
         _swap(action, 'text')
 
 
@@ -586,6 +613,13 @@ def refresh(window):
                 window.spacing_box.mode, *window.unit_boxes.values(), window.preview_mode,
                 window.view_selector):
         _combo_labels(box)
+    for key, title in (('name_field', 'نام پیش‌فرض از FID'),
+                       ('combined_name_field', 'نام پیش‌فرض: visible.shp')):
+        box = window.inputs[key]
+        # Translate only the built-in placeholder, not a user's field name.
+        if box.count() and box.itemData(0) == '' and box.itemText(0) in (title, _TEXT[title]):
+            with C.QSignalBlocker(box):
+                box.setItemText(0, label(title))
     if getattr(window, 'refresh_license_language', None):
         window.refresh_license_language()
     window.drawer_slide.stop()
@@ -603,6 +637,28 @@ def _choose(window, code):
     if not set_language(code):
         window.language_actions[_language].setChecked(True)
         _warning(window)
+
+
+def tool_toggle(layout):
+    tools = [layout.itemAt(i).widget() for i in range(layout.count())]
+    toggle = W.QToolButton()
+    toggle.setObjectName('toolsToggle')
+    toggle.setToolTip('نمایش یا بستن ابزار نقشه')
+    toggle.setAccessibleName(toggle.toolTip())
+    toggle.setCheckable(True)
+    toggle.setChecked(True)
+    toggle.setFixedSize(40, 26)
+    toggle.setFocusPolicy(C.Qt.StrongFocus)
+    toggle.setArrowType(C.Qt.UpArrow)
+
+    def expand(opened):
+        toggle.setArrowType(C.Qt.UpArrow if opened else C.Qt.DownArrow)
+        for button in tools:
+            button.setVisible(opened)
+
+    toggle.toggled.connect(expand)
+    layout.insertWidget(0, toggle)
+    return toggle
 
 
 def settings_button(window):
@@ -680,6 +736,7 @@ class FontDialog(W.QDialog):
         form.addLayout(row)
         self.selection = _preference
         self.picker.currentFontChanged.connect(self._selected)
+        self.picker.activated.connect(lambda index: self._selected(self.picker.currentFont()))
         self._preview()
 
     def _reset(self):

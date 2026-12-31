@@ -91,7 +91,7 @@ internal static class FastViewshedLauncher
             {"BUILD.json","77e672fa8fc00d65d1907322e0eafc59095567d22a987127451f1c3e787ebba2"},
             {"Check_Package.bat","79fbfb8685d565878e6855069c7a45acc8ca6679afa666148a3ec9f822966f23"},
             {"DEPENDENCIES.json","e4d210b6c502d9642601deaa0962f865fbf950ca16df1d75042b7a17f395be1e"},
-            {"FastViewshed_GUI.py","964c277bd1da60b555505f9bd702e59d4942efc7ddcc9f8249c8ba0e8439028e"},
+            {"FastViewshed_GUI.py","2a0f332703261d0cc9bf4dd5bb3a50f2f537e34e2f18d890c3fb906f9c120c7d"},
             {"Install_Fast_Viewshed.bat","abaa0731986d328116279169f1322a5abda67e5c036dfc79b4dd98f79482abd9"},
             {"RUNTIME_MANIFEST.json","159c1464360629dbf63df73a1074afcbc882a579cc61dc4e005e464b62955d09"},
             {"Run_Fast_Viewshed.bat","dbd6a06466dbd07d5b468bcbf1bbeaab224b9585e38c80591e76f7c1ebadf22e"},
@@ -107,13 +107,13 @@ internal static class FastViewshedLauncher
             {"fonts/Vazirmatn-OFL.txt","17e355067c8284f47743a1ee3b1ef7ff684ff0601eda357f9353b10b3016ab31"},
             {"fonts/Vazirmatn.ttf","696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca"},
             {"license_clock.py","02699b5b742d841e1a9321dfee04476fecc1c034f729fb4c4ddb7efa2e766801"},
-            {"license_dialog.py","12d189b8ae210d7d7646087266d38a7b3c139e9b6ab35462ba7f8cf93c7df26f"},
+            {"license_dialog.py","595279298170e34e49fcd3fcaed51d6be0f290beb74bbe7444ec3600c664d23b"},
             {"licensing.py","dd0f44cab9d6024f3173557b88b764a0ce132eea49cd15131efec07652847abf"},
             {"professional_ui.py","04d365eeb591d226d76b8454716ffcc4d281e8407ed3014ea8706ca385f188e4"},
             {"sample_spacing.py","7ed47f1cb223308c908bbeb678f900433224d09cb264aa3215f6dfb004e1a586"},
             {"scripts/install_offline.ps1","fcdbcf7dfece9586a73a8187a50a7ff5280a5b3efcf91066f8baa3207a66c6da"},
             {"scripts/verify_runtime.py","7c53912b6c7fe16928d631588ae183042c138595b37e7b06f9bbeb05ee0496ce"},
-            {"studio_language.py","735fb02b52002b817f7ef525ae084f980acee1524e07dbc6a02951a960c265a3"},
+            {"studio_language.py","6fe41231b6851cf414c7b7c2f322547882f58b4e90d48e1d457beae4039be662"},
             {"studio_profile.py","cd1b669ac239d6bcb3595cc16f5e94c8804e60a87ff32c47dcc498ae8b9a52c0"},
             {"studio_splash.py","ca59b9aecb89c236b0f0b834650b442a5d5b9ffce7359d888da0860620e7a3e1"},
             {"verify_package.py","9a0a48aeb2a67599b723f48698dc758c9cad5eec926e1dcb370353ecb1e5dfce"},
@@ -177,7 +177,7 @@ internal static class FastViewshedLauncher
             }
             Ready(root);
         } catch (Exception) {
-            Notify(args,"نسخهٔ نصب‌شده پیدا نشد یا فایل‌های آن تغییر کرده‌اند. برای ترمیم از نصب‌کنندهٔ اصلی همین نسخه استفاده کنید.");
+            Notify(args,"نسخهٔ نصب‌شده پیدا نشد یا فایل‌های آن تغییر کرده‌اند. برای ترمیم از نصب‌کنندهٔ اصلی همین نسخه استفاده کنید.","Installed files are missing or have changed. Use the original installer to repair this version.");
             return 1;
         }
         string logs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FastViewshedStudio","Logs");
@@ -206,7 +206,7 @@ internal static class FastViewshedLauncher
                     int code = process.ExitCode;
                     log.WriteLine("Exit code "+code);
                     if(code!=0) {
-                        if(code!=10)Notify(args,"محیط اجرای آفلاین آماده نیست. نصب‌کنندهٔ اصلی را برای ترمیم اجرا کنید.");
+                        if(code!=10)Notify(args,"محیط اجرای آفلاین آماده نیست. نصب‌کنندهٔ اصلی را برای ترمیم اجرا کنید.","The offline runtime is unavailable. Run the original installer to repair it.");
                         return 1;
                     }
                 }
@@ -214,7 +214,7 @@ internal static class FastViewshedLauncher
             return 0;
         }
         catch (Exception) {
-            Notify(args,"برنامه باز نشد. فضای خالی و دسترسی حساب ویندوز را بررسی کنید.");
+            Notify(args,"برنامه باز نشد. فضای خالی و دسترسی حساب ویندوز را بررسی کنید.","Unable to open the app. Check available space and Windows account permissions.");
             return 1;
         }
     }

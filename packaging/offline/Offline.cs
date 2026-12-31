@@ -13,8 +13,8 @@ namespace Studio {
         internal static readonly string Out = Path.Combine(Root, "Output");
         static string Incomplete { get { return DisplayLanguage.Pick("بستهٔ آفلاین ناقص یا تغییر کرده است. فایل اصلی را دوباره در یک پوشهٔ محلی خالی باز کنید.","‎Offline kit incomplete or modified. Extract the original ZIP into an empty local folder."); } }
         internal static string SafeError(Exception problem) {
-            if (problem is UnauthorizedAccessException) return DisplayLanguage.Pick("پوشه اجازهٔ نوشتن ندارد. کیت را به یک مسیر محلی قابل نوشتن منتقل کنید.","Move the kit to a writable local folder.");
-            if (problem is PathTooLongException) return DisplayLanguage.Pick("مسیر طولانی است. کیت را در پوشهٔ کوتاه‌تری باز کنید.","Path too long. Extract the kit to a shorter path.");
+            if (problem is UnauthorizedAccessException) return DisplayLanguage.Pick("دسترسی خواندن کیت و نوشتن خروجی را بررسی کنید.","Check read access to the kit and write access to the output folder.");
+            if (problem is PathTooLongException) return DisplayLanguage.Pick("طول مسیر فایل از حد ویندوز بیشتر است. نام یکی از پوشه‌ها را کوتاه کنید.","File path exceeds the Windows limit. Shorten a folder name.");
             if (problem is InvalidDataException && problem.Message.Length > 0 && problem.Message[0] > 127) return problem.Message;
             if (problem is IOException) return DisplayLanguage.Pick("دسترسی به فایل ممکن نیست. فضای آزاد، بسته بودن فایل و اجازهٔ نوشتن را بررسی کنید.","Check available space, file locks and write permissions.");
             return DisplayLanguage.Pick("ساخت کامل نشد. ورودی‌ها، بستهٔ اصلی و ‎.NET Framework 4.7.2 یا جدیدتر را بررسی کنید.","Build failed. Check the inputs, original kit and .NET Framework 4.7.2 or newer.");
@@ -44,7 +44,6 @@ namespace Studio {
         internal static void VerifySource() {
             Product.RequireHost();
             Product.LocalOnly(Root);
-            Product.Check(Root.Length<=70,DisplayLanguage.Pick(@"کیت را در مسیر کوتاهی مانند C:\FVS-Studio باز کنید.",@"‎Use a short path such as C:\FVS-Studio."));
             var folder=Path.Combine(Root,"Source");
             var index=Path.Combine(folder,"MANIFEST.json");
             try {
@@ -60,7 +59,9 @@ namespace Studio {
                     Product.Check(new FileInfo(path).Length==Convert.ToInt64(entry["size"]) &&
                                   Product.Hash(path)==(string)entry["sha256"], Incomplete);
                 }
-            } catch (Exception) { throw new InvalidDataException(Incomplete); }
+            } catch(PathTooLongException) { throw; }
+            catch(UnauthorizedAccessException) { throw; }
+            catch(Exception) { throw new InvalidDataException(Incomplete); }
         }
 
         // Use only the interpreter, DLLs and Python standard library from the pinned runtime.
@@ -108,20 +109,43 @@ namespace Studio {
             var runtime=Path.Combine(deps,"runtime_win64.zip");
             var script=Path.Combine(Root,"Source","tools","build.py");
             var token=Product.Token();
-            var work=Path.Combine(Root,".session-"+token);
+            // Loading the kit never depends on its length, current directory or drive.
+            // Only compiler scratch files need extra room for runtime and SDK subfolders.
+            // Staging beside Output keeps the final two-file commit on one volume.
+            var delivery=Path.Combine(Root,".session-"+token);
+            var work=delivery;
+            if(delivery.Length>125 || delivery.IndexOf(';')>=0 || delivery.IndexOf(',')>=0) {
+                string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                work=Path.Combine(local, "FVS-work-"+Guid.NewGuid().ToString("N"));
+                Product.Check(!String.IsNullOrEmpty(local) && work.IndexOf(';')<0,DisplayLanguage.Pick(
+                    "مسیر موقت حساب ویندوز برای ساخت مناسب نیست.","‎The Windows profile cannot provide a safe build directory."));
+            }
+            bool separate=work!=delivery;
             var target=Path.Combine(work,"Build");
             var python=Path.Combine(work,"py");
             var final=Path.Combine(Out,"Build-"+token);
             Product.LocalOnly(Out);
             Product.LocalOnly(runtime);
             Product.LocalOnly(work);
+            Product.LocalOnly(delivery);
+            Product.LocalOnly(final);
+            if(Path.Combine(final,Product.SetupName+".sha256").Length>=260 ||
+                Path.Combine(delivery,"Reservation",Product.SetupName+".sha256").Length>=260)
+                throw new PathTooLongException();
             Product.Check(File.Exists(runtime), Incomplete);
-            Product.Check(new DriveInfo(Path.GetPathRoot(Root)).AvailableFreeSpace>=6L*1024*1024*1024,
+            Product.Check(new DriveInfo(Path.GetPathRoot(work)).AvailableFreeSpace>=6L*1024*1024*1024,
                           DisplayLanguage.Pick("برای ساخت حداقل ۶ گیگابایت فضای خالی لازم است.","‎At least 6 GB of free space is required."));
+            if(separate) {
+                Product.Check(new DriveInfo(Path.GetPathRoot(delivery)).AvailableFreeSpace>=1073741824L,
+                    DisplayLanguage.Pick("برای خروجی یک گیگابایت فضای خالی لازم است.","‎The output drive needs 1 GB of free space."));
+                Product.Check(!Directory.Exists(delivery) && !File.Exists(delivery),"Output staging path occupied.");
+            }
             Product.Check(!Directory.Exists(work) && !File.Exists(work),DisplayLanguage.Pick("این مسیر موقت قبلاً استفاده شده است. دوباره تلاش کنید.","‎Temporary path already used. Try again."));
-            Directory.CreateDirectory(python);
             bool cleaned=false;
+            Directory.CreateDirectory(work);
             try {
+                Product.LocalOnly(work);
+                Directory.CreateDirectory(python);
                 progress(9,DisplayLanguage.Pick("کنترل محیط اجرای آفلاین","Checking offline runtime"));
                 Interpreter(runtime,python);
                 var command="-I -B -S -X utf8 -u "+Q(script)+(prepare?" prepare":" setup")+
@@ -143,6 +167,8 @@ namespace Studio {
                 start.EnvironmentVariables["PATH"]=python+";"+ Path.Combine(python,@"Library\bin")+
                     ";"+Path.Combine(python,"DLLs")+";"+Environment.SystemDirectory+";"+
                     Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                start.EnvironmentVariables["TEMP"]=work;
+                start.EnvironmentVariables["TMP"]=work;
                 start.EnvironmentVariables["PYTHONNOUSERSITE"]="1";
                 start.EnvironmentVariables["PROJ_NETWORK"]="OFF";
                 using(var child=new Process()) {
@@ -190,7 +216,13 @@ namespace Studio {
                 Directory.CreateDirectory(Out);
                 Product.LocalOnly(final);
                 progress(98,DisplayLanguage.Pick("کنترل نسخهٔ نهایی مشتری","Verifying final customer files"));
-                Product.DeliverSetup(setup,tested,work,final);
+                if(separate) {
+                    Product.LocalOnly(delivery);
+                    Product.Check(!Directory.Exists(delivery) && !File.Exists(delivery),"Output staging path occupied.");
+                    Directory.CreateDirectory(delivery);
+                }
+                try { Product.DeliverSetup(setup,tested,delivery,final); }
+                finally { if(separate)Product.CleanTemporary(delivery); }
                 progress(99,DisplayLanguage.Pick("پایان ساخت و بستن فایل‌ها","Finishing build and closing files"));
                 Product.CleanTemporary(work);
                 cleaned=true;

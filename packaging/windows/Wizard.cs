@@ -67,7 +67,7 @@ namespace Studio {
                     "Studio could not open. Run Setup again to repair it."),true);
             }
         }
-        readonly Label heading=new Label(), intro=new Label(), status=new Label(),
+        readonly Label heading=new Label(), intro=new Label(), status=new Label(), finalLocation=new Label(),
             pathTitle=new Label(), description=new Label(), secondNote=new Label(), percent=new Label();
         readonly TextBox path=new TextBox(), detailBox=new TextBox();
         readonly SoftButton browse=new SoftButton(), primary=new SoftButton(), secondary=new SoftButton();
@@ -164,7 +164,11 @@ namespace Studio {
             LabelStyle(heading,Ink);LabelStyle(intro,Muted);LabelStyle(status,Teal);
             LabelStyle(pathTitle,Ink);LabelStyle(description,Muted);LabelStyle(secondNote,Muted);LabelStyle(percent,Teal);
             percent.TextAlign=ContentAlignment.MiddleCenter;
-            path.ReadOnly=true;path.BorderStyle=BorderStyle.None;path.BackColor=Paper;path.ForeColor=Ink;
+            LabelStyle(finalLocation,Ink);finalLocation.Name="finalLocation";
+            finalLocation.RightToLeft=RightToLeft.No;finalLocation.AutoEllipsis=true;
+            path.ReadOnly=existing;path.Text=initial;path.MaxLength=1024;
+            path.TextChanged+=delegate{if(page==0)PreviewPath();};
+            path.BorderStyle=BorderStyle.None;path.BackColor=Paper;path.ForeColor=Ink;
             path.TabIndex=0;path.RightToLeft=RightToLeft.No;
             Controls.Add(path);
             detailBox.Multiline=true;detailBox.ReadOnly=true;detailBox.BorderStyle=BorderStyle.None;
@@ -217,13 +221,15 @@ namespace Studio {
             try {
                 Text=T("نصب Fast Viewshed Studio Ultra","Fast Viewshed Studio Ultra Setup");AccessibleName=Text;
                 foreach(Control control in Controls)
-                    if(control!=path)control.RightToLeft=Direction;
+                    if(control!=path && control!=finalLocation)control.RightToLeft=Direction;
                 language.Text=T("English","فارسی");
                 language.RightToLeft=english?RightToLeft.Yes:RightToLeft.No;
                 language.AccessibleName=T("Switch to English","تغییر زبان به فارسی")+" (Alt+L)";
                 hints.SetToolTip(language,language.AccessibleName);
                 hints.SetToolTip(browse,T("انتخاب محل نصب با کلید F4","Choose a location (F4)"));
-                path.AccessibleName=T("مسیر نهایی نصب","Installation folder");
+                path.AccessibleName=fixedPath?T("محل نصب فعلی","Current installation folder"):
+                    T("محل نصب را وارد یا انتخاب کنید","Type or browse for a folder");
+                hints.SetToolTip(path,fixedPath?selected:T("انتخاب متن مسیر با Ctrl+L","Select the path with Ctrl+L"));
                 detailBox.AccessibleName=T("جزئیات نتیجهٔ نصب","Installation details");
                 accessibleBar.AccessibleName=T("درصد تکمیل نصب","Installation progress");
                 restore.Text=T("بازگردانی","Restore");
@@ -261,7 +267,8 @@ namespace Studio {
             Place(pathTitle,140,183,494,35,15,true);
             Place(path,208,241,406,32,15,false);
             Place(browse,55,232,138,44,15,true);
-            Place(status,42,292,592,61,16,true);
+            Place(status,42,292,592,page==0 && primary.Enabled?29:61,16,true);
+            Place(finalLocation,44,322,590,31,14,false);
             Place(description,44,356,542,page==0?42:96,15,false);
             Place(secondNote,44,400,542,42,15,false);
             Place(percent,42,183,90,35,21,true);
@@ -283,16 +290,38 @@ namespace Studio {
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key) {
             if(key==(Keys.Alt|Keys.L)){if(!busy)language.PerformClick();return true;}
+            if(key==(Keys.Control|Keys.L) && page==0){path.Focus();path.SelectAll();return true;}
             if(key==Keys.F4 && !busy && page==0 && !fixedPath){Pick();return true;}
             if(key==Keys.Escape && !busy){Close();return true;}
             if(key==Keys.Escape && busy)return true;
             return base.ProcessCmdKey(ref msg,key);
         }
+        // Editing and language changes never probe a drive or create a folder.
+        // The installation worker repeats the full preflight under its mutex.
+        void PreviewPath() {
+            try {
+                string resolved=Platform.Destination(path.Text);
+                status.Text=T("مسیر نهایی نصب","Final location")+"    ·    "+Number(resolved.Length)+
+                    T(" از "," / ")+Number(Platform.RootLimit)+T(" نویسه"," characters");
+                status.Height=U(29);status.ForeColor=Teal;
+                finalLocation.Text=resolved;finalLocation.Visible=true;
+                hints.SetToolTip(finalLocation,resolved);
+                primary.Enabled=true;
+            } catch(InvalidDataException ex) {
+                status.Height=U(61);status.ForeColor=Alert;
+                status.Text=InstallDialog.Problem(ex,english);
+                finalLocation.Text="";finalLocation.Visible=false;
+                primary.Enabled=false;
+            }
+            status.AccessibleName=status.Text;
+        }
         internal void SelectParent(string location) {
             if(busy || fixedPath)return;
             string changed=Platform.Under(location);
             Platform.Preflight(changed,null);
-            selected=changed;Present(0,"");
+            selected=changed;path.Text=changed;
+            path.SelectionStart=0;path.SelectionLength=0;
+            Present(0,"");
         }
         void Pick() {
             try {
@@ -330,6 +359,7 @@ namespace Studio {
             detailBox.Visible=done||failed;
             accessibleBar.Visible=percent.Visible=busy;
             status.Visible=ready||busy;
+            if(!ready){status.Height=U(61);finalLocation.Visible=false;primary.Enabled=true;}
             status.ForeColor=Teal;
             secondNote.Visible=ready;
             description.Height=U(ready?42:96);
@@ -340,13 +370,12 @@ namespace Studio {
                     "Setup keeps a backup and leaves one entry on the desktop and one in Start."):
                     fixedPath?T("از نصب فعلی پیش از جایگزینی پشتیبان گرفته می‌شود.",
                     "Setup will back up the current installation before replacing it."):
-                    T("برنامه برای حساب فعلی ویندوز نصب می‌شود. می‌توانید مسیر پیشنهادی را تغییر دهید.",
-                    "Install for this Windows account. Keep the suggested location or choose a different folder.");
+                    T("برای این حساب، یک درایو یا پوشه مانند ‎D:\\Apps‎ وارد کنید. پوشهٔ FVSStudio هنگام نصب ساخته می‌شود.",
+                    "Enter a local drive or folder, such as D:\\Apps. Setup creates FVSStudio there for this account.");
                 pathTitle.Text=path.AccessibleName;
-                path.Text=selected;path.SelectionStart=0;path.SelectionLength=0;
-                hints.SetToolTip(path,selected);
-                status.Text=T("حداقل ۴ گیگابایت فضای خالی لازم است","At least 4 GB of free disk space required");
-                description.Text=T("نصب آفلاین، بدون نیاز به نسخه‌های قبلی","Works offline without any previous version");
+                PreviewPath();
+                description.Text=T("نصب آفلاین، دست‌کم ۴ گیگابایت فضای خالی لازم است",
+                    "Offline setup requires at least 4 GB of free space");
                 secondNote.Text=T("فایل اجرایی روی دسکتاپ و ثبت در فهرست برنامه‌های ویندوز",
                     "Desktop application, Start menu and Installed apps entry");
                 primary.Text=upgrading?T("شروع ارتقا","Upgrade"):fixedPath?T("ترمیم","Repair"):T("شروع نصب","Install");
@@ -400,7 +429,11 @@ namespace Studio {
             Invalidate();
         }
         void StartInstall(bool rollback) {
-            if(busy || page!=0 || InstallAction==null)return;
+            if(busy || page!=0 || InstallAction==null || !primary.Enabled)return;
+            if(!fixedPath && !rollback) {
+                try { selected=Platform.Under(path.Text); }
+                catch(Exception ex) { Result=1;Fail(ex);return; }
+            }
             restoring=rollback;
             var action=rollback?restoreAction:InstallAction;
             if(action==null)return;

@@ -16,7 +16,14 @@ if (Test-Path -LiteralPath $root) { throw 'A fresh test directory is required.' 
 Set-Location -LiteralPath $root
 $views = Join-Path $root 'Views'
 $art = Join-Path $root 'Art'
-$kit = Join-Path $root 'FVS-Studio'
+$extract = $root
+if ($Scenario -eq 'custom') {
+    $letters = -join ([char[]](0x622,0x632,0x645,0x648,0x646))
+    $deep = 'Downloads\Fast Viewshed Studio Ultra 3.7.3 Windows x64\' + $letters + ' Owner workspace\Offline kit'
+    $extract = Join-Path $root $deep
+    [void][IO.Directory]::CreateDirectory($extract)
+}
+$kit = Join-Path $extract 'FVS-Studio'
 $source = Join-Path $kit 'Source'
 $builder = Join-Path $kit 'Build.exe'
 $report = Join-Path $root 'Evidence.json'
@@ -27,7 +34,7 @@ $setupName = 'FastViewshed-Setup.exe'
 $deps = Join-Path $Baseline 'Dependencies'
 $null = New-Item -Path $art,$views -ItemType Directory
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::ExtractToDirectory($KitZip,$root)
+[IO.Compression.ZipFile]::ExtractToDirectory($KitZip,$extract)
 Add-Type -AssemblyName System.Drawing
 function Assert-Test([bool]$ok,[string]$text) { if (-not $ok) { throw $text } }
 function Invoke-Tool([string[]]$argv) {
@@ -36,7 +43,7 @@ function Invoke-Tool([string[]]$argv) {
 }
 function Invoke-Builder([string]$Cli,[int]$Expected=0) {
     $trace = Join-Path $root ('stage-' + [Guid]::NewGuid().ToString('N') + '.txt')
-    $proc = Start-Process -FilePath $builder -ArgumentList $Cli -WorkingDirectory $kit -Wait -PassThru -RedirectStandardError $trace
+    $proc = Start-Process -FilePath $builder -ArgumentList $Cli -WorkingDirectory $root -Wait -PassThru -RedirectStandardError $trace
     if ($proc.ExitCode -ne $Expected) {
         foreach ($line in [IO.File]::ReadAllLines($trace)) {
             if ($line -cmatch '^FVS-(STAGE [0-9]{1,3}|ERROR [A-Za-z]+ [0-9A-F]{8})$') { Write-Output $line }
@@ -85,6 +92,71 @@ $empty = Join-Path $art 'empty.png'
 $spec = Join-Path $source 'tools\index.py'
 Invoke-Tool @($spec)
 Invoke-Tool @((Join-Path $source 'qa\scope.py'),(Join-Path $Original372 'Source'))
+# Only a synthetic GitHub-hosted Windows profile. Observe the real EXE without arguments.
+function Assert-EntryWindow([string]$File,[string]$Kind) {
+    Assert-Test ((Split-Path $File) -ne $root) 'Use a foreign working directory.'
+    $info = [Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = $File
+    $info.WorkingDirectory = $root
+    $info.UseShellExecute = $false
+    $proc = [Diagnostics.Process]::Start($info)
+    try {
+        $found = $false
+        $wait = [Diagnostics.Stopwatch]::StartNew()
+        while (!$proc.HasExited -and $wait.Elapsed.TotalSeconds -lt 75) {
+            Start-Sleep -Milliseconds 200
+            $proc.Refresh()
+            if ($proc.MainWindowHandle -eq [IntPtr]::Zero -or !$proc.Responding) { continue }
+            $title = $proc.MainWindowTitle
+            if ($Kind -eq 'old') {
+                $found = $title -ceq 'Fast Viewshed Studio Ultra' -and [StudioDialogProbe]::HasHint($proc.MainWindowHandle)
+            } elseif ($Kind -eq 'owner') {
+                $found = $title.StartsWith('Fast Viewshed Studio Ultra   ') -and $title.Contains([char]0x2022)
+            } else {
+                $found = ($title.EndsWith(' Fast Viewshed Studio Ultra') -or $title -ceq 'Fast Viewshed Studio Ultra Setup')
+            }
+            if ($found) {break}
+        }
+        Assert-Test $found ('Unexpected real entry window: ' + $Kind)
+        Assert-Test ($proc.CloseMainWindow() -and $proc.WaitForExit(30000)) ('Entry did not close: ' + $Kind)
+        $expected = @{old=1;owner=0;setup=2}
+        Assert-Test ($proc.ExitCode -eq $expected[$Kind]) ('Unexpected response: ' + $Kind)
+    } finally {
+        if (!$proc.HasExited) { [void]$proc.CloseMainWindow() }
+        $proc.Dispose()
+    }
+}
+if ($Scenario -eq 'custom') {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class StudioDialogProbe {
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+    static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string cls,string name);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+    static extern IntPtr SendMessageTimeout(IntPtr window,int msg,IntPtr size,StringBuilder text,int flags,int timeout,out IntPtr count);
+    public static bool HasHint(IntPtr form) {
+        var item=IntPtr.Zero;
+        while((item=FindWindowEx(form,item,"Static",null))!=IntPtr.Zero) {
+            var text=new StringBuilder(512);
+            IntPtr count;
+            if(SendMessageTimeout(item,13,(IntPtr)512,text,2,1500,out count)!=IntPtr.Zero &&
+                    text.ToString().Contains(@"C:\FVS-Studio"))return true;
+        }
+        return false;
+    }
+}
+'@
+    Assert-Test ($kit.Length -gt 100 -and $kit.Length -lt 158 -and $kit -match '[\u0600-\u06ff]' -and $kit.Contains(' ')) 'Missing long Unicode fixture.'
+    Assert-Test (([IO.Path]::GetPathRoot($kit)).TrimEnd('\') -ne $env:SystemDrive) 'Expected hosted non-system work drive.'
+    $previousPath = Join-Path $extract 'Old372'
+    [IO.Directory]::Move($Original372,$previousPath)
+    Assert-EntryWindow (Join-Path $previousPath 'Build.exe') 'old'
+    Write-Output 'PASS original 3.7.2 reproduced the C-drive hint on a deep extraction before showing the owner form'
+    Assert-EntryWindow $builder 'owner'
+    Write-Output ('PASS freshly extracted 3.7.3 owner GUI on non-system workspace drive, foreign CWD and Persian path of length ' + $kit.Length)
+}
 $scenarioName = 'old-' + $Scenario
 if ($Scenario -eq 'clean') {
     Invoke-Tool @((Join-Path $source 'qa\appearance.py'),(Join-Path $views 'Wizard'))
@@ -116,6 +188,19 @@ Assert-Test ($outputs.Count -eq 1) 'Expected one setup.'
 $setup = $outputs[0].FullName
 $hash = (Get-FileHash -LiteralPath $setup).Hash.ToLowerInvariant()
 Assert-Setup $setup
+if ($Scenario -eq 'custom') {
+    # Mimic a customer opening the two delivered files, independent of the kit.
+    $drop = Join-Path (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) ($letters+' Delivery')) 'Ready'
+    Assert-Test (!(Test-Path -LiteralPath $drop)) 'Fresh delivery folder required.'
+    [void][IO.Directory]::CreateDirectory($drop)
+    $delivered=Join-Path $drop $setupName
+    [IO.File]::Copy($setup,$delivered)
+    [IO.File]::Copy($setup+'.sha256',$delivered+'.sha256')
+    Assert-Setup $delivered
+    Assert-EntryWindow $delivered 'setup'
+    Write-Output 'PASS actual desktop customer installer launch from a separate Persian path, unrelated CWD, cancel before install'
+    $setup=$delivered
+}
 $arguments.Setup = $setup
 if ($Scenario -eq 'clean') {
     Invoke-Builder ('--setup "'+$public+'" "'+$wide+'"')

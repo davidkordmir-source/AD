@@ -85,6 +85,9 @@ function Invoke-FvsProcess([string]$File, [string[]]$Arguments, [int]$ExpectedCo
     $startInfo = New-Object System.Diagnostics.ProcessStartInfo
     $startInfo.FileName = $File
     $startInfo.WorkingDirectory = [IO.Path]::GetDirectoryName($File)
+    if ($CustomParent -and ($File -eq $Setup -or $File -eq $desktop -or $File -eq $UiDriver)) {
+        $startInfo.WorkingDirectory = $env:GITHUB_WORKSPACE
+    }
     $startInfo.Arguments = $Arguments -join ' '
     $startInfo.UseShellExecute = $false
     $startInfo.CreateNoWindow = $true
@@ -271,7 +274,8 @@ try {
         $runtime = Join-Path $app 'runtime_offline\pythonw.exe'
         $title = -join ([char[]](0x641,0x639,0x627,0x644,0x200c,0x633,0x627,0x632,0x6cc))
         $exactTitle = $title + '  ' + [char]0x2022 + '  ' + $name
-        $active = Start-Process -FilePath $desktop -WorkingDirectory (Split-Path $desktop) -PassThru
+        $startFrom = if ($CustomParent) { $env:GITHUB_WORKSPACE } else { Split-Path $desktop }
+        $active = Start-Process -FilePath $desktop -WorkingDirectory $startFrom -PassThru
         try {
             $watch = [Diagnostics.Stopwatch]::StartNew()
             $seen = $false

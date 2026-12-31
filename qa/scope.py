@@ -34,21 +34,21 @@ def require(ok, message):
 PRESENTATION = {
     'app/FastViewshed_GUI.py': {
         'FastWindow.__init__','FastWindow.build_ui','FastWindow.apply_personalization',
-        'FastWindow.refresh_display_style','FastWindow.slide_drawer','FastWindow.place_drawer','fast_main',
+        'FastWindow.refresh_display_style','fast_startup_error','FastWindow.slide_drawer','FastWindow.place_drawer','fast_main',
         'FastWindow.choose_background_map','FastWindow.choose_relief_map',
         'FastWindow.choose_output','FastWindow.choose_shape','FastWindow.save_log',
     },
     'app/desktop_customization.py': {'PersonalizationDialog.__init__','PersonalizationDialog.choose_logo'},
 }
 REVIEWED = {
-    'app/FastViewshed_GUI.py': '964c277bd1da60b555505f9bd702e59d4942efc7ddcc9f8249c8ba0e8439028e',
+    'app/FastViewshed_GUI.py': '2a0f332703261d0cc9bf4dd5bb3a50f2f537e34e2f18d890c3fb906f9c120c7d',
     'app/desktop_customization.py': '2c22df3bdd03a55830d2c5b06f75583a6caf89b774155491f6bdcb32d5beae2a',
     'app/fonts/Inter-OFL.txt': '5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57',
     'app/fonts/Inter.ttf': '29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031',
     'app/fonts/Vazirmatn-OFL.txt': '17e355067c8284f47743a1ee3b1ef7ff684ff0601eda357f9353b10b3016ab31',
     'app/fonts/Vazirmatn.ttf': '696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca',
-    'app/license_dialog.py': '12d189b8ae210d7d7646087266d38a7b3c139e9b6ab35462ba7f8cf93c7df26f',
-    'app/studio_language.py': '735fb02b52002b817f7ef525ae084f980acee1524e07dbc6a02951a960c265a3',
+    'app/license_dialog.py': '595279298170e34e49fcd3fcaed51d6be0f290beb74bbe7444ec3600c664d23b',
+    'app/studio_language.py': '6fe41231b6851cf414c7b7c2f322547882f58b4e90d48e1d457beae4039be662',
     'app/studio_splash.py': 'ca59b9aecb89c236b0f0b834650b442a5d5b9ffce7359d888da0860620e7a3e1',
 }
 

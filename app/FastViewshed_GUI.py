@@ -48,6 +48,8 @@ def fast_startup_error(exc):
     if os.name == 'nt' and not os.environ.get('FAST_VIEWSHED_SMOKE_REPORT'):
         try:
             import ctypes
+            if 'display' in globals():
+                notice = display.label(notice)
             ctypes.windll.user32.MessageBoxW(None, notice, APP_NAME, 16 | 0x80000 | 0x100000)
         except Exception:
             pass
@@ -2044,6 +2046,7 @@ try:
             tool_layout.addWidget(self.ultra_button)
             for tool in tools.findChildren(QtWidgets.QToolButton):
                 tool.setFixedSize(40,40)
+            self.tools_toggle = display.tool_toggle(tool_layout)
             layers = QtWidgets.QToolButton()
             self.map_layers_button = layers
             layers.setText('پس‌زمینه ▾')

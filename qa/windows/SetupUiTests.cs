@@ -123,17 +123,27 @@ internal static class SetupUiTests {
                     }
                 };
                 field.SetValue(form,observe);
+                string expectedLocation=unchanged;
                 if(args.Length==4) {
                     string parent=Path.GetFullPath(args[3]);
                     string home=Path.Combine(parent,"FVSStudio");
                     Check(home.StartsWith(Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")+"\\QA-custom\\",
                           StringComparison.OrdinalIgnoreCase) && !Directory.Exists(home),"Expected an empty QA destination");
                     stage=3;
-                    form.GetType().GetMethod("SelectParent",Member).Invoke(form,new object[]{parent});
+                    Check(!path.ReadOnly,"Fresh path is read only");
+                    path.Text=@"D:\Maps\..";
+                    var preview=Read<Label>(form,"finalLocation");
+                    Check(!((Button)form.AcceptButton).Enabled && !preview.Visible,"Traversal was accepted");
+                    path.Text=@"E:\";
+                    Check(((Button)form.AcceptButton).Enabled && preview.Text==@"E:\FVSStudio",
+                        "Drive-root preview must append a private application folder");
+                    path.SelectAll();
+                    path.SelectedText="\""+parent+"\""; // Explorer's Copy as path format
                     stage=4;
-                    Check(Read<string>(form,"selected")==home && Read<TextBox>(form,"path").Text.Contains(home),
-                          "Selected path or displayed location does not match");
-                    Console.WriteLine("PASS real setup location, Persian characters and spaces");
+                    expectedLocation=home;
+                    Check(((Button)form.AcceptButton).Enabled && preview.Visible && preview.Text==home &&
+                          !Directory.Exists(home),"The path preview was wrong or wrote to the drive");
+                    Console.WriteLine("PASS real typed setup location, Persian characters and spaces");
                 } else Console.WriteLine("PASS real installer entry, visible form and automatic path");
                 stage=5;
                 timer.Interval=150;
@@ -167,6 +177,7 @@ internal static class SetupUiTests {
                 };
                 first=form.Visible && ((Button)form.AcceptButton).Enabled;
                 ((Button)form.AcceptButton).PerformClick();
+                Check(Read<string>(form,"selected")==expectedLocation,"Setup changed the submitted destination");
                 timer.Start();
             };
             Application.Idle+=ready;

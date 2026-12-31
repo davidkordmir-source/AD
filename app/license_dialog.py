@@ -131,8 +131,9 @@ class ActivationDialog(QtWidgets.QDialog):
         brand.addWidget(icon)
         name = QtWidgets.QLabel('Fast Viewshed Studio Ultra')
         name.setObjectName('product')
-        brand.addWidget(name)
-        brand.addStretch()
+        name.setWordWrap(True)
+        self._product = name
+        brand.addWidget(name, 1)
         self.language_button = QtWidgets.QPushButton()
         self.language_button.setObjectName('language')
         self.language_button.clicked.connect(self._switch_language)
@@ -161,6 +162,7 @@ class ActivationDialog(QtWidgets.QDialog):
         contents.addWidget(self.device_title)
         self.identity = QtWidgets.QLineEdit(guard.device)
         self.identity.setReadOnly(True)
+        self.identity.setCursorPosition(0)
         self.identity.setLayoutDirection(QtCore.Qt.LeftToRight)
         self.identity.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignAbsolute)
         self.device_title.setBuddy(self.identity)
@@ -172,6 +174,7 @@ class ActivationDialog(QtWidgets.QDialog):
         self.copy_button = QtWidgets.QPushButton()
         self.copy_button.clicked.connect(self._copy_device)
         actions.addWidget(self.copy_button)
+        self._actions = actions
         contents.addLayout(actions)
         self.message = QtWidgets.QLabel()
         self.message.setObjectName('status')
@@ -202,9 +205,24 @@ class ActivationDialog(QtWidgets.QDialog):
         area = self.screen().availableGeometry()
         self.resize(min(636, area.width() - 30), min(450, area.height() - 70))
 
+    def _fit_actions(self):
+        # Keep both commands readable at high DPI, even with a vertical scrollbar.
+        available = self.contentsRect().width() - 48 - 12
+        needed = self.request_button.sizeHint().width() + self.copy_button.sizeHint().width() + self._actions.spacing()
+        layout = (QtWidgets.QBoxLayout.TopToBottom if available < needed
+                  else QtWidgets.QBoxLayout.LeftToRight)
+        if layout != self._actions.direction():
+            self._actions.setDirection(layout)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_actions()
+
     def _translate(self):
         self.setLayoutDirection(direction())
         self.setStyleSheet(_style())
+        alignment = QtCore.Qt.AlignLeft if english() else QtCore.Qt.AlignRight
+        self._product.setAlignment(alignment | QtCore.Qt.AlignAbsolute | QtCore.Qt.AlignVCenter)
         self.setWindowTitle(tr('فعال‌سازی', 'Activation') + '  •  Fast Viewshed Studio Ultra')
         self.language_button.setText(tr('English', 'فارسی'))
         self.language_button.setAccessibleName(tr('تغییر زبان به انگلیسی', 'Switch to Persian'))
@@ -222,6 +240,7 @@ class ActivationDialog(QtWidgets.QDialog):
         self.import_button.setText(action + '…')
         self.import_button.setAccessibleName(action)
         self.close_button.setText(tr('خروج', 'Exit'))
+        self._fit_actions()
         self._show_notice()
 
     def _switch_language(self):

@@ -54,6 +54,8 @@ namespace Studio {
             using (Platform.InstallGate()) {
             Platform.Preflight(selectedRoot,Platform.ExistingRoot());
             var store=new Store(selectedRoot);
+            // Do not create a new folder tree when this volume cannot fit the package.
+            if(!Directory.Exists(store.Home))Product.FreeSpace(store.Home,4L * 1024 * 1024 * 1024);
             string saved=null;
             using (store.Lock()) {
                 Platform.CheckNotRunning();

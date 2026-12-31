@@ -53,11 +53,30 @@ namespace Studio {
             string proposed=Platform.Under(start);
             Expect(Path.GetFileName(proposed)=="FVSStudio","Versioned root");
             Expect(proposed==Platform.Under(start),"Stable path");
+            // Drive previews are lexical and need no physical D: or E: disk.
+            Expect(Platform.Destination(@"D:\")==@"D:\FVSStudio","Drive root must gain an application subfolder");
+            Expect(Platform.Destination(@"E:/Programs/")==@"E:\Programs\FVSStudio","Forward slashes");
+            Expect(Platform.Destination(@"""E:\نقشه های من\FVSStudio\""")==@"E:\نقشه های من\FVSStudio",
+                "Quoted folder with no duplicate suffix");
+            string fit=@"D:\"+new string('x',Platform.RootLimit-4-Product.HomeName.Length);
+            Expect(Platform.Destination(fit).Length==Platform.RootLimit,"Last valid backup length");
+            foreach(var invalid in new[]{"",fit+"X",@"C:",@"C:relative",@"..\Maps",@"D:\A\..\B",@"E:\\Maps",
+                    @"\\server\share",@"\\?\C:\Apps",@"F:\AUX.txt",@"E:\App.",@"D:\Bad ",
+                    @"D:\x:stream",@"C:\%tmp%",@"C:\x!y",@"E:\A&B",@"D:\A^B",@"D:\*"})
+                Expect(Refuses(delegate{Platform.Destination(invalid);}),"Unsafe destination was accepted");
+            string missing=Path.Combine(home,"ت 1");
+            Expect(!Directory.Exists(missing) && Platform.Under(missing)==Path.Combine(missing,Product.HomeName)
+                && !Directory.Exists(missing),"Preview may not create folders");
+            string blocked=Path.Combine(home,"temp");
+            using(var item=new FileStream(blocked,FileMode.CreateNew,FileAccess.Write,FileShare.Read,512,FileOptions.DeleteOnClose))
+                Expect(Refuses(delegate{Platform.Under(blocked);}),"A file cannot be a parent folder");
             Expect(Refuses(delegate{Platform.ValidateRoot(Path.Combine(start,"..","FVSStudio"));}),"Ambiguous path");
             Expect(Refuses(delegate{Platform.ValidateRoot(Path.Combine(start,new string('f',64),"FVSStudio"));}),"Long path");
             Expect(Refuses(delegate{Platform.ValidateRoot(Path.Combine(start,"FVS370"));}),"Previous version");
             var vals=new Dictionary<string,object>{{"DisplayName",Product.Name},{"DisplayVersion","3.7.3"},{"InstallLocation",Path.Combine(proposed,"App")}};
             Expect(Platform.RegisteredRoot(vals)==proposed,"Custom location persisted in a mock installation record");
+            vals["DisplayVersion"]="3.7.2";
+            Expect(Platform.RegisteredRoot(vals)==proposed,"Existing location preserved through upgrade");
             vals["DisplayVersion"]="3.7.0";
             Expect(Refuses(delegate{Platform.RegisteredRoot(vals);}),"Old registration");
             using(var w=new Wizard(@"C:\Maps\FVSStudio",false)) {
@@ -65,6 +84,16 @@ namespace Studio {
                 w.Location=new Point(-20000,-20000);w.Show();Application.DoEvents();
                 // Render both languages without writing to a real profile.
                 bool initial=DisplayLanguage.English;
+                var editor=(TextBox)w.Controls["path"];
+                Expect(!editor.ReadOnly,"New installation location is editable");
+                editor.Text=@"D:\Apps\..";
+                Expect(!Action(w).Enabled && !w.Controls["finalLocation"].Visible,"Reject ambiguous locations");
+                editor.Text=@"D:\برنامه های من";
+                Expect(Action(w).Enabled && w.Controls["finalLocation"].Text==@"D:\برنامه های من\FVSStudio",
+                    "Resolve a pasted folder for display");
+                w.SetDisplay(!initial);
+                Expect(editor.Text==@"D:\برنامه های من","Preserve Unicode edits while switching languages");
+                editor.Text=@"C:\Maps";
                 foreach(bool en in new[]{false,true}) {
                     w.SetDisplay(en);
                     string prefix=en?"EN-":"";
@@ -73,7 +102,9 @@ namespace Studio {
                         w.Present(0,"");
                         Expect(Action(w).Text==(en?"Install":"شروع نصب"),"Start translation");
                         Expect(w.Controls["heading"].RightToLeft==(en?RightToLeft.No:RightToLeft.Yes),"Heading direction");
-                        Expect(w.Controls["path"].RightToLeft==RightToLeft.No,"Folder direction");
+                        Expect(w.Controls["path"].RightToLeft==RightToLeft.No &&
+                            w.Controls["finalLocation"].RightToLeft==RightToLeft.No &&
+                            editor.Text==@"C:\Maps","Folder preserved across language and DPI changes");
                         Expect(w.Controls["language"].Text==(en?"فارسی":"English"),"Language affordance");
                         Expect((w.Controls["browse"].Left>w.Controls["path"].Left)==en,"Mirrored layout");
                         Capture(w,Path.Combine(home,prefix+"Start-"+dpi+".png"));
@@ -99,6 +130,8 @@ namespace Studio {
                 Expect(w.Width<=1366&&w.Height<=728,"Small screen fit");
                 // Exercise the actual submit, error, retry and finish button handlers.
                 w.SelectParent(start);
+                Expect(editor.Text==proposed && w.Controls["finalLocation"].Text==proposed,"Selected folder displayed");
+                editor.Text="\""+start+"\"";
                 int calls=0;
                 w.Present(0,"");
                 w.InstallAction=delegate(string path,Action<int,string> callback) {
@@ -121,7 +154,10 @@ namespace Studio {
                 w.Opacity=0;w.ShowInTaskbar=false;w.StartPosition=FormStartPosition.Manual;
                 w.Location=new Point(-20000,-20000);w.Show();Application.DoEvents();
                 w.SetDisplay(true);
-                Expect(Action(w).Text=="Repair" && !w.Controls["browse"].Enabled,"Fixed repair location");
+                var current=(TextBox)w.Controls["path"];
+                w.SelectParent(start);
+                Expect(Action(w).Text=="Repair" && !w.Controls["browse"].Enabled && current.ReadOnly &&
+                    current.Text==@"C:\Maps\FVSStudio","Fixed repair location");
                 w.ConfigureExisting(true,delegate(string location,Action<int,string> progress){throw new Exception("Not invoked");});
                 Expect(Action(w).Text=="Upgrade" && w.Controls["restore"].Text=="Restore","Previous version controls");
                 w.SetDisplay(false);

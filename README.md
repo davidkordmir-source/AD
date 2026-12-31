@@ -6,7 +6,7 @@
 
 ### اولین بار از کجا شروع کنم؟
 
-ZIP کامل را در مسیری کوتاه استخراج کنید. **`FVS-Studio\Build.exe`** را باز کنید و روی **مدیریت هویت و صدور لایسنس** بزنید. در این نسخه، پنجرهٔ صدور داخل خود ابزار ساخت قرار دارد. برای ساخت فایل نصب نیازی به لایسنس مشتری نیست.
+ZIP کامل را در یک پوشهٔ محلی قابل نوشتن استخراج کنید. جابه‌جایی به درایو خاصی لازم نیست. **`FVS-Studio\Build.exe`** را باز کنید و روی **مدیریت هویت و صدور لایسنس** بزنید. در این نسخه، پنجرهٔ صدور داخل خود ابزار ساخت قرار دارد. برای ساخت فایل نصب نیازی به لایسنس مشتری نیست.
 
 | وضعیت | مسیر |
 |---|---|
@@ -27,7 +27,7 @@ ZIP کامل را در مسیری کوتاه استخراج کنید. **`FVS-Stu
 
 ### English quick start
 
-Extract the complete ZIP to a short, writable local folder. Open `FVS-Studio\Build.exe`, choose **English**, then **Identity and license issuer**. For an established issuer, open the original `License_OwnerData` under the same Windows account on the issuer PC. A public key can build the installer but cannot issue licenses. Creating an independent identity requires explicit approval and is incompatible with earlier licenses.
+Extract the complete ZIP to a writable local folder on your chosen drive. Open `FVS-Studio\Build.exe`, choose **English**, then **Identity and license issuer**. For an established issuer, open the original `License_OwnerData` under the same Windows account on the issuer PC. A public key can build the installer but cannot issue licenses. Creating an independent identity requires explicit approval and is incompatible with earlier licenses.
 
 Use **Use for installer build**, select the startup PNG and choose **Build installer**. Provide only the customer setup and checksum in the new output folder. After installation the customer sends their device request privately. Select that `.fvrequest` in the issuer, enter the name, choose days from first activation or Unlimited, and save the `.fvlicense` outside the kit. Return that file privately to the same customer. Never distribute your issuer folder.
 

@@ -310,8 +310,14 @@ def setup(out, work, public_args):
     launcher = compile_cs(work, "FastViewshed.exe", ["FastViewshedLauncher.cs"],
                           ["/win32res:Launcher.res"], gui=True)
     run([resource, "verify", launcher, icon], work)
+    # /resource uses a comma separator. No user-selected folder is placed in
+    # that option. The compiler resolves these paths in its own work directory.
+    manager = work / "Manage.ps1"
+    manager_ref = read(ROOT / "MANIFEST.json")["files"]["packaging/windows/Manage.ps1"]
+    with (WIN / "Manage.ps1").open("rb") as stream:
+        transfer(stream, manager, manager_ref)
     embedded = {"Payload": out / "Payload.zip", "Launcher": launcher,
-                "Maintenance": work / "Maintenance.exe", "Manager": WIN / "Manage.ps1"}
+                "Maintenance": work / "Maintenance.exe", "Manager": manager}
     inputs = {**embedded, "License": out / "Payload/licensing.py",
               "Brand": out / "Payload/desktop_customization.py", "Gui": out / "Payload/FastViewshed_GUI.py",
               "Ui": out / "Payload/professional_ui.py"}
@@ -322,7 +328,7 @@ def setup(out, work, public_args):
     pins = work / "Pins.cs"
     pins.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     options = ["/win32icon:" + str(icon)]
-    options.extend("/resource:" + str(path) + "," + name for name, path in embedded.items())
+    options.extend("/resource:" + os.path.relpath(path, work) + "," + name for name, path in embedded.items())
     print("FVS installer", flush=True)
     exe = compile_cs(work, NAME, ["Common.cs", "Platform.cs", "Upgrade.cs", "Branding.cs", "ShellIdentity.cs", "Inventory.cs", "Wizard.cs", "Setup.cs", pins],
                      options, gui=True)

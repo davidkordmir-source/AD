@@ -141,18 +141,58 @@ namespace Studio {
             Product.Check(!start.StartsWith(desk,StringComparison.OrdinalIgnoreCase),
                 "Windows Start and Desktop locations must be separate.");
         }
+        // FullPayload verifies the current offline runtime. Its longest relative
+        // file name is 161 chars and the rollback prefix adds 43. At 54 this
+        // leaves the backup below MAX_PATH on default .NET Framework hosts.
+        internal const int RootLimit=54;
+        internal const string PathTooLong="مسیر نهایی با نام FVSStudio باید حداکثر ۵۴ نویسه باشد. یک پوشهٔ کوتاه‌تر انتخاب کنید.";
+        internal const string InvalidFolder="مسیر کامل یک پوشهٔ محلی را وارد کنید. مسیر نسبی یا شبکه‌ای پذیرفته نمی‌شود.";
+        internal const string UnsafeFolder="نام پوشه معتبر نیست یا نویسهٔ ویژه دارد. مسیر دیگری انتخاب کنید.";
+        internal const string UnavailableDrive="یک درایو ثابت محلی و در دسترس انتخاب کنید.";
+        internal const string OccupiedFolder="یک فایل در مسیر انتخابی وجود دارد. پوشهٔ دیگری انتخاب کنید.";
+        // This preview parses Windows paths without probing a drive, network or
+        // registry. Only a deliberate selection or submission may touch disk.
+        internal static string Destination(string entry) {
+            Product.Check(!String.IsNullOrWhiteSpace(entry),InvalidFolder);
+            if(entry.Length>=2 && entry[0]=='"' && entry[entry.Length-1]=='"')
+                entry=entry.Substring(1,entry.Length-2); // Explorer's Copy as path
+            entry=entry.Replace('/','\\');
+            Product.Check(entry.Length>=3 && ((entry[0]>='A' && entry[0]<='Z') ||
+                (entry[0]>='a' && entry[0]<='z')) && entry[1]==':' && entry[2]=='\\' &&
+                !entry.Contains(@"\\"),InvalidFolder);
+            if(entry.Length>3 && entry.EndsWith("\\",StringComparison.Ordinal))
+                entry=entry.Substring(0,entry.Length-1);
+            // These names are passed through the existing offline BAT scripts.
+            // Do not silently normalize traversal, device paths or shell tokens.
+            Product.Check(entry.IndexOfAny(new char[]{'%','!','&','^'})<0,UnsafeFolder);
+            string folder=entry.EndsWith("\\"+Product.HomeName,StringComparison.OrdinalIgnoreCase)
+                ?entry:entry+(entry.Length==3?"":"\\")+Product.HomeName;
+            Product.Check(folder.Length<=RootLimit,PathTooLong);
+            try { Product.Relative(folder.Substring(3).Replace('\\','/')); }
+            catch(InvalidDataException) { throw new InvalidDataException(UnsafeFolder); }
+            return folder;
+        }
         internal static string ValidateRoot(string folder) {
-            Product.Check(!String.IsNullOrWhiteSpace(folder) && Path.IsPathRooted(folder)
-                && !folder.StartsWith(@"\\",StringComparison.Ordinal) && folder.Length<=54
-                && folder.IndexOfAny(new char[]{'%','!','\r','\n','"','&','|','^','<','>'})<0,
-                "یک مسیر کوتاه روی دیسک محلی انتخاب کنید. طول مسیر نهایی باید حداکثر ۵۴ نویسه باشد.");
-            string full=Path.GetFullPath(folder);
-            Product.Check(String.Equals(full,folder,StringComparison.OrdinalIgnoreCase) &&
-                String.Equals(Path.GetFileName(full),Product.HomeName,StringComparison.OrdinalIgnoreCase)
-                && new DriveInfo(Path.GetPathRoot(full)).DriveType==DriveType.Fixed && !File.Exists(full),
-                "پوشهٔ نصب باید روی دیسک ثابت محلی و با نام FVSStudio باشد.");
-            Product.LocalOnly(full);
-            return full;
+            string expected=Destination(folder);
+            Product.Check(String.Equals(expected,folder,StringComparison.Ordinal) &&
+                String.Equals(Path.GetFullPath(folder),folder,StringComparison.OrdinalIgnoreCase),InvalidFolder);
+            string current=Path.GetPathRoot(folder);
+            var drive=new DriveInfo(current);
+            Product.Check(drive.DriveType==DriveType.Fixed && drive.IsReady,UnavailableDrive);
+            // Inspect existing components from the drive down. A missing suffix
+            // is valid and is created only by the normal locked installation.
+            foreach(var part in folder.Substring(current.Length).Split('\\')) {
+                current=Path.Combine(current,part);
+                FileAttributes flags;
+                try { flags=File.GetAttributes(current); }
+                catch(DirectoryNotFoundException) { break; }
+                catch(FileNotFoundException) { break; }
+                Product.Check((flags & FileAttributes.ReparsePoint)==0,
+                    "Links or junctions are not allowed in build or installation paths.");
+                Product.Check((flags & FileAttributes.Directory)!=0,OccupiedFolder);
+            }
+            Product.LocalOnly(folder);
+            return folder;
         }
         // 3.7.2 introduced the shared installation identity and backup marker.
         // Older version-specific entries still use the legacy migration checks.
@@ -177,13 +217,7 @@ namespace Studio {
             return home;
         }
         public static string Under(string parent) {
-            Product.Check(!String.IsNullOrWhiteSpace(parent) && Directory.Exists(parent),
-                "یک پوشهٔ موجود را انتخاب کنید.");
-            string clean=Path.GetFullPath(parent);
-            if(!String.Equals(Path.GetPathRoot(clean),clean,StringComparison.OrdinalIgnoreCase))
-                clean=clean.TrimEnd('\\');
-            return ValidateRoot(String.Equals(Path.GetFileName(clean),"FVSStudio",StringComparison.OrdinalIgnoreCase)
-                ? clean : Path.Combine(clean,Product.HomeName));
+            return ValidateRoot(Destination(parent));
         }
         internal static void Preflight(string home,string registered) {
             ValidateRoot(home);
@@ -516,12 +550,16 @@ namespace Studio {
                 case "نشانی ثبت‌شده با نصب فعلی مطابقت ندارد. فایل‌ها تغییر نکردند.":
                 case "مسیر نصب تغییر کرده است. دوباره تلاش کنید.":
                     return en?"The registered path has changed. Check the installed location and try again.":s;
-                case "یک مسیر کوتاه روی دیسک محلی انتخاب کنید. طول مسیر نهایی باید حداکثر ۵۴ نویسه باشد.":
-                    return en?"Choose a short, local folder. The final path must be 54 characters or fewer.":s;
-                case "پوشهٔ نصب باید روی دیسک ثابت محلی و با نام FVSStudio باشد.":
-                    return en?"The installation folder must be named FVSStudio on a fixed local disk.":s;
-                case "یک پوشهٔ موجود را انتخاب کنید.":
-                    return en?"Choose an existing folder.":s;
+                case Platform.PathTooLong:
+                    return en?"The final path including FVSStudio must be 54 characters or fewer. Choose a shorter folder.":s;
+                case Platform.InvalidFolder:
+                    return en?"Enter a full local path, such as D:\\Apps. Relative and network paths are not allowed.":s;
+                case Platform.UnsafeFolder:
+                    return en?"Choose a valid folder without reserved names or shell characters.":s;
+                case Platform.UnavailableDrive:
+                    return en?"Choose an available, fixed local drive.":s;
+                case Platform.OccupiedFolder:
+                    return en?"A file occupies part of this path. Choose a different folder.":s;
                 case "این نسخه قبلاً در مسیر دیگری نصب شده است. ابتدا محل ثبت‌شده را بررسی کنید.":
                     return en?"Studio is already installed elsewhere. Check the registered location.":s;
                 case "نام برنامه روی دسکتاپ به فایل دیگری تعلق دارد. ابتدا نام فایل دیگر را تغییر دهید.":

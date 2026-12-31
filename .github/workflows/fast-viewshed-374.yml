@@ -1,4 +1,4 @@
-name: Validate 3.7.4 Summit branding, launch, issuer and installation
+name: Publish verified 3.7.4 owner kit
 on:
   push:
     branches: ['qa/fast-viewshed-3.7.4']
@@ -7,13 +7,12 @@ jobs:
   test:
     if: >-
       github.repository == 'davidkordmir-source/AD' &&
-      github.event.before == '20204c897df924d9311fc99109d39dc88217ff93' &&
+      github.event.before == '3e20159d3c71fe443b2fd9b280136355b8d2f33e' &&
       github.event.forced == false
-    strategy:
-      fail-fast: false
-      matrix:
-        scenario: ["clean","373","issuer","custom","pair","370","371"]
-    runs-on: ${{ (matrix.scenario == '371' || matrix.scenario == 'issuer' || matrix.scenario == 'custom') && 'windows-2025' || 'windows-2022' }}
+    permissions:
+      contents: write
+      actions: read
+    runs-on: windows-2022
     timeout-minutes: 52
     defaults:
       run:
@@ -26,7 +25,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if ($env:HOSTED -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or ![Environment]::Is64BitProcess) { throw 'Disposable hosted x64 Windows required.' }
           & git -c core.autocrlf=false init --quiet source
-          $pinned = $env:GITHUB_SHA
+          $pinned = 'd01479874f4c8ca808c94995fb994ec50763286a'
           & git -C source fetch --quiet --no-tags --depth=1 https://github.com/davidkordmir-source/AD.git $pinned
           if ($LASTEXITCODE) { throw 'Public source fetch failed.' }
           & git -C source -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
@@ -48,16 +47,6 @@ jobs:
           if ($LASTEXITCODE) { throw 'Unexpected application changes.' }
           & python -IB .\source\tools\index.py
           if ($LASTEXITCODE) { throw 'Inventory mismatch.' }
-          if ('${{ matrix.scenario }}' -notin @('issuer','373')) {
-            $url = 'https://github.com/davidkordmir-source/AD/releases/download/v3.7.1-rc.1/FastViewshed-Studio-Ultra-3.7.1-Windows-x64-Offline-Kit.zip'
-            $zip = Join-Path $env:GITHUB_WORKSPACE 'public.zip'
-            & curl.exe --silent --fail --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --output $zip $url
-            if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $zip).Length -ne 575055563) { throw 'Incomplete public download.' }
-            if ((Get-FileHash -LiteralPath $zip).Hash -ne '0c1457f375b2793383ffff70f9708fabee79a855e1acaa4341b75ae3c83ec997') { throw 'Wrong reference kit.' }
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            [IO.Compression.ZipFile]::ExtractToDirectory($zip,$env:GITHUB_WORKSPACE)
-            [IO.File]::Delete($zip)
-          }
       - name: Reproduce the exact distribution with verified developer tools
         run: |
           $ErrorActionPreference = 'Stop'
@@ -70,52 +59,119 @@ jobs:
           & python -IB .\source\tools\release.py --verify $zip --cache .\cache
           if ($LASTEXITCODE) { throw 'Rebuild did not match.' }
           Write-Output 'FVS-DIST 1eb3fc56b82fb8af18f4a2103f7ebe8f8f270767601ab999edcc6413b1a9f6f5'
-      - name: Exercise public owner and customer entry points with disposable fixtures
-        env:
-          HOSTED: ${{ runner.environment }}
-          SCENARIO: ${{ matrix.scenario }}
+      - name: Measure the native splash fade and its cleanup under both simulated motion preferences
+        shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          $env:PIP_NO_INDEX='1'
-          $env:PIP_DISABLE_PIP_VERSION_CHECK='1'
-          $env:PROJ_NETWORK='OFF'
-          $zip = (Resolve-Path '.\first\FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip').ProviderPath
-          $old = (Resolve-Path .\FVS-Studio).ProviderPath
-          if ($env:SCENARIO -in @('issuer','373')) {
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $env:GITHUB_WORKSPACE 'New'))
-            $new = (Resolve-Path .\New\FVS-Studio).ProviderPath
-            if ($env:SCENARIO -eq 'issuer') {
-              & .\source\qa\windows\Test-Issuer.ps1 -OldKit $old -NewKit $new
-            } else {
-              & .\source\qa\windows\Upgrade372.ps1 -OldKit $old -NewKit $new
-            }
-          } elseif ($env:SCENARIO -eq 'custom') {
-            if ([IO.Path]::GetPathRoot($env:GITHUB_WORKSPACE) -ine 'D:\' -or $env:SystemDrive -ieq 'D:' -or [IO.DriveInfo]::new('D:\').DriveType -ne [IO.DriveType]::Fixed) { throw 'Need a non-system fixed D disk in the disposable Windows guest.' }
-            Write-Output 'PASS workspace on fixed non-system D disk in a GitHub-hosted Windows VM'
-            . .\source\qa\windows\Run-Hosted.ps1 -Scenario $env:SCENARIO -KitZip $zip -Baseline (Resolve-Path '.\FVS-3.7.1-Offline').ProviderPath -Original373 $old
-            $onDisk = @(Get-OutputSetups)
-            if ($onDisk.Count -ne 1 -or $kit.Length -ne 120 -or $kit -notlike 'D:\*' -or $arguments.CustomParent -notlike 'D:\*' -or !$result.non_latin_path) { throw 'Expected distinct hosted D paths.' }
-            $directSetup = $onDisk[0].FullName
-            Assert-Setup $directSetup
-            Assert-EntryWindow $directSetup 'setup'
-            Write-Output 'PASS direct launch of Setup.exe in the deep D drive Output with a foreign CWD, responsive UI and cancel'
-            Write-Output 'PASS extraction and separate installation on fixed D in the Windows guest'
-          } else {
-            & .\source\qa\windows\Run-Hosted.ps1 -Scenario $env:SCENARIO -KitZip $zip -Baseline (Resolve-Path '.\FVS-3.7.1-Offline').ProviderPath -Original373 $old
-          }
-      - name: Keep synthetic interface images and non-identifying result flags
-        if: always() && runner.environment == 'github-hosted'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: windows-${{ matrix.scenario }}-evidence
-          path: |
-            QA-*/Evidence.json
-            QA-issuer/Views/Issuer-*.png
-            QA-clean/Views/Owner/*.png
-            QA-clean/Views/Wizard/*.png
-            QA-clean/Views/Opening/*.png
-            QA-clean/Views/Account-*/*.png
-            QA-clean/Views/Samples/*-100.png
-          if-no-files-found: warn
-          retention-days: 45
+          $runtime = (Resolve-Path '.\FVS-Studio\Dependencies\runtime_win64.zip').ProviderPath
+          if ((Get-FileHash $runtime).Hash -ne '84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38') { throw 'Runtime digest mismatch.' }
+          $dest = Join-Path $env:GITHUB_WORKSPACE 'MotionQt'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::ExtractToDirectory($runtime, $dest)
+          $env:PATH = "$dest;$dest\Library\bin;$dest\Library\lib\qt6\bin;$env:SystemRoot\System32;$env:SystemRoot"
+          $env:QT_QPA_PLATFORM_PLUGIN_PATH = "$dest\Library\lib\qt6\plugins\platforms"
+          $env:QT_QPA_PLATFORM = 'windows'
+          $env:PROJ_NETWORK = 'OFF'
+          @'
+          from pathlib import Path
+          import os, sys
+          from unittest.mock import patch
+          root = Path(sys.executable).parent
+          libs = [os.add_dll_directory(str(root/p)) for p in ('Library/bin','Library/lib/qt6/bin')]
+          sys.path.insert(0, str(Path('source/app').resolve()))
+          from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
+          import studio_splash as opening
+          import studio_language as display
+          app = W.QApplication([])
+          app.setQuitOnLastWindowClosed(False)
+          assert app.platformName() == 'windows'
+          mark = G.QIcon('source/design/Summit.ico')
+          assert not mark.isNull()
+          app.setWindowIcon(mark)
+          def turn(ms):
+              loop = C.QEventLoop()
+              C.QTimer.singleShot(ms,loop.quit)
+              loop.exec()
+          for lang in ('fa','en'):
+              for still in (True,False):
+                  with patch.object(opening,'reduced_motion',return_value=still):
+                      view = opening.Opening(mark.pixmap(206,206).toImage(),'3.7.4',language=lang)
+                      view.show()
+                      app.processEvents()
+                      old = view.grab().toImage()
+                      assert view.clock.isActive() != still
+                      turn(245)
+                      assert (view.grab().toImage() == old) == still
+                      removed,frames=[],[]
+                      view.destroyed.connect(lambda *_: removed.append(True))
+                      main = W.QMainWindow()
+                      display.reveal(main,view)
+                      assert main.isMaximized() and main.isVisible() and not main.isFullScreen()
+                      assert not view.clock.isActive()
+                      if still:
+                          assert view.transition is None and not view.isVisible()
+                      else:
+                          assert view.transition.duration() == 145 and view.transition.state() == C.QAbstractAnimation.Running
+                          view.transition.valueChanged.connect(lambda opacity:frames.append(float(opacity)))
+                      turn(500)
+                      C.QCoreApplication.sendPostedEvents(None,C.QEvent.DeferredDelete)
+                      assert removed and [w for w in app.topLevelWidgets() if w.isVisible()] == [main]
+                      if not still:
+                          assert any(0. < x < 1. for x in frames) and all(b<=a for a,b in zip(frames,frames[1:]))
+                      main.showNormal()
+                      app.processEvents()
+                      assert not main.isMaximized()
+                      main.close()
+                      main.deleteLater()
+                      print('PASS native windows splash',lang,'reduced' if still else 'animated','fade samples',len(frames),'timer stopped and widget destroyed')
+          assert 'osgeo' not in sys.modules and 'FastViewshed_GUI' not in sys.modules
+          '@ | Set-Content -Encoding UTF8 -Path 'MotionFixture.py'
+          & "$dest\python.exe" -IB .\MotionFixture.py
+          if ($LASTEXITCODE -ne 0) { throw 'Native fade handoff failed.' }
+      - name: Publish only the exact tested archive on a new release tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: davidkordmir-source/AD
+          SOURCE: d01479874f4c8ca808c94995fb994ec50763286a
+          KIT: FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip
+          TAG: v3.7.4
+          DIGEST: 1eb3fc56b82fb8af18f4a2103f7ebe8f8f270767601ab999edcc6413b1a9f6f5
+          RUN: '52916407962'
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$REPO/git/matching-refs/tags/$TAG" --jq length)" = 0
+          test "$(gh api "repos/$REPO/git/ref/heads/source/fast-viewshed-3.7.4" --jq .object.sha)" = "$SOURCE"
+          test "$(gh api "repos/$REPO/git/ref/heads/qa/fast-viewshed-3.7.4" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$REPO/actions/runs/$RUN" --jq '.head_sha+" "+.conclusion')" = "3e20159d3c71fe443b2fd9b280136355b8d2f33e success"
+          test "$(sha256sum "first/$KIT" | cut -d' ' -f1)" = "$DIGEST"
+          cat > notes.md <<'RELEASE_NOTE'
+          **نشان تازه و صفحهٔ آغاز یکپارچه برای ویندوز x64**
+          
+          در «تنظیمات ← حرکت نرم پس از رها کردن ماوس» می‌توانید ادامهٔ نرم حرکت بوم اصلی را خاموش کنید. با کلیک یا چرخ ماوس حرکت متوقف می‌شود.
+          
+          نشان قله در ده اندازه همراه [سورس SVG](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/design/Summit.svg) و [ICO ویندوز](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/design/Summit.ico) ارائه می‌شود. در صفحهٔ آغاز، PNG انتخابی مالک در مرکز خطوط تراز قرار می‌گیرد. حرکت نور تا زمان آماده شدن پنجره ادامه دارد. با تنظیم کاهش حرکت، تصویر ثابت می‌ماند.
+          
+          [تصاویر قبل و بعد با لوگوی نمونه](https://github.com/davidkordmir-source/AD/tree/main/docs/3.7.4) · [روش بازسازی](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/docs/BUILD_FA.md)
+          
+          **کیت آفلاین مالک**
+          
+          ZIP پیوست را کامل در یک پوشهٔ محلی قابل نوشتن باز کنید. فایل `FVS-Studio\Build.exe` را همان‌جا اجرا کنید. Source و Dependencies کنار آن بمانند. به کپی کردن در ریشهٔ درایو C نیاز ندارید.
+          
+          1. برای مشتریان قبلی، در همان حساب ویندوزِ صادرکننده، از «مدیریت هویت و صدور لایسنس» پوشهٔ اصلی `License_OwnerData` را باز کنید. هویت تازه برای مجوزهای قبلی سازگار نیست.
+          2. «استفاده در ساخت نصب‌کننده» را بزنید، PNG صفحهٔ آغاز را انتخاب کنید و خروجی بگیرید. فقط Setup و هش آن را توزیع کنید.
+          3. برای صدور از همان پنجره یا `Build.exe --issuer` درخواست دستگاه، نام، تعداد روز از اولین فعال‌سازی یا نامحدود را وارد کنید. فایل مجوز را خصوصی به همان مشتری بدهید.
+          
+          تنظیمات برنامه شامل فارسی و English، انتخاب قلم همراه با پیش‌نمایش، Vazirmatn و Inter است. نشان تازهٔ ویندوز با انتخاب PNG تغییر نمی‌کند. مسیر نصب تازه را می‌توانید تایپ کنید. به دلیل طول مسیرهای پشتیبان، مقصد نهایی شامل FVSStudio حداکثر ۵۴ نویسه است.
+          
+          آزمون‌ها در ویندوز موقت با هویت و دادهٔ ساختگی اجرا شدند. فعال‌سازی واقعی، امضای Authenticode و رابط دسکتاپ ویندوز ۱۰ یا ۱۱ تأیید نشده‌اند. بسته فاقد کلید و مجوز مشتری است. سورسِ خودکار GitHub به‌تنهایی وابستگی‌های همراه ZIP را ندارد.
+          
+          **Windows x64 offline owner kit**
+          
+          New in 3.7.4 is a single Summit icon, an opening screen with subtle contour motion, centered custom logo and reduced-motion support. The main canvas also supports optional inertial hand scrolling. This build retains the application identity and license requirements. Extract the attached ZIP. Open `FVS-Studio\Build.exe`, choose English, then Identity and license issuer. Existing customers require the original issuer under the original Windows account. A new identity is incompatible with prior licenses. Only ship the generated installer and checksum. Deliver each device license privately.
+          
+          SHA-256 `1eb3fc56b82fb8af18f4a2103f7ebe8f8f270767601ab999edcc6413b1a9f6f5`
+          
+          [سورس نسخه](https://github.com/davidkordmir-source/AD/tree/d01479874f4c8ca808c94995fb994ec50763286a) · [راهنما](https://github.com/davidkordmir-source/AD/blob/d01479874f4c8ca808c94995fb994ec50763286a/docs/LICENSE_FA.md) · [آزمون ویندوز](https://github.com/davidkordmir-source/AD/actions/runs/52916407962)
+          RELEASE_NOTE
+          gh release create "$TAG" "first/$KIT" --repo "$REPO" --target "$SOURCE" --latest --title 'Fast Viewshed Studio Ultra 3.7.4 · Windows x64' --notes-file notes.md

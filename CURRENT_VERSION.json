@@ -1,13 +1,13 @@
 {
   "project": "Fast Viewshed Studio Ultra",
-  "version": "3.7.4",
+  "version": "3.7.5",
   "platform": "Windows x64",
-  "branch": "source/fast-viewshed-3.7.4",
+  "branch": "source/fast-viewshed-3.7.5",
   "status": "offline_owner_kit",
-  "base_commit": "8820f15df5355231181696bde7d5482d67c0d2f9",
-  "base_version": "3.7.3",
+  "base_commit": "d01479874f4c8ca808c94995fb994ec50763286a",
+  "base_version": "3.7.4",
   "required_base_version": null,
-  "offline_build_kit": "FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip",
+  "offline_build_kit": "FastViewshed-Studio-Ultra-3.7.5-Windows-x64.zip",
   "public_installer": false,
   "issuer_software_included": true,
   "preselected_public_key_included": false,
@@ -25,7 +25,7 @@
   "build_guide": "docs/BUILD_FA.md",
   "license_guide": "docs/LICENSE_FA.md",
   "test_report": "docs/TESTS_FA.md",
-  "target_tag": "v3.7.4",
+  "target_tag": "v3.7.5",
   "app_id": "FastViewshed.Studio.Ultra",
   "owner_entry": "FVS-Studio/Build.exe",
   "customer_installer": "FastViewshed-Setup.exe",
@@ -52,7 +52,7 @@
   "font_license": "SIL OFL 1.1",
   "startup_window": "maximized, restorable",
   "language_preference": "local Windows account",
-  "startup_art": "Centered private PNG, animated contour highlights and indeterminate activity, reduced motion and nonblocking handoff",
+  "startup_art": "Translucent rounded window, drop shadow, layer highlights, centered private image, indeterminate progress and nonblocking first-paint fade",
   "vector": "design/Summit.svg",
   "windows_icon": "design/Summit.ico",
   "windows_icon_sha256": "c8c31cc3d76a6d8bb493a86154092a1e3d8c677e0e2ce51521eb822a8387cf94",
@@ -68,13 +68,41 @@
     128,
     256
   ],
-  "source_url": "https://github.com/davidkordmir-source/AD/tree/v3.7.4",
-  "release_url": "https://github.com/davidkordmir-source/AD/releases/tag/v3.7.4",
-  "download": "https://github.com/davidkordmir-source/AD/releases/download/v3.7.4/FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip",
+  "source_url": "https://github.com/davidkordmir-source/AD/tree/v3.7.5",
+  "release_url": "https://github.com/davidkordmir-source/AD/releases/tag/v3.7.5",
+  "download": "https://github.com/davidkordmir-source/AD/releases/download/v3.7.5/FastViewshed-Studio-Ultra-3.7.5-Windows-x64.zip",
   "viewport_motion": {
     "scope": "hand scrolling in the main viewport",
     "setting": "Glide after mouse release",
     "reduced_motion_override": true,
-    "synthetic_canvas_only": true
-  }
+    "synthetic_canvas_only": true,
+    "levels": [
+      "off",
+      "gentle",
+      "balanced",
+      "strong"
+    ],
+    "default": "balanced"
+  },
+  "startup_styles": [
+    "contour",
+    "gradient",
+    "fade"
+  ],
+  "startup_handoff_target_ms": 450,
+  "appearance": {
+    "themes": [
+      "Graphite Dark",
+      "Slate Blue",
+      "Cloud Light",
+      "Warm Sand"
+    ],
+    "named_local_theme_slots": 1,
+    "solid_fallback": true,
+    "dynamic_dock": true,
+    "low_power": true,
+    "cinematic_toggle": "Ctrl+Shift+Space",
+    "restore": "Esc"
+  },
+  "gallery": "https://github.com/davidkordmir-source/AD/tree/main/docs/3.7.5"
 }

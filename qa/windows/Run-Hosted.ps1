@@ -4,7 +4,7 @@ param(
     [ValidateSet('clean','370','371','pair','custom')][string]$Scenario,
     [Parameter(Mandatory=$true)][string]$KitZip,
     [Parameter(Mandatory=$true)][string]$Baseline,
-    [Parameter(Mandatory=$true)][string]$Original373
+    [Parameter(Mandatory=$true)][string]$Original374
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -19,7 +19,7 @@ $art = Join-Path $root 'Art'
 $extract = $root
 if ($Scenario -eq 'custom') {
     $letters = -join ([char[]](0x622,0x632,0x645,0x648,0x646))
-    $deep = 'Downloads\Fast Viewshed Studio Ultra 3.7.4 Windows x64\' + $letters + ' Owner workspace\Offline kit'
+    $deep = 'Downloads\Fast Viewshed Studio Ultra 3.7.5 Windows x64\' + $letters + ' Owner workspace\Offline kit'
     $extract = Join-Path $root $deep
     [void][IO.Directory]::CreateDirectory($extract)
 }
@@ -91,7 +91,7 @@ $wide = Join-Path $art 'wide.png'
 $empty = Join-Path $art 'empty.png'
 $spec = Join-Path $source 'tools\index.py'
 Invoke-Tool @($spec)
-Invoke-Tool @((Join-Path $source 'qa\scope.py'),(Join-Path $Original373 'Source'))
+Invoke-Tool @((Join-Path $source 'qa\scope.py'),(Join-Path $Original374 'Source'))
 # Only a synthetic GitHub-hosted Windows profile. Observe the real EXE without arguments.
 function Assert-EntryWindow([string]$File,[string]$Kind) {
     Assert-Test ((Split-Path $File) -ne $root) 'Use a foreign working directory.'
@@ -128,7 +128,7 @@ if ($Scenario -eq 'custom') {
     Assert-Test ($kit.Length -gt 100 -and $kit.Length -lt 158 -and $kit -match '[\u0600-\u06ff]' -and $kit.Contains(' ')) 'Missing long Unicode fixture.'
     Assert-Test (([IO.Path]::GetPathRoot($kit)).TrimEnd('\') -ne $env:SystemDrive) 'Expected hosted non-system work drive.'
     Assert-EntryWindow $builder 'owner'
-    Write-Output ('PASS freshly extracted 3.7.4 owner GUI on non-system workspace drive, foreign CWD and Persian path of length ' + $kit.Length)
+    Write-Output ('PASS freshly extracted 3.7.5 owner GUI on non-system workspace drive, foreign CWD and Persian path of length ' + $kit.Length)
 }
 $scenarioName = 'old-' + $Scenario
 if ($Scenario -eq 'clean') {

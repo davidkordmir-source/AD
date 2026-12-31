@@ -80,7 +80,7 @@ def background(factor, image):
     out.fill(C.Qt.transparent)
     out.setDevicePixelRatio(factor)
     painter = G.QPainter(out)
-    landscape(painter, image, "3.7.4", icon)
+    landscape(painter, image, "3.7.5", icon)
     frame(painter, 0, True, False)
     painter.end()
     return out
@@ -112,7 +112,7 @@ def startup_modes():
     messages, headers, footers = [], [], []
     for language, direction in (("fa", C.Qt.RightToLeft), ("en", C.Qt.LeftToRight)):
         logo = fixture("wide")
-        widget = Opening(logo, "3.7.4", geometry=(0, 0, WIDTH, HEIGHT), icon=icon, language=language)
+        widget = Opening(logo, "3.7.5", geometry=(0, 0, WIDTH, HEIGHT), icon=icon, language=language)
         widget.show()
         app.processEvents()
         assert widget.still and not widget.clock.isActive()
@@ -121,9 +121,13 @@ def startup_modes():
         messages.append(widget.accessibleName())
         assert messages[-1] == status_text(language)
         shot = widget.grab().toImage().scaled(WIDTH, HEIGHT)
-        assert sum(shot.pixelColor(x, y).green() > 155 for x in range(21, 73) for y in range(19, 71)) > 275
-        headers.append(shot.copy(0, 0, 820, 350))
-        footers.append(shot.copy(190, 376, 440, 42))
+        assert sum(shot.pixelColor(x, y).green() > 155 for x in range(59, 107) for y in range(40, 88)) > 275
+        assert shot.pixelColor(0, 0).alpha() == 0 and shot.pixelColor(819, 455).alpha() == 0
+        assert 0 < shot.pixelColor(410, 429).alpha() < 190
+        assert shot.pixelColor(410, 340).alpha() == 255
+        assert shot.pixelColor(36, 20).alpha() < 140
+        headers.append(shot.copy(0, 0, 820, 335))
+        footers.append(shot.copy(190, 363, 440, 34))
         widget.fail()
         assert widget.accessibleName() == status_text(language, True) != messages[-1]
         assert not widget.clock.isActive()
@@ -131,7 +135,7 @@ def startup_modes():
         assert not widget.isVisible()
         app.processEvents()
     assert headers[0] == headers[1] and footers[0] != footers[1] and messages[0] != messages[1]
-    widget = Opening(G.QImage(), "3.7.4", start=time.monotonic() - 2, still=False, icon=icon)
+    widget = Opening(G.QImage(), "3.7.5", start=time.monotonic() - 2, still=False, icon=icon)
     widget.show()
     app.processEvents()
     assert widget.isVisible() and widget.clock.isActive()
@@ -192,7 +196,7 @@ else:
     with tempfile.TemporaryDirectory(prefix="fvs-splash-") as tmp:
         prefs = Preferences(folder=Path(tmp))
         assert prefs.logo_locked and prefs.embedded_logo == launcher_resource(101)
-        widget = create_splash(prefs, program/"assets/aircraft.png", "3.7.4")
+        widget = create_splash(prefs, program/"assets/aircraft.png", "3.7.5")
         widget.setFixedSize(WIDTH, HEIGHT)
         widget.show()
         app.processEvents()

@@ -11,7 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 api = SimpleNamespace(**runpy.run_path(str(ROOT / "tools/build.py")))
-NAME = "FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip"
+NAME = "FastViewshed-Studio-Ultra-3.7.5-Windows-x64.zip"
 PREFIX = "FVS-Studio/"
 EXTRA = {"README_FA.txt": "docs/OFFLINE_FA.txt"}
 BLOCKED = {"ownerpin.cs", "inputpins.cs", "ownerform.cs", "builder.cs", "public_key.json",

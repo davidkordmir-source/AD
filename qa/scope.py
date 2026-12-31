@@ -1,4 +1,4 @@
-"""Check the presentation boundary against the published 3.7.3 release."""
+"""Check the presentation boundary against the published 3.7.4 release."""
 import ast
 import hashlib
 import json
@@ -6,10 +6,10 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-REFERENCE = '70b2386ca043db73744f8acbba72dde94e623308f093b6ee92c616961ffcb5bf'
-OLD_BASE = b'e3933675717c10eddd5cd44abd060b2b64026cae'
-BASE = b'8820f15df5355231181696bde7d5482d67c0d2f9'
-# Each count is fixed against the reviewed 3.7.3 release bytes. No exclusions
+REFERENCE = '1ce299a25916ce31499da8a3bdec47c4fd8d7a9d2175cc87ce39c2a77d5644ac'
+OLD_BASE = b'8820f15df5355231181696bde7d5482d67c0d2f9'
+BASE = b'd01479874f4c8ca808c94995fb994ec50763286a'
+# Each count is fixed against the reviewed 3.7.4 release bytes. No exclusions
 # for whole functions, sections, whitespace or error handlers.
 VERSIONS = {
     'app/BUILD.json': 2,
@@ -29,21 +29,16 @@ def require(ok, message):
 
 
 # Pin only the four reviewed interface files. Compare every other file in
-# full, plus all unmodified functions in the main window and license dialog.
+# full, plus all unmodified functions in the main window and customization dialog.
 PRESENTATION = {
-    'app/FastViewshed_GUI.py': {
-        'FastWindow.build_ui', 'fast_main', '_BoundaryMapBase.__init__',
-        'OfflineBoundaryMap.mousePressEvent', 'OfflineBoundaryMap.mouseReleaseEvent',
-        'OfflineBoundaryMap.mouseMoveEvent', 'OfflineBoundaryMap.animate_zoom',
-        'OfflineBoundaryMap.moving', 'OfflineBoundaryMap._stop_zoom', 'OfflineBoundaryMap._complete_pan',
-    },
-    'app/license_dialog.py': {'ActivationDialog.__init__'},
+    'app/FastViewshed_GUI.py': {'FastWindow.build_ui', 'FastWindow.slide_drawer', 'fast_main'},
+    'app/desktop_customization.py': {'PersonalizationDialog.__init__'},
 }
 REVIEWED = {
-    'app/FastViewshed_GUI.py': '5286fa446023048a06e0a020ef8f4f76b534b4ef63fabaf2e873cd7e877a77c3',
-    'app/license_dialog.py': '9df7a9a22a8b24822415ca548028ea8faf753cdbb13b8a59d873224f67ec1186',
-    'app/studio_language.py': '22f2f6e98b29f4bc1df4a9a5abbd8daa1bb287b8bc82d6d25aa0b32de836fe5b',
-    'app/studio_splash.py': 'd9cc27d7fc521f44dc584a9b4702a75fb272b1324e5d52785f756beb5ba5bf65',
+    'app/FastViewshed_GUI.py': '9fb3b5342c52da0abb21e5b1521796925062e81b22f1eb8c8856c6b1d92818fd',
+    'app/desktop_customization.py': 'f870c4e7aba5ca852898f7e73892dd8de8304a5b4ce2ea9e64dd42d8e33df5f2',
+    'app/studio_language.py': '0644f9845821fd00617b76049da1fbb703b253067c732557da164a618a13f359',
+    'app/studio_splash.py': '7c66b844891547b70816651221bade9124cce06cc690c8dfaa83ce007c00e26c',
 }
 
 
@@ -73,7 +68,7 @@ def stable_functions(data, allowed):
 
 def check(previous):
     raw = (previous / 'MANIFEST.json').read_bytes()
-    require(hashlib.sha256(raw).hexdigest() == REFERENCE, 'Expected public 3.7.3 baseline')
+    require(hashlib.sha256(raw).hexdigest() == REFERENCE, 'Expected public 3.7.4 baseline')
     index = json.loads(raw)['files']
     expected = {name for name in index if name.startswith('app/')}
     actual = {p.relative_to(ROOT).as_posix() for p in (ROOT / 'app').rglob('*') if p.is_file()}
@@ -85,15 +80,15 @@ def check(previous):
         old = (previous / name).read_bytes()
         require(hashlib.sha256(old).hexdigest() == index[name]['sha256'], 'Reference mismatch: ' + name)
         if name in VERSIONS:
-            require(old.count(b'3.7.3') == VERSIONS[name], 'Unexpected version metadata: ' + name)
-            old = old.replace(b'3.7.3', b'3.7.4')
+            require(old.count(b'3.7.4') == VERSIONS[name], 'Unexpected version metadata: ' + name)
+            old = old.replace(b'3.7.4', b'3.7.5')
         if name in {'app/BUILD.json', 'app/RUNTIME_MANIFEST.json'}:
             require(old.count(OLD_BASE) == 1, 'Expected one application base revision')
             old = old.replace(OLD_BASE, BASE)
         new = (ROOT / name).read_bytes()
         if name == 'dependencies/windows-x64.json':
             items = json.loads(old)
-            items['source'] = {'asset_id': 976183872, 'bytes': 577444502, 'prefix': 'FVS-Studio/Dependencies/', 'release_tag': 'v3.7.3', 'sha256': '29cdb0a64ae4322dbfd233262e94903d32d243cc6d3959754d57146a40838628', 'url': 'https://github.com/davidkordmir-source/AD/releases/download/v3.7.3/FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip'}
+            items['source'] = {'asset_id': 976462779, 'bytes': 578406037, 'prefix': 'FVS-Studio/Dependencies/', 'release_tag': 'v3.7.4', 'sha256': '1eb3fc56b82fb8af18f4a2103f7ebe8f8f270767601ab999edcc6413b1a9f6f5', 'url': 'https://github.com/davidkordmir-source/AD/releases/download/v3.7.4/FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip'}
             require(json.loads(new) == items, 'The public redistribution inventory changed')
         elif name in PRESENTATION:
             prior = stable_functions(old, PRESENTATION[name])

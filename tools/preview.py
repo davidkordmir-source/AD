@@ -21,8 +21,8 @@ if __name__ == '__main__':
             raise ValueError('Cannot open bundled typeface')
     art = runpy.run_path(str(ROOT / 'tools' / 'topography.py'))
     icon = G.QImage.fromData(art['png'](256,256,art['pixels'](256)))
-    scene = G.QImage(WIDTH, HEIGHT, G.QImage.Format_RGB32)
-    scene.fill(C.Qt.black)
+    scene = G.QImage(WIDTH, HEIGHT, G.QImage.Format_ARGB32_Premultiplied)
+    scene.fill(C.Qt.transparent)
     painter = G.QPainter(scene)
     try:
         landscape(painter, G.QImage(), (ROOT/'app'/'VERSION.txt').read_text().strip(), icon)

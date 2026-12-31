@@ -1,5 +1,5 @@
 {
-  "application_base": "8820f15df5355231181696bde7d5482d67c0d2f9",
+  "application_base": "d01479874f4c8ca808c94995fb994ec50763286a",
   "compressed_bytes": 562027167,
   "dependencies": [
     {
@@ -777,5 +777,5 @@
   "sha256": "84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38",
   "source_revision": "0dd4d441d8133b43f7568f5e26cad9023bb33930",
   "uncompressed_bytes": 1715497927,
-  "version": "3.7.4"
+  "version": "3.7.5"
 }

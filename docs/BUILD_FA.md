@@ -1,4 +1,4 @@
-# نصب و ساخت آفلاین ۳٫۷٫۴
+# نصب و ساخت آفلاین ۳٫۷٫۵
 
 ## انتخاب ورودی درست
 
@@ -34,7 +34,7 @@
 
 ## نصب، ترمیم و بازگردانی
 
-- نسخه‌های ۳٫۷٫۲ و ۳٫۷٫۳ با همان صادرکننده در مسیر ثبت‌شده به‌روز می‌شوند. برای ارتقای دوباره پس از بازگردانی به نسخهٔ قبل از نصب‌کنندهٔ ۳٫۷٫۴ استفاده کنید. پوشهٔ صدور از برنامهٔ نصب‌شده جداست.
+- نسخه‌های ۳٫۷٫۲، ۳٫۷٫۳ و ۳٫۷٫۴ با همان صادرکننده در مسیر ثبت‌شده به‌روز می‌شوند. برای ارتقای دوباره پس از بازگردانی به نسخهٔ قبل از نصب‌کنندهٔ ۳٫۷٫۵ استفاده کنید. پوشهٔ صدور از برنامهٔ نصب‌شده جداست.
 
 - با `Get-FileHash .\FastViewshed-Setup.exe -Algorithm SHA256` هش را کنترل و نصب‌کننده را از منبع معتبر اجرا کنید. SHA-256 صرفاً برابری فایل‌ها را نشان می‌دهد. این بسته ادعای امضای Authenticode ندارد.
 - نصب پیش‌فرض در `%LOCALAPPDATA%\Programs\FVSStudio\App` انجام می‌شود. اگر مسیر طولانی باشد محل کوتاه‌تر `%LOCALAPPDATA%\FVSStudio\App` پیشنهاد می‌شود. از «انتخاب پوشه» یا F4 می‌توان یک مسیر محلی کوتاه انتخاب کرد. نام آخرین پوشه همیشه FVSStudio است و طول ریشهٔ نهایی حداکثر ۵۴ نویسه است.
@@ -54,7 +54,7 @@ python -I -B tools/build.py check
 python -I -B qa/check.py
 python -I -B tools/builder.py --cache C:\FvsCache --download
 python -I -B tools/release.py --cache C:\FvsCache --dependencies C:\FVS-Studio\Dependencies --out C:\FvsDist
-python -I -B tools/release.py --cache C:\FvsCache --verify C:\FvsDist\FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip
+python -I -B tools/release.py --cache C:\FvsCache --verify C:\FvsDist\FastViewshed-Studio-Ultra-3.7.5-Windows-x64.zip
 ```
 
 `tools/index.py --write` فقط برای نگهدارنده پس از بازبینی تغییرات مجاز است. این دستور فهرست صریح فایل‌ها را می‌خواند و هش فایل‌های راه‌اندازی و MANIFEST.json را بازسازی می‌کند. نسخهٔ توزیعی با هش همین فهرست کامپایل می‌شود. با تعویض فایل‌های Source کیت قبلی به‌روزرسانی نمی‌شود.

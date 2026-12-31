@@ -33,7 +33,7 @@ import studio_profile
 
 app = W.QApplication([])
 app.setApplicationName('Fast Viewshed Studio Ultra')
-app.setApplicationVersion('3.7.4')
+app.setApplicationVersion('3.7.5')
 app.setFont(G.QFont('Segoe UI', 10))
 app.setQuitOnLastWindowClosed(False)
 if os.name == 'nt' and not native:
@@ -193,7 +193,7 @@ def preview(widget, name):
 def fixture_window(prefs):
     if args.program:
         import FastViewshed_GUI as gui
-        assert gui.APP_VERSION == '3.7.4' and gui.APP_ID == 'FastViewshed.Studio.Ultra'
+        assert gui.APP_VERSION == '3.7.5' and gui.APP_ID == 'FastViewshed.Studio.Ultra'
         # The workspace here has no map or project data. The installed
         # application mark is the sole asset needed by these UI assertions.
         assets = gui.application_asset
@@ -288,6 +288,57 @@ def display_profile(root):
     print('PASS bundled fonts, display defaults, invalid input, write denial and UTF-8 reload')
 
 
+def cinematic(window, language):
+    """Only the empty synthetic workspace. Confirm reversible chrome and shortcut ownership."""
+    import studio_language as display
+    dock = window.studio_dock
+    assert len(window.findChildren(W.QFrame, 'studioDock')) == 1
+    assert dock.isVisible() and dock.layoutDirection() == display.direction()
+    assert window.dock_action.isChecked() and dock.toggle.accessibleName()
+    assert window.cinema_action.shortcut() == G.QKeySequence('Ctrl+Shift+Space')
+    assert not window.isFullScreen() and not dock.cinema
+    chrome = (window.header, window.form_panel, window.status_line, window.inspector_toggle,
+              window.options_panel, window.studio_queue, window.preview_note, window.tools_toggle.parentWidget())
+    def state():
+        return (window.windowState(), [w.isHidden() for w in chrome],
+                [x.isChecked() for x in (window.display_tools, window.queue_toggle,
+                                         window.inspector_toggle, window.tools_toggle)],
+                window.tabs.currentIndex(), window.preview_stack.currentIndex(),
+                window.escape_key.isEnabled(), window.fullscreen_key.isEnabled())
+    before = state()
+    preview(dock, 'Dock-' + language)
+    dock.toggle.click()
+    preview(window, 'Workspace-Cinematic-' + language)
+    assert dock.cinema and dock.escape.isEnabled() and not window.isFullScreen()
+    assert all(item.isHidden() for item in chrome) and dock.toggle.isVisible()
+    assert window.centralWidget().rect().contains(dock.geometry())
+    assert not window.fullscreen_key.isEnabled() and not window.escape_key.isEnabled()
+    assert dock.layoutDirection() == display.direction()
+    with patch.object(W.QMessageBox, 'information') as show:
+        dock.help.click()
+        assert 'Ctrl+Shift+Space' in show.call_args.args[2] and 'Esc' in show.call_args.args[2]
+    if language == 'English':
+        assert dock.settings.accessibleName() == 'Settings'
+        dock.settings.click()
+        app.processEvents()
+        assert window.display_settings.menu().isVisible()
+        window.display_settings.menu().hide()
+        window.dock_action.trigger()
+        assert display._read('dock') == 'off' and dock.toggle.isVisible() and dock.help.isHidden()
+        # Send the Qt shortcut event directly. Hosted runners may lack keyboard focus.
+        app.sendEvent(dock.escape, G.QShortcutEvent(dock.escape.key(), dock.escape.id()))
+        assert dock.isHidden()
+        window.dock_action.trigger()
+        assert display._read('dock') == 'on'
+    else:
+        assert dock.settings.accessibleName() == 'تنظیمات'
+        dock.toggle.click()
+    app.processEvents()
+    assert not dock.cinema and dock.isVisible() and not dock.escape.isEnabled()
+    assert state() == before, 'Cinematic view failed to restore the original workspace'
+    print('PASS floating dock, cinematic mode, full chrome restore, OS state unchanged', language)
+
+
 def workspace_display(window, prefs):
     """Drive only the empty workspace and its public display controls."""
     import studio_language as display
@@ -300,15 +351,26 @@ def workspace_display(window, prefs):
     menu = window.display_settings.menu()
     assert set(window.language_actions.values()).issubset(menu.actions()) and window.font_action in menu.actions()
     assert window.language_actions['fa'].isChecked()
-    glide = menu.findChild(G.QAction, 'glidePreference')
-    assert glide and glide.isChecked() and glide.text() == 'حرکت نرم پس از رها کردن ماوس'
-    glide.trigger()
+    glide = menu.findChild(W.QMenu, 'glidePreference')
+    assert glide and glide.title() == 'حرکت نرم پس از رها کردن ماوس'
+    options = {a.data(): a for a in glide.actions()}
+    assert list(options) == ['off', 'gentle', 'balanced', 'strong']
+    assert [a.text() for a in glide.actions()] == ['خاموش', 'ملایم', 'متعادل', 'قوی']
+    assert all(a.isEnabled() for a in glide.actions()) and options['balanced'].isChecked()
+    options['off'].trigger()
     assert not window.map_view.glide.enabled and display._read('glide') == 'off'
     window.language_actions['en'].trigger()
-    assert glide.text() == 'Glide after mouse release' and not glide.isChecked()
-    glide.trigger()
-    assert window.map_view.glide.enabled and display._read('glide') == 'on'
-    print('PASS persistent Persian/English motion toggle')
+    assert glide.title() == 'Glide after mouse release' and options['off'].isChecked()
+    assert [a.text() for a in glide.actions()] == ['Off', 'Gentle', 'Balanced', 'Strong']
+    for key in ('strong', 'gentle', 'balanced'):
+        options[key].trigger()
+        assert window.map_view.glide.level == display._read('glide') == key
+        assert [a for a in glide.actions() if a.isChecked()] == [options[key]]
+    with patch.object(display, '_write', return_value=False), patch.object(display, '_warning') as warning:
+        options['off'].trigger()
+        warning.assert_called_once()
+        assert options['balanced'].isChecked() and window.map_view.glide.level == 'balanced'
+    print('PASS persistent Persian/English motion levels and save failure recovery')
     preview(window, 'Workspace-English')
     verify_product_mark(window, 32)
     assert display.english() and display._load() == ('en', '')
@@ -334,6 +396,7 @@ def workspace_display(window, prefs):
     window.queue_toggle.click()
     app.processEvents()
     assert window.options_panel.isVisible() and window.studio_queue.isVisible()
+    cinematic(window, 'English')
     window.display_tools.click()
     window.queue_toggle.click()
     editor = PersonalizationDialog(prefs, window)
@@ -387,6 +450,7 @@ def workspace_display(window, prefs):
     window.inspector_toggle.click()
     preview(window, 'Workspace-Drawer-Persian')
     assert window.form_panel.isVisible()
+    cinematic(window, 'Persian')
     window.inspector_toggle.click()
     assert prefs.path.read_bytes() == original and json.dumps(prefs.data, sort_keys=True) == before
     assert window.thread is None and window.map_thread is None and not window.workflow.active

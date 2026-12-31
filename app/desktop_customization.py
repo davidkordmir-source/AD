@@ -405,7 +405,7 @@ class PersonalizationDialog(QtWidgets.QDialog):
         form.setVerticalSpacing(8)
         form.setHorizontalSpacing(20)
         header = QtWidgets.QLabel('ظاهر محیط کار')
-        header.setStyleSheet('font-size:17px; font-weight:600; color:#83e0cf;')
+        header.setObjectName('appearanceTitle')
         panel.insertWidget(0, header)
         ui = preferences.ui
         self.title = QtWidgets.QLineEdit(ui['title'])
@@ -516,4 +516,4 @@ class PersonalizationDialog(QtWidgets.QDialog):
 def create_splash(preferences, default_logo=None):
     """Compatibility entry point. Use the same opening as the installed program."""
     from studio_splash import create_splash as opening
-    return opening(preferences, default_logo, QtWidgets.QApplication.applicationVersion() or '3.7.4')
+    return opening(preferences, default_logo, QtWidgets.QApplication.applicationVersion() or '3.7.5')

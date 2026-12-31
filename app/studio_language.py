@@ -1,9 +1,11 @@
 """Studio display preferences. No project, layer, account or license data is stored here."""
+import json
 import os
 from pathlib import Path
 import re
 import stat
 import tempfile
+from string import Template
 
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
@@ -29,7 +31,7 @@ def tr(fa, en):
 
 def _location(name):
     base = Path(os.environ.get('LOCALAPPDATA', ''))
-    if name not in ('font', 'language', 'glide') or not base.is_absolute() or str(base).startswith('\\\\'):
+    if name not in ('font', 'language', 'glide', 'dock', 'theme', 'glass', 'power', 'startup') or not base.is_absolute() or str(base).startswith('\\\\'):
         raise OSError('A local display profile is required')
     product = base / 'FastViewshedStudio'
     folder = product / 'Display'
@@ -141,12 +143,19 @@ def _load():
 
 def initialize():
     """Initialize only after QApplication exists. Importing this module is side-effect free."""
-    global _language, _preference, _controller
+    global _language, _preference, _controller, _theme_code, _glass_preference, _glass_capable
     app = W.QApplication.instance()
     if app is None or _controller is not None:
         return
     _register_fonts()
     _language, _preference = _load()
+    global _low_power
+    _low_power = _read('power') == 'on'
+    _theme_code, spec = _load_theme()
+    _set_custom(spec)
+    _glass_preference = _read('glass') != 'off'
+    _glass_capable = _glass_supported()
+    app.applicationStateChanged.connect(lambda _: _refresh_glass())
     _controller = _DisplayEvents(app)
     app.installEventFilter(_controller)
     _sync()
@@ -197,98 +206,466 @@ def reveal(window, splash):
     window.activateWindow()
 
 
-# These rules affect controls, never the map renderer, saved palettes or project data.
-_DARK = """
-QMainWindow, QDialog, QWidget#studioRoot, QTabWidget::pane, QScrollArea,
-QWidget#appearanceFields {background:#171c23; color:#f3f6fa; border:0;}
-QWidget {color:#f3f6fa; selection-background-color:#08796e; selection-color:white;}
-QFrame#workspaceHeader, QFrame#workspaceFooter, QFrame#workspaceOptions {
-    background:#222a34; border:0; color:#f3f6fa;}
-QFrame#workspaceHeader {border-bottom:1px solid #3d4957;}
-QFrame#workspaceFooter {border-top:1px solid #3d4957;}
-QLabel#workspaceStatus, QLabel#workspaceTerrainQuality, QLabel#studioMuted {background:transparent;color:#b7c6d6;}
-QLabel#title {font-size:19px; padding:1px 4px; font-weight:700; color:#f3f6fa;}
+# Studio chrome only. The scene, layer palette, profile and legend swatches are independent.
+_THEME_NAMES = {
+    'graphite': ('گرافیت تیره', 'Graphite Dark'),
+    'slate': ('آبی سنگی', 'Slate Blue'),
+    'cloud': ('ابری روشن', 'Cloud Light'),
+    'sand': ('ماسهٔ گرم', 'Warm Sand'),
+}
+_PALETTES = {
+    'graphite': dict(base='#171c23', panel='#222a34', field='#191f27', control='#2c3643',
+                     hover='#374656', border='#4d5c6d', track='#73859a', ink='#f3f6fa',
+                     muted='#bdcbda', tint='#154c48', accent='#86f1db', focus='#62d9bd',
+                     solid='#08756a', pressed='#065c55'),
+    'slate': dict(base='#101b30', panel='#1b2d47', field='#13223b', control='#263d5c',
+                  hover='#304b70', border='#48658a', track='#7695be', ink='#f4f7ff',
+                  muted='#becee7', tint='#234972', accent='#bce2ff', focus='#86c6ff',
+                  solid='#245f9d', pressed='#16477b'),
+    'cloud': dict(base='#eef2f8', panel='#ffffff', field='#f7f9fd', control='#eef3fb',
+                  hover='#e1eaf8', border='#b9c8dd', track='#7386a2', ink='#162843',
+                  muted='#405371', tint='#d8e8ff', accent='#114d95', focus='#2267b8',
+                  solid='#1c5fb0', pressed='#154785'),
+    'sand': dict(base='#f3eee5', panel='#fffcf4', field='#fbf7ee', control='#f5eddf',
+                 hover='#eee1cc', border='#c9b9a0', track='#907d68', ink='#372e28',
+                 muted='#604f44', tint='#f3dfbe', accent='#783e16', focus='#945020',
+                 solid='#874816', pressed='#683410'),
+}
+_theme_code = 'graphite'
+_glass_preference = True
+_glass_capable = False
+
+
+_custom = None
+
+
+def _checked_theme(value):
+    """Validate colors and bounded UI fields before generating any style rules."""
+    if not isinstance(value, dict) or set(value) != {'name', 'surface', 'accent', 'gradient', 'transparency'}:
+        return None
+    if not isinstance(value['name'], str) or not re.fullmatch(r'[\w .\-\u200c]{1,32}', value['name'].strip()):
+        return None
+    for key in ('surface', 'accent'):
+        if not isinstance(value[key], str) or not re.fullmatch(r'#[a-fA-F0-9]{6}', value[key]):
+            return None
+    for key, maximum in (('gradient', 100), ('transparency', 16)):
+        if type(value[key]) is not int or not 0 <= value[key] <= maximum:
+            return None
+    return dict(value, name=value['name'].strip())
+
+
+def _load_theme():
+    raw = _read('theme')
+    if raw in _THEME_NAMES:
+        return raw, None
+    try:
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            spec = _checked_theme(data.get('custom'))
+            key = data.get('selected')
+            if spec and isinstance(key, str) and (key == 'custom' or key in _THEME_NAMES):
+                return key, spec
+    except (ValueError, RecursionError):
+        pass
+    return 'graphite', None
+
+
+def _mix(a, b, t):
+    x = G.QColor(a).getRgb()
+    y = G.QColor(b).getRgb()
+    return G.QColor(*(round(u * (1 - t) + v * t) for u, v in zip(x, y))).name()
+
+
+def _luma(color):
+    def linear(v):
+        return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+    rgb = G.QColor(color).getRgbF()[:3]
+    return sum(linear(v) * w for v, w in zip(rgb, (.2126, .7152, .0722)))
+
+
+def _ratio(a, b):
+    low, high = sorted((_luma(a), _luma(b)))
+    return (high + .05) / (low + .05)
+
+
+def _safe_color(value, target, against, minimum):
+    # Preserve the hue as far as the contrast threshold allows.
+    for step in range(21):
+        color = _mix(value, target, step / 20)
+        if _ratio(color, against) >= minimum:
+            return color
+    return target
+
+
+def _palette(spec):
+    surface, raw = spec['surface'], spec['accent']
+    light = _luma(surface) > .18
+    paper, ink = ('#ffffff', '#101820') if light else ('#000000', '#f8fbff')
+    panel = _safe_color(surface, paper, ink, 11)
+    solid = _safe_color(raw, '#000000', '#ffffff', 4.6)
+    tint = _mix(panel, raw, .14)
+    control = _mix(panel, ink, .05)
+    return dict(panel=panel, base=control, ink=ink, field=_mix(panel, paper, .34),
+                control=control, hover=_mix(panel, ink, .1), tint=tint,
+                muted=_mix(panel, ink, .84), border=_mix(panel, ink, .28),
+                track=_mix(panel, ink, .62), focus=_safe_color(raw, ink, panel, 3.5),
+                accent=_safe_color(raw, ink, tint, 5), solid=solid,
+                pressed=_mix(solid, '#000000', .18))
+
+
+def _set_custom(spec):
+    global _custom
+    _custom = spec
+    if spec:
+        _PALETTES['custom'] = _palette(spec)
+    else:
+        _PALETTES.pop('custom', None)
+
+
+def _tinted_edge():
+    p = _PALETTES['custom']
+    return _mix(p['panel'], _custom['accent'], .0014 * _custom['gradient'])
+
+
+def _skin(template):
+    return Template(template).substitute(_PALETTES[_theme_code])
+
+
+_CONTROLS = """
+QFrame#studioDock {background:$panel;border:1px solid $border;border-radius:15px;}
+QFrame#studioDock QToolButton {background:transparent;border:1px solid transparent;
+    border-radius:10px;padding:0;color:$ink;}
+QFrame#studioDock QToolButton:hover {background:$hover;}
+QFrame#studioDock QToolButton:focus {background:$tint;border-color:$focus;}
+QFrame#studioDock QToolButton:pressed {background:$tint;}
+QFrame#studioDock QToolButton[restoring="true"] {background:$tint;color:$accent;}
+QFrame#studioDock QToolButton[restoring="true"]:hover {background:$hover;}
+QMainWindow, QDialog, QWidget#studioRoot, QTabWidget::pane, QTabWidget#studioTabs::pane,
+QScrollArea, QScrollArea>QWidget>QWidget, QWidget#appearanceFields {
+    background:$base; color:$ink; border:0;}
+QWidget, QDialog QLabel {color:$ink; selection-background-color:$solid; selection-color:white;}
+QFrame#workspaceHeader, QFrame#workspaceFooter, QFrame#workspaceOptions,
+QFrame#workspaceMapBar {background:$panel; border:0; color:$ink;}
+QFrame#workspaceHeader {border-bottom:1px solid $border;}
+QFrame#workspaceFooter {border-top:1px solid $border;}
+QLabel#studioMuted {background:transparent;color:$muted;}
+QLabel#workspaceStatus, QLabel#workspaceTerrainQuality, QLabel#mapAttribution, QLabel#workspacePreviewNote {background:$panel;color:$muted;border-color:$border;}
+QLabel#studioMetric, QLabel#workspaceMapTitle {color:$ink;}
+QLabel#title {font-size:19px; padding:1px 4px; font-weight:700; color:$ink;}
+QLabel#appearanceTitle {font-size:17px;font-weight:600;color:$accent;}
+QLabel#startupPreviewArea {background:$base;border:1px solid $border;border-radius:8px;}
+QLabel#studioLegend {background:#222a34;color:#f3f6fa;border:1px solid #455061;border-radius:7px;padding:6px;}
 QFrame#workspaceHeader QPushButton, QFrame#workspaceHeader QToolButton {
-    color:#f3f6fa; background:#2b3541; border:1px solid #424e5b; border-radius:7px;
+    color:$ink; background:$control; border:1px solid $border; border-radius:7px;
     padding:7px 10px; font-size:13px; font-weight:500;}
-QFrame#workspaceHeader QPushButton#workspaceNav {background:transparent; color:#c6d1df;
+QFrame#workspaceHeader QPushButton#workspaceNav {background:transparent; color:$muted;
     border:1px solid transparent; padding:7px; font-size:13px; font-weight:600;}
 QFrame#workspaceHeader QPushButton#workspaceNav:checked,
-QFrame#workspaceHeader QToolButton:checked {background:#153f3c;border:1px solid #368878;color:#87ecd6;}
-QFrame#workspaceHeader QPushButton#licenseMenu {background:#1b3939; border-color:#34635d; color:#a4f2de;}
+QFrame#workspaceHeader QToolButton:checked,
+QFrame#workspaceHeader QPushButton#licenseMenu {background:$tint;border:1px solid $focus;color:$accent;}
 QFrame#workspaceHeader QPushButton:hover, QFrame#workspaceHeader QToolButton:hover,
 QFrame#workspaceHeader QPushButton:focus, QFrame#workspaceHeader QToolButton:focus {
-    background:#36434f; border-color:#64e0c3; color:white;}
-QFrame#workspaceHeader QLabel#licenseBadge {font-size:12px;color:#80e5ca;}
-QFrame#workspaceMapTools {background:#222a34; border:1px solid #455061; border-radius:12px;}
+    background:$hover; border-color:$focus; color:$ink;}
+QFrame#workspaceHeader QLabel#licenseBadge {font-size:12px;color:$accent;}
+QFrame#workspaceMapTools {background:$panel; border:1px solid $border; border-radius:12px;}
 QFrame#workspaceMapTools QToolButton {background:transparent; border:1px solid transparent;
-    border-radius:7px; color:#ecf2f7; padding:0; font-size:18px;}
-QFrame#workspaceMapTools QToolButton:checked {background:#17554d; color:#a9f5e4;}
+    border-radius:7px; color:$ink; padding:0; font-size:18px;}
+QFrame#workspaceMapTools QToolButton:checked {background:$tint; color:$accent;}
 QFrame#workspaceMapTools QToolButton:hover, QFrame#workspaceMapTools QToolButton:focus {
-    background:#34424d; border-color:#64e0c3;}
-QFrame#workspaceMapTools QToolButton#toolsToggle:checked {
-    background:#2d3845; color:#b7c6d6;}
-QFrame#workspaceMapTools QToolButton#toolsToggle:hover {background:#33444e; color:white;}
+    background:$hover; border-color:$focus;}
+QFrame#workspaceMapTools QToolButton#toolsToggle:checked {background:$control; color:$muted;}
+QFrame#workspaceMapTools QToolButton#toolsToggle:hover {background:$hover; color:$ink;}
 QPushButton#drawerToggle {background:#222a34;border:1px solid #637284;border-radius:10px;padding:0;}
 QPushButton#drawerToggle:checked, QPushButton#drawerToggle:hover {background:#12544e;border-color:#64e0c3;}
 QFrame#workspaceOptions {padding:3px;}
-QFrame#workspaceOptions QToolButton {background:#313c47; color:#f3f6fa; border:1px solid #536274;
+QFrame#workspaceOptions QToolButton {background:$control; color:$ink; border:1px solid $border;
     padding:5px 8px; border-radius:6px;}
-QFrame#workspaceOptions QToolButton:checked {background:#14544d; color:#c8fff3;}
-QProgressBar#taskProgress {background:#303946;border:0;}
-QProgressBar#taskProgress::chunk {background:#64e0c3;}
-QWidget#studioQueue, QWidget#studioSummary {background:#222a34;border:1px solid #3e4b5b;border-radius:9px;}
-QPushButton {background:#2c3643;color:#f3f6fa;border:1px solid #475566;padding:7px 11px;border-radius:7px;}
-QPushButton:hover, QPushButton:focus {background:#3a4856;border-color:#64e0c3;}
-QPushButton:disabled {background:#252d37;color:#93a3b5;border-color:#3d4650;}
-QPushButton#apply, QPushButton#run {background:#08796e;color:white;border:1px solid #239e90;font-weight:600;}
-QPushButton#apply:hover, QPushButton#run:hover {background:#086c64;border-color:#8fe8da;}
-QPushButton#apply:focus, QPushButton#run:focus {border:2px solid #83f0d8;}
+QFrame#workspaceOptions QToolButton:checked {background:$tint; color:$accent;}
+QProgressBar#taskProgress {background:$border;border:0;}
+QProgressBar#taskProgress::chunk {background:$focus;}
+QWidget#studioQueue, QWidget#studioSummary {background:$panel;border:1px solid $border;border-radius:9px;}
+QPushButton, QToolButton {background:$control;color:$ink;border:1px solid $border;padding:7px 11px;border-radius:7px;}
+QPushButton:hover, QPushButton:focus, QToolButton:hover, QToolButton:focus {background:$hover;border-color:$focus;}
+QPushButton:pressed, QToolButton:pressed, QToolButton:checked {background:$tint;color:$accent;}
+QPushButton:disabled, QToolButton:disabled {background:$control;color:$muted;border-color:$border;}
+QPushButton#apply, QDialog QPushButton#apply, QPushButton#run {background:$solid;color:white;border:1px solid $solid;font-weight:600;}
+QPushButton#apply:hover, QDialog QPushButton#apply:hover, QPushButton#run:hover {background:$pressed;border-color:$focus;}
+QPushButton#apply:focus, QDialog QPushButton:focus, QPushButton#run:focus {border:2px solid $focus;}
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QListWidget {
-    background:#191f27;color:#f3f6fa;border:1px solid #475566;border-radius:6px;padding:6px 9px;}
-QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {border-color:#64e0c3;}
-QMenu, QComboBox QAbstractItemView {background:#222a34;color:#f3f6fa;
-    border:1px solid #506073; padding:5px; selection-background-color:#18544a; selection-color:white;}
+    background:$field;color:$ink;border:1px solid $border;border-radius:6px;padding:6px 9px;
+    selection-background-color:$solid;selection-color:white;alternate-background-color:$base;}
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {border-color:$focus;}
+QMenu, QComboBox QAbstractItemView {background:$panel;color:$ink;
+    border:1px solid $border; padding:5px; selection-background-color:$solid; selection-color:white;}
 QMenu::item {padding:8px 19px;border-radius:5px;}
-QMenu::item:selected {background:#14544d; color:white;}
-QMenu::item:disabled {color:#95a5b7;}
-QMenu::separator {height:1px;background:#404f61;margin:4px 9px;}
-QToolTip {background:#283543;color:#f3f6fa;border:1px solid #607282;padding:6px;}
-QScrollBar:vertical {width:11px;background:#222a34;}
-QScrollBar::handle:vertical {background:#55667a;border-radius:4px;min-height:22px;}
-QScrollBar::handle:vertical:hover {background:#64e0c3;}
+QMenu::item:selected, QTabBar::tab:selected {background:$solid; color:white;}
+QMenu::item:disabled {color:$muted;}
+QMenu::separator {height:1px;background:$border;margin:4px 9px;}
+QToolTip {background:$panel;color:$ink;border:1px solid $border;padding:6px;}
+QScrollBar:vertical {width:11px;background:$panel;}
+QScrollBar::handle:vertical {background:$track;border-radius:4px;min-height:22px;}
+QScrollBar::handle:vertical:hover {background:$focus;}
+QTabBar::tab, QGroupBox {background:$control;color:$ink;border-color:$border;}
+QGroupBox::title {color:$accent;}
+QSplitter::handle {background:$border;}
+QDialog#themeSettings QTabBar::tab {padding:7px 16px;margin:0 2px 5px;border-radius:6px;
+    color:$muted;background:$control;border:1px solid $border;}
+QDialog#themeSettings QTabBar::tab:selected {color:$accent;background:$tint;border-color:$focus;}
+QDialog#themeSettings QTabBar::tab:hover {color:$ink;border-color:$focus;}
+QDialog#themeSettings QTabWidget::pane {background:transparent;border:0;}
+QDialog#themeSettings QSlider::groove:horizontal {height:5px;border-radius:2px;background:$border;}
+QDialog#themeSettings QSlider::sub-page:horizontal {background:$focus;border-radius:2px;}
+QDialog#themeSettings QSlider::handle:horizontal {background:$accent;width:14px;margin:-5px 0;border-radius:7px;}
+QDialog#themeSettings QSlider::handle:horizontal:focus {border:2px solid $focus;}
+QToolButton#themeTile {background:$panel; border:2px solid $border; color:$ink; padding:8px; border-radius:11px;}
+QToolButton#themeTile:hover, QToolButton#themeTile:focus {background:$hover; border-color:$focus;}
+QToolButton#themeTile:checked {background:$tint; border-color:$focus; color:$accent; font-weight:600;}
+QToolButton#cinemaExit {background:$panel;border:1px solid $border;color:$ink;}
+QToolButton#cinemaExit:focus, QToolButton#cinemaExit:hover {background:$hover;border-color:$focus;}
+QLabel#themeSample {background:$panel;color:$ink;border-radius:9px;padding:12px;}
 """
 
-DRAWER = """
-QWidget#formPanel {background:#222a34;border:1px solid #506073;border-radius:12px;}
-QWidget#formPanel QScrollArea, QWidget#formPanel QScrollArea>QWidget>QWidget {background:#222a34;border:0;}
-QWidget#formPanel QLabel {color:#d7e0eb;background:transparent;}
-QWidget#formPanel QLabel#studioMuted {color:#b7c6d6;}
-QWidget#formPanel QLabel#studioSectionTitle {font-weight:700;font-size:17px;color:#f3f6fa;}
-QWidget#formPanel QGroupBox {background:#222a34;color:#f3f6fa;
+_PANEL = """
+QWidget#formPanel {background:$panel;border:1px solid $border;border-radius:12px;}
+QWidget#formPanel QScrollArea, QWidget#formPanel QScrollArea>QWidget>QWidget {background:$panel;border:0;}
+QWidget#formPanel QLabel {color:$ink;background:transparent;}
+QWidget#formPanel QLabel#studioMuted {color:$muted;}
+QWidget#formPanel QLabel#studioSectionTitle {font-weight:700;font-size:17px;color:$ink;}
+QWidget#formPanel QGroupBox {background:$panel;color:$ink;
     border:0;padding:18px 1px 3px;margin-top:10px;}
-QWidget#formPanel QGroupBox::title {color:#64e0c3;background:#222a34;padding:0 3px;}
+QWidget#formPanel QGroupBox::title {color:$accent;background:$panel;padding:0 3px;}
 QWidget#formPanel QPushButton {padding:6px 8px;}
-QWidget#formPanel QPushButton#closeDrawer {background:transparent;border:0;padding:0;color:#d6e0ec;font-size:20px;}
-QWidget#formPanel QPushButton#closeDrawer:hover {background:#394857;}
-QWidget#formPanel QPushButton#sectionPill {padding:6px 4px; font-size:13px;}
-QWidget#formPanel QPushButton#sectionPill:checked {background:#13534b;color:#b6ffef;border-color:#3d9687;}
+QWidget#formPanel QPushButton#closeDrawer {background:transparent;border:0;padding:0;color:$ink;font-size:20px;}
+QWidget#formPanel QPushButton#closeDrawer:hover {background:$hover;}
+QWidget#formPanel QPushButton#sectionPill {background:$control;color:$ink;border-color:$border;padding:6px 4px;font-size:13px;}
+QWidget#formPanel QPushButton#sectionPill:checked {background:$tint;color:$accent;border-color:$focus;}
 QWidget#formPanel QPushButton#run {padding:8px 10px;}
 QWidget#formPanel QLineEdit,QWidget#formPanel QSpinBox,QWidget#formPanel QDoubleSpinBox,
 QWidget#formPanel QComboBox {padding:6px;}
-QWidget#formPanel QCheckBox::indicator {background:#151b23; border:1px solid #617185; border-radius:4px;}
-QWidget#formPanel QCheckBox::indicator:checked {background:#64e0c3; border:3px solid #257462;}
-QWidget#formPanel QWidget#studioSummary {background:#1a2129;}
+QWidget#formPanel QCheckBox::indicator {background:$field; border:1px solid $track; border-radius:4px;}
+QWidget#formPanel QCheckBox::indicator:checked {background:$focus; border:3px solid $solid;}
+QWidget#formPanel QWidget#studioSummary {background:$field;}
 """
+
+DRAWER = _skin(_PANEL)
+
+
+def _glass_supported():
+    """Check the current session's visual effects only. Never access desktop pixels."""
+    if W.QApplication.platformName() != 'windows':
+        return False
+    try:
+        import ctypes
+        import winreg
+
+        class HighContrast(ctypes.Structure):
+            _fields_ = [('size', ctypes.c_uint), ('flags', ctypes.c_uint), ('scheme', ctypes.c_void_p)]
+
+        settings = HighContrast()
+        settings.size = ctypes.sizeof(settings)
+        ok = ctypes.windll.user32.SystemParametersInfoW(0x0042, settings.size, ctypes.byref(settings), 0)
+        if not ok or settings.flags & 1:  # SPI_GETHIGHCONTRAST, HCF_HIGHCONTRASTON
+            return False
+        enabled = ctypes.c_int()
+        if ctypes.windll.dwmapi.DwmIsCompositionEnabled(ctypes.byref(enabled)) or not enabled.value:
+            return False
+        path = r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_QUERY_VALUE) as key:
+            value, kind = winreg.QueryValueEx(key, 'EnableTransparency')
+            return kind == winreg.REG_DWORD and value == 1
+    except (ImportError, AttributeError, OSError, ValueError):
+        return False
+
+
+_low_power = None
+
+
+def low_power():
+    return _low_power if _low_power is not None else _read('power') == 'on'
+
+
+def _set_power(window, checked):
+    global _low_power
+    if not _write('power', 'on' if checked else 'off'):
+        window.power_action.setChecked(_low_power)
+        _warning(window)
+        return
+    _low_power = checked
+    _refresh_chrome()
+
+
+def glass_enabled():
+    return (_glass_preference and _glass_capable and not low_power() and
+            (_theme_code != 'custom' or _custom['transparency'] > 0))
+
+
+def _tint():
+    # Translucent fill only. Text and input controls always remain fully opaque.
+    color = G.QColor(_PALETTES[_theme_code]['panel'])
+    stops = []
+    amount = _custom['transparency'] if _theme_code == 'custom' else 12
+    for offset, fraction in ((0, .3), (.45, 1), (1, .65)):
+        if offset == 1 and _theme_code == 'custom':
+            color = G.QColor(_tinted_edge())
+        alpha = 255 - round(2.55 * amount * fraction)
+        stops.append(f'stop:{offset} rgba({color.red()},{color.green()},{color.blue()},{alpha})')
+    return 'qlineargradient(x1:0, y1:0, x2:1, y2:1, ' + ', '.join(stops) + ')'
+
+
+def _surfaces(window):
+    panel = window.form_panel
+    tools = window.findChild(W.QFrame, 'workspaceMapTools')
+    sheet = _skin(_PANEL)
+    if glass_enabled():
+        sheet += ('QWidget#formPanel {background:' + _tint() + ';border-top-color:rgba(255,255,255,112);}'
+                  'QWidget#formPanel QScrollArea, QWidget#formPanel QScrollArea>QWidget,'
+                  'QWidget#formPanel QScrollArea>QWidget>QWidget, QWidget#formPanel QGroupBox,'
+                  'QWidget#formPanel QGroupBox::title {background:transparent;}')
+    panel.setStyleSheet(sheet)
+    for widget in (panel, tools):
+        if widget is None:
+            continue
+        effect = widget.graphicsEffect()
+        if glass_enabled() and effect is None:
+            effect = W.QGraphicsDropShadowEffect(widget)
+            effect.setObjectName('studioShadow')
+            effect.setBlurRadius(17)
+            effect.setOffset(0, 4)
+            effect.setColor(G.QColor(3, 11, 23, 94))
+            widget.setGraphicsEffect(effect)
+        elif not glass_enabled() and effect and effect.objectName() == 'studioShadow':
+            widget.setGraphicsEffect(None)
+
+
+def _refresh_glass():
+    global _glass_capable
+    before = glass_enabled()
+    _glass_capable = _glass_supported()
+    if before != glass_enabled():
+        _refresh_chrome()
+
+
+def _set_glass(window, checked):
+    global _glass_preference, _glass_capable
+    if not _write('glass', 'on' if checked else 'off'):
+        window.glass_action.setChecked(_glass_preference)
+        _warning(window)
+        return
+    _glass_preference = checked
+    _glass_capable = _glass_supported()
+    _refresh_chrome()
+
+
+def _glass_hint(window, menu):
+    fallback = _glass_preference and not glass_enabled()
+    menu.setToolTipsVisible(fallback)
+    fallback_text = tr('شفافیت در دسترس نیست. پنل‌ها به‌صورت یکدست نمایش داده می‌شوند.',
+                       'Transparency is unavailable. Panels will use solid fills.')
+    window.glass_action.setToolTip(fallback_text if fallback else window.glass_action.text())
 
 
 def theme(original=''):
     family = font_family()
-    return re.sub(r'font-family:[^;}]*;?', '', original) + _DARK + '\nQWidget {font-family:"' + family + '";}\n'
+    controls = _skin(_CONTROLS)
+    if _theme_code == 'custom':
+        panel = _PALETTES['custom']['panel']
+        gradient = f'qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 {panel},stop:1 {_tinted_edge()})'
+        controls += 'QFrame#workspaceHeader, QDialog#themeSettings {background:' + gradient + ';}'
+    if glass_enabled():
+        controls += ('QFrame#workspaceMapTools {background:' + _tint() + ';border-top-color:rgba(255,255,255,112);}')
+    return re.sub(r'font-family:[^;}]*;?', '', original) + controls + '\nQWidget {font-family:"' + family + '";}\n'
+
+
+def motion_allowed():
+    from studio_splash import reduced_motion
+    return not reduced_motion() and not low_power()
+
+
+class _ExitSurface(W.QWidget):
+    """Brief paint-only tail inside the workspace. Never delays a close or keeps a popup alive."""
+    def __init__(self, host, popup):
+        super().__init__(host)
+        self.setObjectName('displayExitSurface')
+        self.setAttribute(C.Qt.WA_TransparentForMouseEvents)
+        self.setAttribute(C.Qt.WA_NoSystemBackground)
+        self.setFocusPolicy(C.Qt.NoFocus)
+        # Only the built-in settings widgets are eligible. Render in memory,
+        # never read the screen, the map, an owner image or a system prompt.
+        self.image = popup.grab()
+        self.amount = popup.windowOpacity()
+        self.setGeometry(C.QRect(host.mapFromGlobal(popup.mapToGlobal(C.QPoint())), popup.size()))
+        self.clock = C.QVariantAnimation(self)
+        self.clock.setStartValue(self.amount)
+        self.clock.setEndValue(0.)
+        self.clock.setEasingCurve(C.QEasingCurve.InOutSine)
+        self.clock.setDuration(105)
+        self.clock.valueChanged.connect(self._draw)
+        self.clock.finished.connect(self.retire)
+        self.show()
+        self.raise_()
+        self.clock.start()
+
+    def _draw(self, a):
+        self.amount = a
+        self.update()
+
+    def paintEvent(self, _):
+        p = G.QPainter(self)
+        try:
+            p.setOpacity(self.amount)
+            p.drawPixmap(0, round(3*(1-self.amount)), self.image)
+        finally:
+            p.end()
+
+    def retire(self):
+        self.clock.stop()
+        self.hide()
+        self.image = G.QPixmap()
+        self.deleteLater()
+
+
+def _popup_motion(widget, opening):
+    # Leave native dialogs, data menus and every license prompt alone.
+    if isinstance(widget, W.QMenu):
+        owner = widget.parentWidget()
+        while isinstance(owner, W.QMenu):
+            owner = owner.parentWidget()
+        if not isinstance(owner, W.QToolButton) or owner.objectName() != 'displaySettings':
+            return
+    elif isinstance(widget, (ThemeDialog, FontDialog)):
+        owner = widget.parentWidget()
+    else:
+        return
+    if owner is None or W.QApplication.closingDown():
+        return
+    host = owner.window()
+    active = getattr(widget, '_entry_fade', None)
+    if active is not None:
+        active.stop()
+        active.deleteLater()
+        widget._entry_fade = None
+    for tail in host.findChildren(_ExitSurface, options=C.Qt.FindDirectChildrenOnly):
+        tail.retire()
+    if not host.isVisible() or not motion_allowed():
+        if active is not None:
+            widget.setWindowOpacity(1.)
+        return
+    if opening:
+        fade = widget._entry_fade = C.QPropertyAnimation(widget, b'windowOpacity', widget)
+        fade.setStartValue(.62)
+        fade.setEndValue(1.)
+        fade.setDuration(135)
+        fade.setEasingCurve(C.QEasingCurve.OutSine)
+        fade.start()
+    elif active is not None:
+        _ExitSurface(host, widget)
+        widget.setWindowOpacity(1.)
 
 
 class _DisplayEvents(C.QObject):
     def eventFilter(self, obj, event):
+        if event.type() in (C.QEvent.Show, C.QEvent.Hide) and isinstance(obj, (W.QMenu, W.QDialog)):
+            _popup_motion(obj, event.type() == C.QEvent.Show)
         # Qt constructs standard prompts during a static getText/warning call.
         # Decorate only their own labels, never the value entered by a person.
         if event.type() == C.QEvent.Show and isinstance(obj, (W.QMessageBox, W.QInputDialog)):
@@ -314,6 +691,9 @@ def label(text):
 
 
 _TEXT = {
+    "تم رابط…": "Interface theme…",
+    "پنل‌های شیشه‌ای": "Glass UI",
+    "حالت کم‌مصرف": "Low power",
     "اکشن‌ها": "Actions",
     "نمایش یا بستن تنظیمات تحلیل": "Open or close analysis settings",
     "تنظیمات تحلیل": "Analysis settings",
@@ -509,6 +889,13 @@ _TEXT = {
     "تنظیمات ▾": "Settings ▾",
     "زبان، قلم و ظاهر": "Language, font and appearance",
     "حرکت نرم پس از رها کردن ماوس": "Glide after mouse release",
+    "نوار ابزار شناور": "Dynamic Dock",
+    "نمای سینمایی": "Cinematic view",
+    "استودیوی آغاز…": "Splash Studio…",
+    "خاموش": "Off",
+    "ملایم": "Gentle",
+    "متعادل": "Balanced",
+    "قوی": "Strong",
     "قلم رابط…": "Interface font…",
     "ظاهر برنامه…": "Appearance…",
     "محور X": "X axis",
@@ -614,6 +1001,7 @@ def _combo_labels(box):
 
 
 def refresh(window):
+    _surfaces(window)
     localize(window)
     window.form_panel.setLayoutDirection(direction())
     for i, title in enumerate(('نقشه', 'گزارش اجرا', 'اکشن‌ها')):
@@ -636,6 +1024,9 @@ def refresh(window):
     window.drawer_slide.stop()
     window.place_drawer()
     window.drawer_finished()
+    if not hasattr(window, 'studio_dock'):
+        window.studio_dock = _StudioDock(window)
+    window.studio_dock.refresh()
 
 
 def _warning(parent):
@@ -672,6 +1063,265 @@ def tool_toggle(layout):
     return toggle
 
 
+def _glide_level():
+    # The 3.7.4 preference used "on" and "off". Leave it untouched until
+    # the owner of this profile picks a level.
+    value = _read('glide')
+    return value if value in ('off', 'gentle', 'balanced', 'strong') else 'balanced'
+
+
+def _glide_menu(menu, window):
+    glide = menu.addMenu('حرکت نرم پس از رها کردن ماوس')
+    glide.setObjectName('glidePreference')
+    levels = G.QActionGroup(glide)
+    choices = {}
+    current = _glide_level()
+
+    def select_motion(action):
+        controller = window.map_view.glide
+        code = action.data()
+        if not _write('glide', code):
+            choices[controller.level].setChecked(True)
+            _warning(window)
+            return
+        controller.stop()
+        controller.level = code
+
+    for key, text in (('off', 'خاموش'), ('gentle', 'ملایم'), ('balanced', 'متعادل'), ('strong', 'قوی')):
+        action = glide.addAction(text)
+        action.setActionGroup(levels)
+        action.setCheckable(True)
+        action.setChecked(key == current)
+        action.setData(key)
+        choices[key] = action
+
+    def motion_hint():
+        from studio_splash import reduced_motion
+        hint = tr('با فعال بودن کاهش حرکت ویندوز، حرکت خودکار متوقف می‌ماند.',
+                  'Windows reduced motion pauses glide. Your selection is saved.')
+        reduced = reduced_motion()
+        glide.setToolTipsVisible(reduced)
+        for action in choices.values():
+            action.setToolTip(hint if reduced else action.text())
+
+    glide.aboutToShow.connect(motion_hint)
+    levels.triggered.connect(select_motion)
+
+
+def _startup_picker(window):
+    from studio_splash import choose_startup, logo_image
+    mark = window.windowIcon().pixmap(256, 256).toImage()
+    prefs = window.preferences
+    logo = logo_image(prefs, None) if prefs.logo_locked else mark
+    choose_startup(window, mark, logo if not logo.isNull() else mark)
+
+
+class _DockButton(W.QToolButton):
+    """Scalable inline strokes keep the three controls sharp at fractional DPI."""
+    def __init__(self, kind, parent):
+        super().__init__(parent)
+        self.kind = kind
+        self.setObjectName('dock' + kind.title())
+        self.setFixedSize(38, 38)
+        self.setFocusPolicy(C.Qt.StrongFocus)
+        self.lift = C.QVariantAnimation(self)
+        self.lift.setDuration(130)
+        self.lift.setEasingCurve(C.QEasingCurve.OutCubic)
+        self.lift.valueChanged.connect(lambda _: self.update())
+
+    def _hover(self, up):
+        value = self.lift.currentValue() or 0.
+        self.lift.stop()
+        if self.isVisible() and motion_allowed():
+            self.lift.setStartValue(value)
+            self.lift.setEndValue(1. if up else 0.)
+            self.lift.start()
+        else:
+            self.lift.setStartValue(0.)
+            self.lift.setEndValue(0.)
+            self.update()
+
+    def enterEvent(self, event):
+        self._hover(True)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._hover(False)
+        super().leaveEvent(event)
+
+    def hideEvent(self, event):
+        self._hover(False)
+        super().hideEvent(event)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = G.QPainter(self)
+        try:
+            p.setRenderHint(G.QPainter.Antialiasing)
+            active = self.kind == 'cinema' and self.parentWidget().cinema
+            role = 'accent' if active or self.underMouse() or self.hasFocus() else 'ink'
+            rtl = self.layoutDirection() == C.Qt.RightToLeft
+            if active:
+                p.setPen(G.QColor(_PALETTES[_theme_code][role]))
+                p.drawText(self.rect().adjusted(10 if rtl else 36, 0, -36 if rtl else -10, 0),
+                           C.Qt.AlignCenter, tr('بازگشت  ·  Esc', 'Return  ·  Esc'))
+            p.translate(self.width()-31 if rtl else 7., 7. - 2.*(self.lift.currentValue() or 0.))
+            p.setPen(G.QPen(G.QColor(_PALETTES[_theme_code][role]), 1.8,
+                            C.Qt.SolidLine, C.Qt.RoundCap, C.Qt.RoundJoin))
+            if self.kind == 'settings':
+                for x, y in ((8, 6), (16, 12), (10, 18)):
+                    p.drawLine(3, y, x-2, y)
+                    p.drawEllipse(C.QPoint(x, y), 2, 2)
+                    p.drawLine(x+2, y, 21, y)
+            elif self.kind == 'cinema':
+                p.drawRoundedRect(C.QRectF(2, 4, 20, 16), 3, 3)
+                if self.parentWidget().cinema:
+                    p.drawLine(9, 5, 9, 19)
+                    p.drawLine(15, 5, 15, 19)
+                else:
+                    p.drawPolygon(G.QPolygon([C.QPoint(10, 8), C.QPoint(16, 12), C.QPoint(10, 16)]))
+            else:
+                p.drawEllipse(C.QPoint(12, 12), 9, 9)
+                arc = G.QPainterPath(C.QPointF(9, 10))
+                arc.cubicTo(9, 5, 18, 7, 14, 11)
+                arc.quadTo(12, 12, 12, 13.5)
+                p.drawPath(arc)
+                p.drawPoint(12, 17)
+        finally:
+            p.end()
+
+
+class _StudioDock(W.QFrame):
+    """One in-window toolbar. Only the visibility of existing chrome changes."""
+    def __init__(self, window):
+        super().__init__(window.centralWidget())
+        self.setObjectName('studioDock')
+        self.host = window
+        self.cinema = False
+        self.setLayout(W.QHBoxLayout())
+        self.layout().setContentsMargins(6, 6, 6, 6)
+        self.layout().setSpacing(4)
+        self.settings = _DockButton('settings', self)
+        self.toggle = _DockButton('cinema', self)
+        self.help = _DockButton('help', self)
+        for button in (self.settings, self.toggle, self.help):
+            self.layout().addWidget(button)
+        self.settings.clicked.connect(self.open_settings)
+        self.toggle.clicked.connect(window.cinema_action.trigger)
+        self.help.clicked.connect(self.shortcuts)
+        self.escape = G.QShortcut(G.QKeySequence('Escape'), window)
+        self.escape.setEnabled(False)
+        self.escape.setAutoRepeat(False)
+        self.escape.activated.connect(window.cinema_action.trigger)
+        for widget in (window.centralWidget(), window.map_canvas, window.form_panel):
+            widget.installEventFilter(self)
+
+    def open_settings(self):
+        menu = self.host.display_settings.menu()
+        point = self.mapToGlobal(C.QPoint((self.width()-menu.sizeHint().width())//2,
+                                          -menu.sizeHint().height()-6))
+        menu.popup(point)
+
+    def shortcuts(self):
+        W.QMessageBox.information(self.host, tr('میان‌برهای نمایش', 'Display shortcuts'),
+            tr('Ctrl+Shift+Space   ·   ورود یا خروج از نمای سینمایی\n'
+               'Esc   ·   بازگشت به چیدمان قبلی\n'
+               'برای پنهان کردن این نوار، در تنظیمات «نوار ابزار شناور» را خاموش کنید.',
+               'Ctrl+Shift+Space   ·   Toggle cinematic view\n'
+               'Esc   ·   Restore previous layout\n'
+               'To hide this bar, turn off Dynamic Dock in Settings.'))
+
+    def set_enabled(self, enabled):
+        if not _write('dock', 'on' if enabled else 'off'):
+            self.host.dock_action.setChecked(not enabled)
+            _warning(self.host)
+            return
+        self.refresh()
+
+    def set_cinema(self, on):
+        w = self.host
+        if on == self.cinema or not w.centralWidget().isEnabled():
+            w.cinema_action.setChecked(self.cinema)
+            return
+        self.cinema = on
+        w.drawer_slide.stop()
+        if on:
+            self.focus_before = w.focusWidget()
+            self.drawer_open = w.inspector_toggle.isChecked()
+            self.hidden_for_show = [item for item in (
+                w.header, w.options_panel, w.preview_note, w.status_line, w.studio_queue,
+                w.tools_toggle.parentWidget(), w.inspector_toggle) if not item.isHidden()]
+            self.shortcuts_before = [(key, key.isEnabled()) for key in (w.escape_key, w.fullscreen_key)]
+            w.setProperty('cinematic', True)
+            for key, _ in self.shortcuts_before:
+                key.setEnabled(False)
+            self.escape.setEnabled(True)
+            with C.QSignalBlocker(w.inspector_toggle):
+                w.inspector_toggle.setChecked(False)
+            w.form_panel.hide()
+            for item in self.hidden_for_show:
+                item.hide()
+        else:
+            self.escape.setEnabled(False)
+            for key, enabled in self.shortcuts_before:
+                key.setEnabled(enabled)
+            for item in self.hidden_for_show:
+                item.show()
+            with C.QSignalBlocker(w.inspector_toggle):
+                w.inspector_toggle.setChecked(self.drawer_open and w.tabs.currentIndex() == 0
+                                             and w.preview_stack.currentIndex() == 0)
+            w.place_drawer()
+            w.drawer_finished()
+            w.setProperty('cinematic', False)
+        self.refresh()
+        if not on:
+            if self.focus_before in w.findChildren(W.QWidget) and self.focus_before.isVisible():
+                self.focus_before.setFocus()
+            self.focus_before = None
+
+    def refresh(self):
+        self.setLayoutDirection(direction())
+        self.setAccessibleName(tr('نوار ابزار شناور', 'Dynamic Dock'))
+        enabled = self.host.dock_action.isChecked()
+        title = tr('بازگردانی پنل‌ها', 'Restore panels') if self.cinema else tr('نمای سینمایی', 'Cinematic view')
+        for button, name in ((self.settings, tr('تنظیمات', 'Settings')),
+                             (self.toggle, title + '  ·  Ctrl+Shift+Space'),
+                             (self.help, tr('میان‌برهای نمایش', 'Display shortcuts'))):
+            button.setToolTip(name)
+            button.setAccessibleName(name)
+            button.setVisible(enabled or (self.cinema and button is self.toggle))
+            button.update()
+        text = tr('بازگشت  ·  Esc', 'Return  ·  Esc')
+        self.toggle.setFixedWidth(self.toggle.fontMetrics().horizontalAdvance(text)+54 if self.cinema else 38)
+        self.toggle.setProperty('restoring', self.cinema)
+        self.toggle.style().unpolish(self.toggle)
+        self.toggle.style().polish(self.toggle)
+        self.layout().activate()
+        self.adjustSize()
+        self.reposition()
+
+    def reposition(self):
+        canvas = self.host.map_canvas
+        self.setVisible(self.cinema or (self.host.dock_action.isChecked() and canvas.isVisible()))
+        if self.isHidden():
+            return
+        root = self.parentWidget()
+        if canvas.isVisible():
+            area = C.QRect(canvas.mapTo(root, C.QPoint()), canvas.size())
+            panel = self.host.form_panel
+            if panel.isVisible() and panel.x() > self.width()+28:
+                area.setWidth(min(area.width(), panel.x()))
+        else:
+            area = root.rect()
+        self.move(max(0, area.center().x()-self.width()//2), max(0, area.bottom()-self.height()-16))
+        self.raise_()
+
+    def eventFilter(self, obj, event):
+        if event.type() in (C.QEvent.Show, C.QEvent.Hide, C.QEvent.Resize, C.QEvent.Move):
+            self.reposition()
+        return False
+
+
 def settings_button(window):
     button = W.QToolButton()
     button.setObjectName('displaySettings')
@@ -691,26 +1341,340 @@ def settings_button(window):
         action.triggered.connect(lambda _, key=code: _choose(window, key))
         window.language_actions[code] = action
     menu.addSeparator()
+    window.power_action = menu.addAction('حالت کم‌مصرف')
+    window.power_action.setObjectName('powerPreference')
+    window.power_action.setCheckable(True)
+    window.power_action.setChecked(low_power())
+    window.power_action.triggered.connect(lambda checked: _set_power(window, checked))
+    window.glass_action = menu.addAction('پنل‌های شیشه‌ای')
+    window.glass_action.setObjectName('glassPreference')
+    window.glass_action.setCheckable(True)
+    window.glass_action.setChecked(_glass_preference)
+    window.glass_action.triggered.connect(lambda checked: _set_glass(window, checked))
+    menu.aboutToShow.connect(lambda: _glass_hint(window, menu))
+    window.theme_action = menu.addAction('تم رابط…')
+    window.theme_action.setObjectName('themePreference')
+    window.theme_action.triggered.connect(lambda: _pick_theme(window))
+    window.startup_action = menu.addAction('استودیوی آغاز…')
+    window.startup_action.setObjectName('startupPreference')
+    window.startup_action.triggered.connect(lambda: _startup_picker(window))
     window.font_action = menu.addAction('قلم رابط…')
     window.font_action.triggered.connect(lambda: FontDialog(window).exec())
     menu.addAction('ظاهر برنامه…', window.open_personalization)
-    glide = menu.addAction('حرکت نرم پس از رها کردن ماوس')
-    glide.setObjectName('glidePreference')
-    glide.setCheckable(True)
-    glide.setChecked(_read('glide') != 'off')
-
-    def select_motion(checked):
-        if not _write('glide', 'on' if checked else 'off'):
-            glide.setChecked(not checked)
-            _warning(window)
-            return
-        window.map_view.glide.stop()
-        window.map_view.glide.enabled = checked
-
-    glide.triggered.connect(select_motion)
+    _glide_menu(menu, window)
+    menu.addSeparator()
+    window.dock_action = menu.addAction('نوار ابزار شناور')
+    window.dock_action.setObjectName('dockPreference')
+    window.dock_action.setCheckable(True)
+    window.dock_action.setChecked(_read('dock') != 'off')
+    window.dock_action.triggered.connect(lambda checked: window.studio_dock.set_enabled(checked))
+    window.cinema_action = menu.addAction('نمای سینمایی')
+    window.cinema_action.setCheckable(True)
+    window.cinema_action.setShortcut(G.QKeySequence('Ctrl+Shift+Space'))
+    window.cinema_action.setAutoRepeat(False)
+    window.addAction(window.cinema_action)
+    window.cinema_action.triggered.connect(lambda checked: window.studio_dock.set_cinema(checked))
     button.setMenu(menu)
     window.display_settings = button
     return button
+
+
+def _preview_theme(code):
+    global _theme_code
+    if code == _theme_code and code != 'custom':
+        return
+    _theme_code = code
+    _refresh_chrome()
+
+
+def _refresh_chrome():
+    for window in W.QApplication.topLevelWidgets():
+        if getattr(window, '_studio_display', False):
+            # This method only changes UI appearance. Do not reapply map styles.
+            window.refresh_display_style()
+            _surfaces(window)
+            window.glass_action.setChecked(_glass_preference)
+            window.power_action.setChecked(low_power())
+
+
+def _thumbnail(code):
+    """Two-times resolution miniature of the toolbar, side pane and controls."""
+    p = _PALETTES[code]
+    size = C.QSize(168, 68)
+    picture = G.QPixmap(size * 2)
+    picture.setDevicePixelRatio(2)
+    picture.fill(C.Qt.transparent)
+    painter = G.QPainter(picture)
+    try:
+        painter.setRenderHint(G.QPainter.Antialiasing)
+        painter.setPen(C.Qt.NoPen)
+        if not english():
+            painter.translate(size.width(), 0)
+            painter.scale(-1, 1)
+
+        def block(x, y, w, h, color, radius=2):
+            painter.setBrush(G.QColor(p[color]))
+            painter.drawRoundedRect(C.QRectF(x, y, w, h), radius, radius)
+
+        block(0, 0, 168, 68, 'base', 6)
+        block(4, 4, 160, 15, 'panel', 4)
+        block(9, 8, 7, 7, 'focus', 3.5)
+        block(20, 10, 28, 3, 'ink')
+        block(111, 10, 17, 3, 'muted')
+        block(134, 7, 24, 9, 'solid', 3)
+        block(4, 22, 48, 42, 'panel', 4)
+        block(8, 26, 40, 10, 'tint', 3)
+        block(12, 30, 22, 2, 'accent')
+        block(12, 42, 26, 2, 'muted')
+        block(12, 53, 19, 2, 'muted')
+        for i, color in enumerate(('border', 'track', 'focus', 'solid')):
+            block(73 + i * 18, 35, 15, 15, color, 7.5)
+    finally:
+        painter.end()
+    icon = G.QIcon(picture)
+    icon.addPixmap(picture, G.QIcon.Normal, G.QIcon.On)
+    return icon, size
+
+
+class ThemeEditor(W.QWidget):
+    """Edit a single local custom color scheme with a bounded translucent surface."""
+    def __init__(self, dialog):
+        super().__init__()
+        self.owner = dialog
+        p = _PALETTES[_theme_code]
+        self.draft = dict(_custom or dict(name=tr('تم من', 'My theme'), surface=p['panel'],
+                                         accent=p['focus'], gradient=50, transparency=10))
+        form = W.QFormLayout(self)
+        form.setContentsMargins(14, 12, 14, 10)
+        form.setSpacing(10)
+        self.name = W.QLineEdit(self.draft['name'])
+        self.name.setMaxLength(32)
+        self.name.setAccessibleName(tr('نام تم', 'Theme name'))
+        self.name.textChanged.connect(self.validate)
+        form.addRow(self.name.accessibleName(), self.name)
+        colors = W.QHBoxLayout()
+        self.swatches = {}
+        for key, title in (('surface', tr('سطح', 'Surface')), ('accent', tr('تأکید', 'Accent'))):
+            button = W.QPushButton(title)
+            button.setAutoDefault(False)
+            button.setAccessibleName(title)
+            button.clicked.connect(lambda _, name=key: self._color(name))
+            self.swatches[key] = button
+            colors.addWidget(button)
+        self._icons()
+        form.addRow(tr('رنگ', 'Color'), colors)
+        self.timer = C.QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(self.update_preview)
+        self.sliders = {}
+        self.values = {}
+        for key, title, limit in (('gradient', tr('گرادیان', 'Gradient'), 100),
+                                  ('transparency', tr('شفافیت', 'Transparency'), 16)):
+            row = W.QHBoxLayout()
+            slider = W.QSlider(C.Qt.Horizontal)
+            slider.setAccessibleName(title)
+            slider.setRange(0, limit)
+            slider.setValue(self.draft[key])
+            slider.valueChanged.connect(lambda value, k=key: self.adjust(k, value))
+            self.sliders[key] = slider
+            row.addWidget(slider, 1)
+            value = W.QLabel(f'{self.draft[key]}%')
+            value.setMinimumWidth(48)
+            self.values[key] = value
+            row.addWidget(value)
+            form.addRow(title, row)
+        self.strip = W.QFrame()
+        self.strip.setObjectName('themeStrip')
+        self.strip.setFixedHeight(44)
+        preview = W.QHBoxLayout(self.strip)
+        preview.setContentsMargins(12, 4, 9, 4)
+        preview.addWidget(W.QLabel(tr('نمونهٔ متن  ·  Aa', 'Aa  ·  نمونهٔ متن')))
+        preview.addStretch()
+        chip = W.QLabel(tr('۱۲۳', '123'))
+        chip.setObjectName('accentSample')
+        chip.setAlignment(C.Qt.AlignCenter)
+        preview.addWidget(chip)
+        form.addRow(self.strip)
+        self.message = W.QLabel()
+        self.message.setWordWrap(True)
+        self.message.setObjectName('studioMuted')
+        form.addRow(self.message)
+
+    def _icons(self):
+        for key, button in self.swatches.items():
+            chip = G.QPixmap(36, 36)
+            chip.fill(G.QColor(self.draft[key]))
+            button.setIcon(G.QIcon(chip))
+            button.setIconSize(C.QSize(18, 18))
+            button.setToolTip(self.draft[key])
+
+    def _color(self, key):
+        current = G.QColor(self.draft[key])
+        color = W.QColorDialog.getColor(current, self, self.swatches[key].text())
+        if color.isValid():
+            self.draft[key] = color.name()
+            self._icons()
+            self.update_preview()
+
+    def adjust(self, key, value):
+        self.draft[key] = value
+        self.values[key].setText(f'{value}%')
+        self.timer.start(100 if low_power() else 45)
+
+    def validate(self):
+        self.draft['name'] = self.name.text().strip()
+        valid = bool(_checked_theme(self.draft))
+        if not valid:
+            msg = tr('در نام تم از حروف، عدد، فاصله یا خط تیره استفاده کنید.',
+                     'Use letters, numbers, spaces or hyphens in the name.')
+        elif not glass_enabled():
+            msg = tr('کنتراست خودکار است. شفافیت به حالت شیشه‌ای و پشتیبانی ویندوز نیاز دارد.',
+                     'Contrast is automatic. Transparency requires Glass UI and Windows support.')
+        else:
+            msg = tr('برای خوانایی، رنگ متن و شدت رنگ‌ها خودکار تنظیم می‌شوند.',
+                     'Text and shades adjust automatically for readability.')
+        self.message.setText(msg)
+        self._strip()
+        return valid
+
+    def _strip(self):
+        palette = _palette(self.draft)
+        first = palette['panel']
+        last = _mix(first, self.draft['accent'], .0014 * self.draft['gradient'])
+        self.strip.setStyleSheet('QFrame#themeStrip {border:1px solid ' + palette['border'] +
+                                 ';border-radius:8px;background:qlineargradient(x1:0,y1:0,x2:1,y2:0,'
+                                 'stop:0 ' + first + ',stop:1 ' + last + ');}'
+                                 'QFrame#themeStrip QLabel {background:transparent;font-size:14px;'
+                                 'font-weight:600;color:' + palette['ink'] + ';}'
+                                 'QFrame#themeStrip QLabel#accentSample {background:' + palette['solid'] +
+                                 ';color:white;border-radius:11px;padding:1px 13px;}')
+
+    def update_preview(self):
+        self.timer.stop()
+        if self.owner.tabs.currentWidget() is self:
+            spec = _checked_theme(self.draft)
+            if spec:
+                _set_custom(spec)
+                self._strip()
+                self.owner.preview('custom')
+
+
+class ThemeDialog(W.QDialog):
+    """Preview chrome in place, committing a single preference only on Save."""
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.original = _theme_code
+        self.saved = _custom
+        self.setObjectName('themeSettings')
+        self.setWindowTitle(tr('تم رابط', 'Interface theme'))
+        self.setLayoutDirection(direction())
+        self.setStyleSheet(theme())
+        column = W.QVBoxLayout(self)
+        column.setContentsMargins(20, 18, 20, 18)
+        column.setSpacing(12)
+        self.tabs = W.QTabWidget()
+        self.tabs.setAccessibleName(self.windowTitle())
+        presets = W.QWidget()
+        self.tabs.addTab(presets, tr('تم‌های آماده', 'Presets'))
+        self.editor = ThemeEditor(self)
+        self.tabs.addTab(self.editor, tr('استودیوی تم', 'Theme Studio'))
+        column.addWidget(self.tabs, 1)
+        preset_layout = W.QVBoxLayout(presets)
+        preset_layout.setSpacing(10)
+        hint = W.QLabel(tr('برای پیش‌نمایش یک تم را انتخاب کنید. رنگ‌های نقشه ثابت می‌مانند.',
+                           'Choose a theme to preview it. Map colors stay the same.'))
+        hint.setWordWrap(True)
+        hint.setObjectName('studioMuted')
+        preset_layout.addWidget(hint)
+        grid = W.QGridLayout()
+        grid.setSpacing(10)
+        preset_layout.addLayout(grid, 1)
+        self.group = W.QButtonGroup(self)
+        self.choices = {}
+        for index, (code, names) in enumerate(_THEME_NAMES.items()):
+            button = W.QToolButton()
+            button.setObjectName('themeTile')
+            button.setText(tr(*names))
+            button.setAccessibleName(button.text())
+            button.setToolTip(names[1] if not english() else names[0])
+            button.setCheckable(True)
+            button.setToolButtonStyle(C.Qt.ToolButtonTextUnderIcon)
+            button.setFocusPolicy(C.Qt.StrongFocus)
+            button.setSizePolicy(W.QSizePolicy.Expanding, W.QSizePolicy.Expanding)
+            icon, size = _thumbnail(code)
+            button.setIcon(icon)
+            button.setIconSize(size)
+            button.setMinimumSize(button.sizeHint())
+            self.group.addButton(button)
+            self.choices[code] = button
+            button.setChecked(('graphite' if self.original == 'custom' else self.original) == code)
+            button.toggled.connect(lambda checked, name=code: self.preview(name) if checked else None)
+            grid.addWidget(button, index // 2, index % 2)
+        row = W.QHBoxLayout()
+        self.reset = W.QPushButton(tr('پیش‌فرض', 'Default'))
+        self.reset.clicked.connect(self._restore)
+        row.addWidget(self.reset)
+        row.addStretch()
+        self.buttons = W.QDialogButtonBox(W.QDialogButtonBox.Save | W.QDialogButtonBox.Cancel)
+        self.buttons.button(W.QDialogButtonBox.Cancel).setText(tr('انصراف', 'Cancel'))
+        save = self.buttons.button(W.QDialogButtonBox.Save)
+        save.setText(tr('ذخیره', 'Save'))
+        save.setDefault(True)
+        save.setObjectName('apply')
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        row.addWidget(self.buttons)
+        column.addLayout(row)
+        self.resize(min(510, self.screen().availableGeometry().width() - 32), 434)
+        if self.original == 'custom':
+            self.tabs.setCurrentWidget(self.editor)
+            self.editor.validate()
+        else:
+            self.choices[self.original].setFocus()
+        self.tabs.currentChanged.connect(self._page)
+
+    def _page(self, index):
+        if index == 0:
+            self.editor.timer.stop()
+            self.preview(next(code for code, button in self.choices.items() if button.isChecked()))
+        else:
+            self.editor.validate()
+            self.editor.update_preview()
+
+    def _restore(self):
+        self.tabs.setCurrentIndex(0)
+        self.choices['graphite'].click()
+
+    def preview(self, code):
+        _preview_theme(code)
+        self.setStyleSheet(theme())
+
+    def done(self, result):
+        self.editor.timer.stop()
+        if result == W.QDialog.Accepted:
+            if self.tabs.currentWidget() is self.editor:
+                if not self.editor.validate():
+                    self.editor.name.setFocus()
+                    return
+                self.editor.update_preview()
+            else:
+                _set_custom(self.saved)
+            payload = json.dumps(dict(selected=_theme_code, custom=_custom), ensure_ascii=False) if _custom else _theme_code
+            if not _write('theme', payload):
+                _warning(self)
+                return
+        else:
+            _set_custom(self.saved)
+            _preview_theme(self.original)
+        super().done(result)
+
+
+def _pick_theme(window):
+    dialog = ThemeDialog(window)
+    try:
+        dialog.exec()
+    finally:
+        dialog.deleteLater()
 
 
 class FontDialog(W.QDialog):
@@ -736,6 +1700,7 @@ class FontDialog(W.QDialog):
         self.picker.setEditable(False)
         form.addWidget(self.picker)
         self.sample = W.QLabel('نمایش نقشه ۱۲۳\nMap Studio 123')
+        self.sample.setObjectName('themeSample')
         self.sample.setAlignment(C.Qt.AlignCenter)
         self.sample.setWordWrap(True)
         form.addWidget(self.sample, 1)
@@ -776,8 +1741,7 @@ class FontDialog(W.QDialog):
 
     def _preview(self):
         family = _resolve(self.selection)
-        self.sample.setStyleSheet('background:#222a34;border-radius:9px;padding:12px;'
-                                  'font-size:19px;font-family:"' + family + '";')
+        self.sample.setStyleSheet('font-size:19px;font-family:"' + family + '";')
         if self.selection and family != self.selection:
             text = tr('این قلم حروف فارسی را کامل ندارد. جایگزین', 'Some letters are missing. Using')
         elif not self.selection:
@@ -826,7 +1790,7 @@ class HandGlide(C.QObject):
     def __init__(self, view):
         super().__init__(view)
         self.view = view
-        self.enabled = _read('glide') != 'off'
+        self.level = _glide_level()
         self.timer = C.QTimer(self)
         self.timer.setTimerType(C.Qt.PreciseTimer)
         self.timer.setInterval(16)
@@ -834,6 +1798,10 @@ class HandGlide(C.QObject):
         self.time = C.QElapsedTimer()
         self.samples = []
         self.finished = None
+
+    @property
+    def enabled(self):
+        return self.level != 'off'
 
     def active(self):
         return self.timer.isActive()
@@ -886,31 +1854,42 @@ class HandGlide(C.QObject):
         elapsed = t - history[0][0]
         delta = C.QPointF(pos - history[0][1])
         distance = (delta.x()**2 + delta.y()**2)**.5
-        if lag > 70 or elapsed < 16 or distance < max(7, W.QApplication.startDragDistance()):
+        if lag > 70 or elapsed < 8 or distance < max(7, W.QApplication.startDragDistance()):
             return False
-        speed = min(2.15, distance / (elapsed + lag*1.6))
-        if speed < .16:
+        speed = min(2.6, distance / (elapsed + lag*1.6))
+        if speed < .15:
             return False
-        # Cubic ease-out starts at the measured velocity and comes to rest.
-        # Limit travel on small windows and cap elapsed steps after a stall.
-        self.duration = min(435., 145.+142.*speed)
-        travel = min(speed*self.duration/3., .42*min(self.view.viewport().width(), self.view.viewport().height()))
-        self.offset = delta*(travel/distance)
+        # Times in ms and speed in logical pixels/ms. Limit travel along the
+        # actual drag direction, so a short viewport need not curb a sideways flick.
+        base, slope, extent = {
+            'gentle': (135., 90., .45),
+            'balanced': (340., 185., .85),
+            'strong': (515., 230., 1.25),
+        }[self.level]
+        unit = delta / distance
+        rect = self.view.viewport().rect()
+        if rect.isEmpty():
+            return False
+        limit = extent / max(abs(unit.x()) / rect.width(), abs(unit.y()) / rect.height())
+        travel = min(speed * (base + slope*speed) * .5, limit)
+        self.duration = 2.*travel/speed
+        self.offset = unit * travel
         self.start = self.last = self._position()
         self.transform = self.view.transform()
         self.elapsed = 0
         self.finished = finished
         self.time.start()
         W.QApplication.instance().installEventFilter(self)
-        self.timer.start()
+        self.timer.start(32 if low_power() else 16)
         return True
 
     def eventFilter(self, obj, event):
         kind = event.type()
         E = C.QEvent
         if kind in (E.MouseButtonPress, E.MouseButtonDblClick, E.Wheel, E.KeyPress,
-                    E.TabletPress, E.TouchBegin, E.DragEnter, E.NativeGesture,
+                    E.TabletPress, E.TouchBegin, E.DragEnter, E.DragMove, E.NativeGesture,
                     E.ApplicationDeactivate, E.WindowDeactivate) or (
+                kind == E.MouseMove and event.buttons()) or (
                 kind in (E.Hide, E.Close, E.Resize, E.FocusOut) and
                 obj in (self.view, self.view.viewport(), self.view.window())):
             self.stop()
@@ -929,7 +1908,8 @@ class HandGlide(C.QObject):
     def _advance(self):
         if not self.active():
             return
-        if (not self._hand() or self.view.transform() != self.transform
+        from studio_splash import reduced_motion
+        if (not self._hand() or reduced_motion() or self.view.transform() != self.transform
                 or self.last != self._position()):
             self.stop()
             return
@@ -937,9 +1917,12 @@ class HandGlide(C.QObject):
         if step > 95:
             self.stop()
             return
-        self.elapsed += min(32, step)
+        self.elapsed += min(2*self.timer.interval(), step)
         t = min(1., self.elapsed/self.duration)
-        dest = self.start + (self.offset*(1.-(1.-t)**3)).toPoint()
+        # Integral of a smoothstep velocity curve. The initial speed matches
+        # the hand. Both speed and acceleration are zero at the resting point.
+        fraction = 2.*t - 2.*t**3 + t**4
+        dest = self.start + (self.offset * fraction).toPoint()
         self.view.horizontalScrollBar().setValue(dest.x())
         self.view.verticalScrollBar().setValue(dest.y())
         self.last = self._position()

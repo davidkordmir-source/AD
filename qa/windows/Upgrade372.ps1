@@ -4,7 +4,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$OldKit,
     [Parameter(Mandatory=$true)][string]$NewKit,
-    [ValidateSet('3.7.2','3.7.3')][string]$OldVersion = '3.7.3'
+    [ValidateSet('3.7.2','3.7.3','3.7.4')][string]$OldVersion = '3.7.4'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -35,7 +35,7 @@ $desk = [Environment]::GetFolderPath('DesktopDirectory')
 $desktop = Join-Path $desk ($name + '.exe')
 $start = Join-Path $menu ($name + '.lnk')
 $settings = Join-Path $env:APPDATA 'FastViewshedStudio\Current'
-$NewVersion = '3.7.4'
+$NewVersion = '3.7.5'
 $scenario = $OldVersion.Replace('.','')
 $root = Join-Path $workspace ('QA-' + $scenario)
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'

@@ -1,18 +1,20 @@
-# Fast Viewshed Studio Ultra · 3.7.4
+# Fast Viewshed Studio Ultra · 3.7.5
 
 **کیت یکپارچهٔ مالک برای ساخت و صدور آفلاین در ویندوز x64**
 
-[دریافت بستهٔ کامل ۳٫۷٫۴](https://github.com/davidkordmir-source/AD/releases/download/v3.7.4/FastViewshed-Studio-Ultra-3.7.4-Windows-x64.zip) · [راهنمای نصب و بازسازی](docs/BUILD_FA.md) · [راهنمای صدور و تعویض مجوز](docs/LICENSE_FA.md) · [آزمون‌ها](docs/TESTS_FA.md)
+[دریافت بستهٔ کامل ۳٫۷٫۵](https://github.com/davidkordmir-source/AD/releases/download/v3.7.5/FastViewshed-Studio-Ultra-3.7.5-Windows-x64.zip) · [راهنمای نصب و بازسازی](docs/BUILD_FA.md) · [راهنمای صدور و تعویض مجوز](docs/LICENSE_FA.md) · [آزمون‌ها](docs/TESTS_FA.md)
 
-## نشان و صفحهٔ آغاز
+## صفحهٔ آغاز، تم و حرکت
 
-<img src="design/Summit.svg" width="112" alt="Summit"/>
+[تصاویر واقعی پنجره‌ها و توالی فریم‌ها](https://github.com/davidkordmir-source/AD/tree/main/docs/3.7.5) · [آیکون ثابت](design/Summit.ico) · [سورس برداری](design/Summit.svg) · [هش فایل‌های سورس](MANIFEST.json)
 
-[سورس برداری](design/Summit.svg) · [آیکون ده‌اندازهٔ ویندوز](design/Summit.ico) · [تصاویر قبل و بعد](https://github.com/davidkordmir-source/AD/tree/main/docs/3.7.4) · [هش فایل‌ها](MANIFEST.json)
+- **استودیوی آغاز…** را از تنظیمات باز کنید. بین خطوط تراز، گرادیان آرام و محو ساده انتخاب کنید. هماهنگی رنگ با لوگو اختیاری است. پیش‌نمایش را ببینید و ذخیره کنید. تغییر در اجرای بعدی اعمال می‌شود. در Build، تصویر شروع را برای خروجی انتخاب می‌کنید. سبک و هماهنگی رنگ انتخاب محلی هر حساب‌اند. آیکون برنامه با PNG تغییر نمی‌کند.
+- **حرکت نرم پس از رها کردن ماوس** چهار سطح دارد. پیش‌فرض «متعادل» است. برای حرکت بیشتر «قوی» و برای دقت بدون ادامهٔ حرکت «خاموش» را انتخاب کنید. گزینهٔ خاموش قبلی حفظ می‌شود. کشیدن سریع پس‌زمینه با دکمهٔ چپ باعث ادامهٔ حرکت می‌شود. با کلیک، کشیدن تازه، چرخ ماوس یا فشردن کلید متوقف می‌شود.
+- **تم رابط…** چهار انتخاب گرافیت تیره، آبی سنگی، ابری روشن و ماسهٔ گرم دارد. در زبانهٔ «استودیوی تم» یک تم اختصاصی را نام‌گذاری و ذخیره کنید. رنگ زمینه و تأکید، گرادیان و شفافیت قابل تنظیم‌اند. برنامه کنتراست متن را تنظیم می‌کند. «پیش‌فرض» تم گرافیت را برمی‌گرداند. «انصراف» پیش‌نمایش را کنار می‌گذارد. رنگ‌های داده و راهنمای نقشه ثابت‌اند.
+- **پنل‌های شیشه‌ای** سایه و رنگ نیمه‌شفاف را به پنل‌های شناور می‌دهد. در نبود پشتیبانی سیستم یا در حالت کم‌مصرف، زمینه یکدست است. با کاهش حرکت ویندوز، لغزش و انیمیشن‌های جدید غیرفعال می‌شوند.
+- از **نوار ابزار شناور** به تنظیمات، راهنمای کلیدها و نمای سینمایی دسترسی دارید. در تنظیمات می‌توانید نوار را پنهان کنید. با `Ctrl+Shift+Space` وارد نمای سینمایی شوید. با `Esc`، همان میان‌بر یا دکمهٔ بازگشت، چیدمان قبلی برمی‌گردد. دکمهٔ بازگشت حتی با نوار خاموش در دسترس می‌ماند.
 
-لوگوی PNG در مرکز صفحهٔ آغاز قرار می‌گیرد. قله و خطوط تراز، نشان ثابت برنامه‌اند. تصویر مشتری فقط روی شروع اثر دارد. خط نورانی نشان‌دهندهٔ ادامهٔ کار است و درصدی را تخمین نمی‌زند. با تنظیم کاهش حرکت، تصویر ثابت می‌ماند. انتقال به پنجرهٔ اصلی زمان انتظار اجباری ندارد.
-
-در نمای اصلی، کشیدن سریع پس‌زمینه با دکمهٔ چپ ماوس به‌آرامی متوقف می‌شود. کلیک یا چرخاندن چرخ ماوس حرکت را قطع می‌کند. از «تنظیمات ← حرکت نرم پس از رها کردن ماوس» می‌توانید آن را خاموش کنید. کاهش حرکت ویندوز اولویت دارد.
+کارت شروع پس از اولین رسم پنجرهٔ اصلی به‌آرامی محو می‌شود. زمان هدف ۴۵۰ میلی‌ثانیه است و سرعت واقعی به زمان رسم بستگی دارد. پیشرفت نامعین است. هیچ درصدی حدس زده نمی‌شود. پنجره در حالت بیشینه و قابل بازگردانی باز می‌شود.
 
 ### اولین بار از کجا شروع کنم؟
 
@@ -46,4 +48,6 @@ Use **Use for installer build**, select the startup PNG and choose **Build insta
 
 The Summit artwork is supplied as editable SVG and ten Windows ICO frames. The owner image is centered on the opening screen only. The light indicates activity while the workspace is prepared. A system reduced-motion preference suppresses both animation and fade. This update keeps the existing Windows application identity and offline activation requirements.
 
-For the main canvas, **Settings → Glide after mouse release** controls inertial hand scrolling. A click, a wheel gesture or new navigation stops it. Item interaction, modified drags, selection and reduced motion do not start a glide.
+In **Settings**, choose **Interface theme** to preview four palettes or save one named custom design in **Theme Studio**. Pick surface and accent colors, gradient and transparency. Glass UI uses tinted panels with shadows and a solid fallback. Low power reduces redraws. **Splash Studio** previews three styles with optional local logo tint matching. The Build tool previews the default card. Per-user settings stay on this device.
+
+**Glide after mouse release** offers Off, Gentle, Balanced and Strong. Balanced is the default. Windows reduced motion overrides automatic movement. Use the optional **Dynamic Dock** for settings, shortcuts and Cinematic view. Press Ctrl+Shift+Space to toggle the view, or Esc to restore the previous layout.

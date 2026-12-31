@@ -8,7 +8,7 @@
 | SHA-256 آرشیو مرجع | `98f19110ce59195c77fef823ce6468c55c34d48a3d9750ea9a967da03ca4fc5e` |
 | محیط اجرای ویندوز x64 | `runtime_win64.zip` با 22844 مدخل |
 | SHA-256 محیط اجرا | `84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38` |
-| آیکون چنداندازهٔ تولیدشده از سورس ۳٫۷٫۲ | `2561300a259dbc325e43d2e52a9250a98abb81d768af0fc2688475821d68b295` |
+| آیکون چنداندازهٔ تولیدشده از سورس ۳٫۷٫۳ | `2561300a259dbc325e43d2e52a9250a98abb81d768af0fc2688475821d68b295` |
 
 - [مشخصات محیط](../app/RUNTIME_MANIFEST.json) و [نسخه‌های بسته‌ها](../app/DEPENDENCIES.json) جزئیات اجرا را ثبت می‌کنند. مجوزها و اطلاعیه‌های کتابخانه‌ها بدون تغییر در `Dependencies/THIRD_PARTY_LICENSES` و محیط اجرای همراه قرار دارند. کپی نصب‌شده، پوشهٔ `THIRD_PARTY_LICENSES` را حفظ می‌کند. مجوز مستقل هر جزء را رعایت کنید.
 - دادهٔ نمایش مرز کشورها از © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) تحت [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) است. فایل‌های `assets/OSM_SOURCE.json` و `assets/ODbL-1.0.txt` منشأ، تغییرات و شرایط را توضیح می‌دهند. لایه‌های نمایشی نقشهٔ جهان و توضیح منبع آن‌ها در `assets/default_map` از بستهٔ عمومی پیشین همین پروژه حفظ شده‌اند.

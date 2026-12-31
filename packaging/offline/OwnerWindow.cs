@@ -22,6 +22,7 @@ namespace Studio {
         const int W=966,H=616;
         float scale=1;
         byte[] verifier, logo, original;
+        IssuerVault signer;
         string last;
         bool busy;
         readonly PictureBox display=new PictureBox();
@@ -61,29 +62,29 @@ namespace Studio {
         internal OwnerWindow() {
             AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.FixedSingle;
             MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
-            Text=Product.Name+"   •   ساخت نصب‌کنندهٔ آفلاین";AccessibleName=Text;
+            Text=Product.Name+"   •   کیت آفلاین مالک";AccessibleName=Text;
             Icon=Icon.ExtractAssociatedIcon(typeof(OwnerWindow).Assembly.Location);
             BackColor=Mist;DoubleBuffered=true;KeyPreview=true;
             background=Picture("Opening");brand=Picture("ProductMark");
             Add(name,"Fast Viewshed",Color.White,false);
             Add(sub,"STUDIO ULTRA     /     "+Product.Version,Color.FromArgb(129,230,214),false);
-            Add(title,"ساخت نصب‌کننده",Color.White,true);
-            Add(info,"ویندوز ۶۴ بیتی   •   آفلاین",Color.FromArgb(174,216,226),true);
+            Add(title,"کیت آفلاین مالک",Color.White,true);
+            Add(info,"ساخت نصب‌کننده   •   صدور لایسنس",Color.FromArgb(174,216,226),true);
             Add(about,"پیش‌نمایش صفحهٔ آغاز",Ink,true);
-            Add(first,"۱   تأییدکنندهٔ مجوز",Ink,true);
+            Add(first,"۱   صادرکنندهٔ لایسنس",Ink,true);
             Add(second,"۲   لوگوی صفحهٔ آغاز",Ink,true);
-            Add(keyStatus,"فایل عمومی یا راه‌انداز اصلی را انتخاب کنید.",Muted,true);
+            Add(keyStatus,"برای صدور یا ایجاد هویت، دکمهٔ زیر را بزنید.",Muted,true);
             Add(imageStatus,"لوگو فقط هنگام بارگذاری نمایش داده می‌شود.",Muted,true);
-            Add(state,"ابتدا فایل معتبر صادرکننده را انتخاب کنید.",Muted,true);
+            Add(state,"برای شروع «مدیریت هویت و صدور لایسنس» را باز کنید.",Muted,true);
             display.SizeMode=PictureBoxSizeMode.Zoom;display.AccessibleName=about.Text;
             display.BackColor=Ink;display.TabStop=false;Controls.Add(display);
-            Button(choose,"انتخاب فایل عمومی",0,false);
+            Button(choose,"فقط ساخت با فایل عمومی یا EXE قبلی",6,false);
             Button(pick,"انتخاب PNG",1,false);
             Button(use,"تصویر راه‌انداز",2,false);use.Enabled=false;
             Button(view,"نمایش در اندازهٔ کامل",3,false);
             Button(start,"ساخت خروجی",4,true);start.Enabled=false;
             Button(open,"پوشهٔ خروجی",5,false);open.Enabled=Directory.Exists(Offline.Out);
-            Button(help,"راهنمای صدور مجوز",6,false);
+            Button(help,"مدیریت هویت و صدور لایسنس",0,true);
             hints.SetToolTip(choose,"public_key.json  /  FastViewshed.exe");
             hints.SetToolTip(use,"استفاده از لوگوی موجود در راه‌انداز اصلی انتخاب‌شده");
             hints.SetToolTip(pick,"فقط PNG • حاشیهٔ کاملاً شفاف خودکار حذف می‌شود");
@@ -94,7 +95,7 @@ namespace Studio {
             use.Click+=delegate{if(original!=null)ShowImage(original);};
             start.Click+=delegate{Build();};view.Click+=delegate{Preview();};display.DoubleClick+=delegate{Preview();};
             open.Click+=delegate{OpenFolder();};
-            help.Click+=delegate{Guide();};
+            help.Click+=delegate{OpenIssuer();};
             FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy)e.Cancel=true;};
             AcceptButton=start;
             using(var g=CreateGraphics())Fit(g.DpiX,Screen.FromControl(this).WorkingArea);
@@ -128,10 +129,10 @@ namespace Studio {
             Position(about,48,117,439,37,18,true);Position(display,47,166,441,245,0,false);
             Position(view,47,428,441,42,15,true);
             Position(first,566,117,352,37,18,true);Position(keyStatus,566,151,352,53,15,false);
-            Position(choose,566,208,352,44,15,true);
+            Position(help,566,208,352,44,15,true);
             Position(second,566,272,352,35,18,true);Position(imageStatus,566,307,352,57,15,false);
             Position(pick,749,368,169,42,15,true);Position(use,566,368,171,42,15,true);
-            Position(help,566,428,352,42,14,true);
+            Position(choose,566,428,352,42,14,true);
             Position(progress,27,505,912,6,0,false);
             Position(start,742,538,197,50,17,true);Position(open,25,538,167,50,15,true);
             Position(state,210,526,508,75,15,false);
@@ -186,6 +187,10 @@ namespace Studio {
             byte[] previous=null;
             if(String.Equals(Path.GetFileName(file),"FastViewshed.exe",StringComparison.OrdinalIgnoreCase))
                 try {previous=Offline.Startup(file);} catch(InvalidDataException) {}
+            ApplyPublic(selected,previous);
+        }
+        void ApplyPublic(byte[] selected,byte[] previous) {
+            signer=null;
             // Clear the old artwork whenever the issuer changes.
             if(verifier!=null && Product.Hash(selected)!=Product.Hash(verifier)) {
                 logo=null;imageStatus.Text="تصویر متناسب با صادرکننده را انتخاب کنید.";UpdatePreview();
@@ -207,7 +212,7 @@ namespace Studio {
                     if(identity)SelectPublic(dialog.FileName);else SelectImage(dialog.FileName);
                 } catch(Exception ex) {
                     if(identity) {
-                        verifier=null;original=null;logo=null;use.Enabled=false;UpdatePreview();
+                        signer=null;verifier=null;original=null;logo=null;use.Enabled=false;UpdatePreview();
                         keyStatus.Text="فایل معتبر دیگری انتخاب کنید.";
                         imageStatus.Text="تصویر شروع را برای همین صادرکننده از نو انتخاب کنید.";
                     }
@@ -240,18 +245,20 @@ namespace Studio {
                 Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),Product.Quote(dir)) {UseShellExecute=false});
             } catch(Exception) { SetState("پوشهٔ خروجی پیدا نشد. مسیر Output کنار ابزار ساخت را بررسی کنید.",true); }
         }
-        void Guide() {
-            MessageBox.Show(this,"۱. درخواست دستگاه مشتری را با پسوند ‎.fvrequest دریافت کنید.\r\n\r\n"+
-                "۲. در حساب اصلی ویندوز، ابزار قانونی قبلی خود را باز کنید.\r\n"+
-                @"License_Owner\Issue_License.bat"+"\r\n"+
-                "مدت یا Unlimited را در همان ابزار تعیین کنید. کلید و ابزار صدور را انتقال ندهید.\r\n\r\n"+
-                "۳. فقط فایل ‎.fvlicense را خصوصی به مشتری همان دستگاه تحویل دهید.",
-                "صدور مجوز آفلاین",MessageBoxButtons.OK,MessageBoxIcon.Information,MessageBoxDefaultButton.Button1,
-                MessageBoxOptions.RtlReading|MessageBoxOptions.RightAlign);
+        internal void OpenIssuer() {
+            if(busy)return;
+            using(var window=new IssuerView(this,signer))window.ShowDialog(this);
+        }
+        internal void AttachOwner(IssuerVault owner) {
+            byte[] publicOnly=Offline.PublicInput(owner.PublicFile);
+            IssuerError.Need(IssuerVault.Identity(publicOnly)==owner.KeyId,"هویت انتخاب‌شده تغییر کرده است.");
+            ApplyPublic(publicOnly,null);
+            signer=owner;
+            keyStatus.Text="هویت تأیید شد   •   "+owner.KeyId.Substring(0,16);
         }
         void SetBusy(bool value) {
             busy=value;
-            choose.Enabled=pick.Enabled=!value;
+            choose.Enabled=pick.Enabled=help.Enabled=!value;
             use.Enabled=!value && original!=null;
             open.Enabled=!value && Directory.Exists(Offline.Out);
             start.Enabled=!value && logo!=null && verifier!=null;

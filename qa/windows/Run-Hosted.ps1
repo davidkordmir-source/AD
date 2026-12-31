@@ -3,7 +3,8 @@
 param(
     [ValidateSet('clean','370','371','pair','custom')][string]$Scenario,
     [Parameter(Mandatory=$true)][string]$KitZip,
-    [Parameter(Mandatory=$true)][string]$Baseline
+    [Parameter(Mandatory=$true)][string]$Baseline,
+    [Parameter(Mandatory=$true)][string]$Original372
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -83,7 +84,7 @@ $wide = Join-Path $art 'wide.png'
 $empty = Join-Path $art 'empty.png'
 $spec = Join-Path $source 'tools\index.py'
 Invoke-Tool @($spec)
-Invoke-Tool @((Join-Path $source 'qa\scope.py'),(Join-Path $Baseline 'Source'))
+Invoke-Tool @((Join-Path $source 'qa\scope.py'),(Join-Path $Original372 'Source'))
 $scenarioName = 'old-' + $Scenario
 if ($Scenario -eq 'clean') {
     Invoke-Tool @((Join-Path $source 'qa\appearance.py'),(Join-Path $views 'Wizard'))

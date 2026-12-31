@@ -52,7 +52,7 @@ namespace Studio {
             Product.Check(known["runtime_win64.zip"] == Product.RuntimeHash, "Wrong runtime.");
         }
         public static string Uninstall(Store store, Action<string> unregister, Action<string> reregister) {
-            Product.Check(Store.Owned(store.App), "No managed 3.7.2 installation was found.");
+            Product.Check(Store.Owned(store.App), "No managed Fast Viewshed installation was found.");
             Product.NoLinks(store.App);
             var known = Read(store.App);
             var hold = store.BackupPath("Removed-");

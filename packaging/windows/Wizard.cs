@@ -378,8 +378,8 @@ namespace Studio {
                 DrawText(g,stages[i],705,y-6,145,32,17,Color.White,true,Rtl);
                 DrawText(g,error?"نیاز به بررسی":details[i],702,y+24,148,24,12.5f,secondaryColor,false,Rtl);
             }
-            DrawText(g,"3.7.2    /    WINDOWS x64",706,503,199,31,13,Color.White,true,ltr);
-            DrawText(g,"FAST VIEWSHED    /    3.7.2",44,24,296,27,13,Teal,true,ltr);
+            DrawText(g,"3.7.3    /    WINDOWS x64",706,503,199,31,13,Color.White,true,ltr);
+            DrawText(g,"FAST VIEWSHED    /    3.7.3",44,24,296,27,13,Teal,true,ltr);
             DrawText(g,"نصب آفلاین",414,20,218,32,15,Teal,true,Rtl);
             if(page==0 || page>=2)Surface(g,44,219,590,page==0?70:138,12,Paper);
             if(page==0) {

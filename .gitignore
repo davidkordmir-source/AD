@@ -28,6 +28,10 @@ license.json
 Logo_Input/
 License_Owner/
 License_OwnerData/
+[Ii]ssuer[Dd]ata/
+*.fvlicense.*
+*.fvrequest.*
+*.dpapi.*
 Output/
 Customer/
 Build/

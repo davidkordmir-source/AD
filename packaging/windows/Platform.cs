@@ -154,10 +154,15 @@ namespace Studio {
             Product.LocalOnly(full);
             return full;
         }
+        // 3.7.2 introduced the shared installation identity and backup marker.
+        // Older version-specific entries still use the legacy migration checks.
+        static bool SupportedVersion(string version) {
+            return version==Product.Version || version=="3.7.2";
+        }
         internal static string RegisteredRoot(Dictionary<string,object> record) {
             if(record==null)return null;
             string app=Lookup(record,"InstallLocation");
-            Product.Check(Lookup(record,"DisplayVersion")==Product.Version && Lookup(record,"DisplayName")==Product.Name &&
+            Product.Check(SupportedVersion(Lookup(record,"DisplayVersion")) && Lookup(record,"DisplayName")==Product.Name &&
                 !String.IsNullOrEmpty(app) && String.Equals(Path.GetFileName(app),"App",StringComparison.OrdinalIgnoreCase),
                 "مشخصات ثبت ویندوز با این نسخه سازگار نیست. فایل‌ها تغییر نکردند.");
             string root=ValidateRoot(Path.GetDirectoryName(app));
@@ -220,7 +225,16 @@ namespace Studio {
             string source=Path.Combine(app,"FastViewshed.exe");
             Product.LocalOnly(source);
             string digest=Product.Hash(source);
-            Product.Check(Inventory.Read(app)["FastViewshed.exe"]==digest,"Launcher differs from the installed inventory.");
+            var inventory=Inventory.Read(app);
+            Product.Check(inventory["FastViewshed.exe"]==digest,"Launcher differs from the installed inventory.");
+            // Rollback runs under the newer maintenance helper. Restore the
+            // verified backup's own display version so its launcher can start.
+            var stamp=Product.ReadSmall(Path.Combine(app,"VERSION.txt"),32);
+            string installedVersion=Product.Utf8.GetString(stamp).Trim();
+            var metadata=FileVersionInfo.GetVersionInfo(source);
+            Product.Check(inventory["VERSION.txt"]==Product.Hash(stamp) && SupportedVersion(installedVersion)
+                && metadata.ProductName==Product.Name && metadata.FileVersion==installedVersion+".0",
+                "The installed application version does not match its launcher.");
             string[] files=Links(programs);
             var newlyCreated=new List<int>();
             const int slot=0;
@@ -234,7 +248,7 @@ namespace Studio {
             bool published=false,writing=false,success=false;
             var values=new Dictionary<string,object> {
                 {"InstallLocation",app},{"DisplayName",Product.Name},{"Publisher",Product.Name},
-                {"DisplayVersion",Product.Version},{"DisplayIcon",source},
+                {"DisplayVersion",installedVersion},{"DisplayIcon",source},
                 {"UninstallString",Product.Quote(PowerShell)+" "+ShellArguments(app,"Uninstall")},
                 {"QuietUninstallString",Product.Quote(PowerShell)+" "+ShellArguments(app,"Uninstall")+" -Quiet"},
                 {"NoModify",1},{"NoRepair",1},{"EstimatedSize",2250000},

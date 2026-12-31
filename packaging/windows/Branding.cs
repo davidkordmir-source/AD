@@ -142,14 +142,14 @@ namespace Studio {
             byte[] fixedInfo;
             using (var data = new MemoryStream())
             using (var w = new BinaryWriter(data)) {
-                foreach (uint value in new uint[]{0xfeef04bd, 0x10000, 0x30007, 0x20000, 0x30007, 0x20000,
+                foreach (uint value in new uint[]{0xfeef04bd, 0x10000, 0x30007, 0x30000, 0x30007, 0x30000,
                             0x3f, 0, 0x40004, 1, 0, 0, 0}) w.Write(value);
                 fixedInfo=data.ToArray();
             }
             return Node("VS_VERSION_INFO",0,fixedInfo,
                 Node("StringFileInfo",1,empty,
                     Node("040904B0",1,empty, Field("FileDescription","Fast Viewshed Studio Ultra"),
-                        Field("FileVersion","3.7.2.0"), Field("ProductVersion","3.7.2"),
+                        Field("FileVersion","3.7.3.0"), Field("ProductVersion","3.7.3"),
                         Field("ProductName","Fast Viewshed Studio Ultra"),Field("OriginalFilename","FastViewshed.exe"))),
                 Node("VarFileInfo",1,empty,Node("Translation",0,new byte[]{9,4,0xb0,4})));
         }

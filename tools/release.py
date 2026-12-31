@@ -11,7 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 api = SimpleNamespace(**runpy.run_path(str(ROOT / "tools/build.py")))
-NAME = "FastViewshed-Studio-Ultra-3.7.2-Windows-x64.zip"
+NAME = "FastViewshed-Studio-Ultra-3.7.3-Windows-x64.zip"
 PREFIX = "FVS-Studio/"
 EXTRA = {"README_FA.txt": "docs/OFFLINE_FA.txt"}
 BLOCKED = {"ownerpin.cs", "inputpins.cs", "ownerform.cs", "builder.cs", "public_key.json",
@@ -47,7 +47,7 @@ def checksums(items):
 
 
 def metadata(name):
-    z = zipfile.ZipInfo(PREFIX + name, (2026, 12, 30, 0, 0, 0))
+    z = zipfile.ZipInfo(PREFIX + name, (2026, 12, 31, 0, 0, 0))
     z.create_system = 3
     z.external_attr = (stat.S_IFREG | 0o644) << 16
     z.compress_type = zipfile.ZIP_STORED

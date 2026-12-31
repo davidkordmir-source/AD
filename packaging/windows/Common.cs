@@ -12,13 +12,13 @@ using System.Threading;
 
 [assembly: AssemblyTitle("Fast Viewshed Studio Ultra")]
 [assembly: AssemblyProduct("Fast Viewshed Studio Ultra")]
-[assembly: AssemblyVersion("3.7.2.0")]
-[assembly: AssemblyFileVersion("3.7.2.0")]
+[assembly: AssemblyVersion("3.7.3.0")]
+[assembly: AssemblyFileVersion("3.7.3.0")]
 
 namespace Studio {
     internal static class Product {
         public const string Name = "Fast Viewshed Studio Ultra";
-        public const string Version = "3.7.2";
+        public const string Version = "3.7.3";
         public const string HomeName = "FVSStudio";
         public const string AppId = "FastViewshed.Studio.Ultra";
         public const string SetupName = "FastViewshed-Setup.exe";
@@ -272,7 +272,7 @@ namespace Studio {
             Product.WriteNew(Path.Combine(folder, Product.StampFile), Product.Utf8.GetBytes(Product.Stamp));
         }
         static void Validate(string path) {
-            Product.Check(Owned(path), "The existing folder is not a managed 3.7.2 installation. No files replaced.");
+            Product.Check(Owned(path), "The existing folder is not a managed Fast Viewshed installation. No files replaced.");
             Product.NoLinks(path);
         }
         public string NewStage() {

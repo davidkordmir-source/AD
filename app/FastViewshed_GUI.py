@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import traceback
-APP_VERSION = '3.7.2'
+APP_VERSION = '3.7.3'
 APP_NAME = 'Fast Viewshed Studio Ultra'
 APP_ID = 'FastViewshed.Studio.Ultra'
 os.environ['PROJ_NETWORK'] = 'OFF'

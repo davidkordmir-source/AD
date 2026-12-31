@@ -202,14 +202,18 @@ namespace Studio {
             }
         }
         [STAThread] public static int Main(string[] args) {
-            bool ui=args.Length==0;
+            bool direct=args.Length==1 && args[0]=="--issuer";
+            bool ui=direct || args.Length==0;
             try {
                 if (ui) {
                     OwnerWindow.EnableDpi();
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
                     VerifySource();
-                    using(var window=new OwnerWindow()) Application.Run(window);
+                    using(var window=new OwnerWindow()) {
+                        if(direct)window.Shown+=delegate{window.BeginInvoke(new Action(window.OpenIssuer));};
+                        Application.Run(window);
+                    }
                     return 0;
                 }
                 Action<int,string> ignored=delegate(int stage,string message) {

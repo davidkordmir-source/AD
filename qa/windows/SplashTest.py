@@ -65,7 +65,7 @@ def background(factor, image):
     out.fill(C.Qt.transparent)
     out.setDevicePixelRatio(factor)
     painter = G.QPainter(out)
-    landscape(painter, image, "3.7.2")
+    landscape(painter, image, "3.7.3")
     frame(painter, 0, True, False)
     painter.end()
     return out
@@ -135,7 +135,7 @@ else:
     with tempfile.TemporaryDirectory(prefix="fvs-splash-") as tmp:
         prefs = Preferences(folder=Path(tmp))
         assert prefs.logo_locked and prefs.embedded_logo == launcher_resource(101)
-        widget = create_splash(prefs, program/"assets/aircraft.png", "3.7.2")
+        widget = create_splash(prefs, program/"assets/aircraft.png", "3.7.3")
         widget.setFixedSize(WIDTH, HEIGHT)
         widget.show()
         app.processEvents()

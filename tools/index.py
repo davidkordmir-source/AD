@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = '3cd9a4cfa0c18364414fd6d96167f63879d97e39'
-VERSION = '3.7.2'
+BASE = 'e3933675717c10eddd5cd44abd060b2b64026cae'
+VERSION = '3.7.3'
 # Any addition, even a new test, is an explicit review decision. Never walk an owner's kit.
 PUBLIC = """\
 .gitattributes
@@ -47,6 +47,8 @@ docs/LICENSE_FA.md
 docs/OFFLINE_FA.txt
 docs/TESTS_FA.md
 packaging/offline/Build_Offline.bat
+packaging/offline/IssuerVault.cs
+packaging/offline/IssuerView.cs
 packaging/offline/Offline.cs
 packaging/offline/OwnerWindow.cs
 packaging/offline/Startup.png.b64
@@ -72,12 +74,16 @@ qa/windows/DesktopTests.cs
 qa/windows/DisposableClaims.ps1
 qa/windows/FileTests.cs
 qa/windows/FullPayload.cs
+qa/windows/IssuerClient.py
+qa/windows/IssuerTests.cs
 qa/windows/OwnerTests.cs
 qa/windows/Run-Hosted.ps1
 qa/windows/SetupUiTests.cs
 qa/windows/SplashTest.py
 qa/windows/StudioTests.py
+qa/windows/Test-Issuer.ps1
 qa/windows/Test-Windows.ps1
+qa/windows/Upgrade372.ps1
 qa/windows/WizardTests.cs
 tools/build.py
 tools/builder.py

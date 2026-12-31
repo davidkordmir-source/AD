@@ -24,8 +24,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WIN = ROOT / "packaging/windows"
-VERSION = "3.7.2"
-BASE = "3cd9a4cfa0c18364414fd6d96167f63879d97e39"
+VERSION = "3.7.3"
+BASE = "e3933675717c10eddd5cd44abd060b2b64026cae"
 RUNTIME = "84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38"
 ARCHIVE = "98f19110ce59195c77fef823ce6468c55c34d48a3d9750ea9a967da03ca4fc5e"
 DEP_LOCK = "dependencies/windows-x64.json"
@@ -88,7 +88,7 @@ def check():
     need(len(app) == 24 and "assets/admin_default.json" not in app, "Unexpected program inventory")
     info = read(ROOT / "app/BUILD.json")
     need(info["version"] == VERSION and info["base"] == BASE and info["licensing_required"] is True
-         and info["startup"] == "studio-3.7.2", "Wrong application metadata")
+         and info["startup"] == "studio-3.7.3", "Wrong application metadata")
     need((ROOT / "app/VERSION.txt").read_text().strip() == VERSION, "Wrong version file")
     launcher = (WIN / "FastViewshedLauncher.cs").read_text(encoding="utf-8")
     for name, ref in app.items():

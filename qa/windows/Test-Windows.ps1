@@ -20,7 +20,7 @@ Set-StrictMode -Version 2
 if (-not $DisposableProfile) { throw 'Use -DisposableProfile only on a fresh isolated Windows test account.' }
 if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitProcess) { throw 'Use 64-bit Windows PowerShell.' }
 $Setup = (Resolve-Path -LiteralPath $Setup).ProviderPath
-if (-not $Evidence) { $Evidence = Join-Path (Split-Path $Setup) ('Windows-3.7.2-' + [Guid]::NewGuid().ToString('N') + '.json') }
+if (-not $Evidence) { $Evidence = Join-Path (Split-Path $Setup) ('Windows-3.7.3-' + [Guid]::NewGuid().ToString('N') + '.json') }
 if (Test-Path -LiteralPath $Evidence) { throw 'Choose a new report name.' }
 $shaFile = $Setup + '.sha256'
 $expected = (Get-Content -LiteralPath $shaFile -Raw).Trim().Split(' ')[0]
@@ -54,7 +54,7 @@ foreach ($existing in @($reg,$desktop,$desktopLink,$start,$restore,$folder,$sett
 }
 $checks = [ordered]@{
     product = $name
-    version = '3.7.2'
+    version = '3.7.3'
     host = 'Windows x64'
     windows_build = [Environment]::OSVersion.Version.Build
     setup_sha256 = $actual
@@ -226,10 +226,10 @@ try {
         Write-Output 'PASS upgrade, rollback to predecessor, byte-exact launcher, preferences, upgrade again'
     }
     Assert-Fvs (Test-Path -LiteralPath $program) 'No installed launcher.'
-    Assert-Fvs ([Diagnostics.FileVersionInfo]::GetVersionInfo($program).FileVersion -eq '3.7.2.0') 'Unexpected launcher version.'
-    Assert-Fvs ([Diagnostics.FileVersionInfo]::GetVersionInfo($Setup).FileVersion -eq '3.7.2.0') 'Unexpected setup version.'
-    Assert-Fvs ((Get-ItemProperty -LiteralPath $reg).DisplayVersion -eq '3.7.2') 'Unexpected uninstall version.'
-    Assert-Fvs ((Get-Content -LiteralPath (Join-Path $app 'VERSION.txt') -Raw).Trim() -eq '3.7.2') 'Wrong app version.'
+    Assert-Fvs ([Diagnostics.FileVersionInfo]::GetVersionInfo($program).FileVersion -eq '3.7.3.0') 'Unexpected launcher version.'
+    Assert-Fvs ([Diagnostics.FileVersionInfo]::GetVersionInfo($Setup).FileVersion -eq '3.7.3.0') 'Unexpected setup version.'
+    Assert-Fvs ((Get-ItemProperty -LiteralPath $reg).DisplayVersion -eq '3.7.3') 'Unexpected uninstall version.'
+    Assert-Fvs ((Get-Content -LiteralPath (Join-Path $app 'VERSION.txt') -Raw).Trim() -eq '3.7.3') 'Wrong app version.'
     Assert-Fvs ((Get-Content -LiteralPath (Join-Path $app 'RUNTIME_READY.json') -Raw | ConvertFrom-Json).status -eq 'passed') 'Runtime failed.'
     Assert-Fvs ((Get-FileHash -LiteralPath (Join-Path $app 'runtime_win64.zip')).Hash -eq '84a3990ce3075c79a257f829defda063a23338bc57ceca78641c53ad45f39b38') 'Wrong runtime.'
     Assert-Fvs ((Get-Content -LiteralPath (Join-Path $app 'licensing.py') -Raw) -match '(?m)^LICENSING_REQUIRED = True') 'Unlicensed output rejected.'

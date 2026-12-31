@@ -33,7 +33,7 @@ import studio_profile
 
 app = W.QApplication([])
 app.setApplicationName('Fast Viewshed Studio Ultra')
-app.setApplicationVersion('3.7.2')
+app.setApplicationVersion('3.7.3')
 app.setFont(G.QFont('Segoe UI', 10))
 app.setQuitOnLastWindowClosed(False)
 if os.name == 'nt' and not native:
@@ -176,7 +176,7 @@ def preview(widget, name):
 def fixture_window(prefs):
     if args.program:
         import FastViewshed_GUI as gui
-        assert gui.APP_VERSION == '3.7.2' and gui.APP_ID == 'FastViewshed.Studio.Ultra'
+        assert gui.APP_VERSION == '3.7.3' and gui.APP_ID == 'FastViewshed.Studio.Ultra'
         window = gui.FastWindow(prefs)
         assert not window.windowIcon().isNull() and window.windowTitle().startswith(gui.APP_NAME)
         assert window.thread is None and window.map_thread is None

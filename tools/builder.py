@@ -23,7 +23,7 @@ PACKAGES = {
                 'ffa0a5570a39f911399164d0581ffddef99b5e3dfbaa5f220e5ce22969bcf57c'),
 }
 ASSEMBLIES = ('mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms',
-              'System.IO.Compression', 'System.Web.Extensions', 'System.Xml')
+              'System.IO.Compression', 'System.Web.Extensions', 'System.Xml', 'System.Security')
 BACKGROUND = '7b68814ffc186df819f5e2b6eb5558dca217902157e39c85a2e0544865418473'
 
 
@@ -77,7 +77,8 @@ def compile_builder(cache, output):
         with zipfile.ZipFile(pinned(cache, FRAMEWORK)) as z:
             for lib in ASSEMBLIES:
                 (folder / (lib + '.dll')).write_bytes(z.read('build/.NETFramework/v4.7.2/' + lib + '.dll'))
-        files = ['windows/Common.cs', 'windows/Branding.cs', 'offline/Offline.cs', 'offline/OwnerWindow.cs']
+        files = ['windows/Common.cs', 'windows/Branding.cs', 'offline/Offline.cs', 'offline/OwnerWindow.cs',
+                 'offline/IssuerVault.cs', 'offline/IssuerView.cs']
         for f in files:
             shutil.copyfile(ROOT / 'packaging' / f, folder / Path(f).name)
         pins = digest(ROOT / 'MANIFEST.json')

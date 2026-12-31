@@ -1,76 +1,51 @@
-"""Regression boundary: compare immutable modules and non-UI method bytes to public 3.7.1."""
-from pathlib import Path
-import ast
+"""3.7.3 ships the 3.7.2 application byte-for-byte except for version metadata."""
 import hashlib
 import json
+from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = '5e14711cb7a8ac80e3a440cefac698dd7f00fbb72e4aaa2482b50c3d26139196'
-UI = {
-    'FastViewshed_GUI.py': {'FastWindow.__init__', 'FastWindow.apply_personalization',
-                            'FastWindow.build_ui', 'enable_fast_logging', 'fast_main', 'fast_startup_error'},
-    'desktop_customization.py': {'PersonalizationDialog.__init__', 'Preferences.__init__', 'Preferences.save',
-                                 'Preferences.set_password', 'Preferences.ui', 'create_splash',
-                                 'PersonalizationDialog.choose_color', 'PersonalizationDialog.accept'},
-    'professional_ui.py': {'UltraStudio.__init__'},
+REFERENCE = '8cc6d160cd2d4c7eb9ec41307851456d3d40e305842d298ab5db37feb30010ce'
+OLD_BASE = b'3cd9a4cfa0c18364414fd6d96167f63879d97e39'
+BASE = b'e3933675717c10eddd5cd44abd060b2b64026cae'
+# Each count is fixed against the reviewed 3.7.2 release bytes. No exclusions
+# for whole functions, sections, whitespace or error handlers.
+VERSIONS = {
+    'app/BUILD.json': 2,
+    'app/FastViewshed_GUI.py': 1,
+    'app/RUNTIME_MANIFEST.json': 1,
+    'app/VERSION.txt': 1,
+    'app/desktop_customization.py': 1,
+    'app/professional_ui.py': 1,
+    'app/verify_package.py': 3,
+    'dependencies/windows-x64.json': 1,
 }
-IMMUTABLE = ('desktop_workflow.py', 'sample_spacing.py', 'device_identity.py', 'license_clock.py',
-             'app_resources.py', 'scripts/verify_runtime.py')
 
 
-def require(ok, detail):
+def require(ok, message):
     if not ok:
-        raise ValueError(detail)
+        raise ValueError(message)
 
 
-def bodies(data):
-    lines, result = data.splitlines(keepends=True), {}
-    def visit(node, prefix):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            name = prefix + node.name
-            require(name not in result, 'Ambiguous method')
-            begin = min([node.lineno] + [d.lineno for d in node.decorator_list])
-            result[name] = b''.join(lines[begin - 1:node.end_lineno])
-            return
-        for child in ast.iter_child_nodes(node):
-            visit(child, prefix + (node.name + '.' if isinstance(node, ast.ClassDef) else ''))
-    visit(ast.parse(data), '')
-    return result
-
-
-def main():
-    previous = Path(sys.argv[1]).resolve()
-    index = (previous / 'MANIFEST.json').read_bytes()
-    require(hashlib.sha256(index).hexdigest() == MANIFEST, 'Expected public 3.7.1 baseline')
-    files = json.loads(index)['files']
-    count = 0
-    for name in (*IMMUTABLE, *UI, 'licensing.py'):
-        source = 'app/' + name
-        before = (previous / source).read_bytes()
-        require(hashlib.sha256(before).hexdigest() == files[source]['sha256'], source)
-        after = (ROOT / source).read_bytes()
-        if name in IMMUTABLE:
-            require(before == after, 'Unexpected module change: ' + name)
-        elif name == 'licensing.py':
-            # Handling malformed data may catch additional parse exceptions only.
-            original, current = before.splitlines(keepends=True), after.splitlines(keepends=True)
-            require(len(original) == len(current), 'License algorithm length changed')
-            for a, b in zip(original, current):
-                if a != b:
-                    require(a.strip().startswith(b'except (') and a.rstrip().endswith(b') as exc:') and
-                            b.replace(b', RecursionError, AttributeError', b'').replace(
-                                b', AttributeError, RecursionError', b'').replace(b', RecursionError', b'') == a,
-                            'Unexpected license algorithm change')
-        else:
-            a, b = bodies(before), bodies(after)
-            require(a.keys() == b.keys(), 'Unexpected method list: ' + name)
-            for key in a.keys() - UI[name]:
-                require(a[key] == b[key], 'Unexpected non-UI method change')
-                count += 1
-    print('PASS unchanged non-UI method bodies:', count, 'unchanged modules:', len(IMMUTABLE),
-          'licensing changes limited to malformed input exceptions')
+def check(previous):
+    raw = (previous / 'MANIFEST.json').read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == REFERENCE, 'Expected public 3.7.2 baseline')
+    index = json.loads(raw)['files']
+    expected = {name for name in index if name.startswith('app/')}
+    actual = {p.relative_to(ROOT).as_posix() for p in (ROOT / 'app').rglob('*') if p.is_file()}
+    require(len(expected) == 24 and actual == expected, 'Client inventory changed')
+    for name in sorted(expected | {'dependencies/windows-x64.json'}):
+        old = (previous / name).read_bytes()
+        require(hashlib.sha256(old).hexdigest() == index[name]['sha256'], 'Reference mismatch: ' + name)
+        if name in VERSIONS:
+            require(old.count(b'3.7.2') == VERSIONS[name], 'Unexpected version metadata: ' + name)
+            old = old.replace(b'3.7.2', b'3.7.3')
+        if name in {'app/BUILD.json', 'app/RUNTIME_MANIFEST.json'}:
+            require(old.count(OLD_BASE) == 1, 'Expected one application base revision')
+            old = old.replace(OLD_BASE, BASE)
+        require((ROOT / name).read_bytes() == old, 'Unexpected change outside owner kit: ' + name)
+    print('PASS 24 client files and dependency lock match public 3.7.2 apart from version metadata')
 
 
 if __name__ == '__main__':
-    main()
+    check(Path(sys.argv[1]).resolve())

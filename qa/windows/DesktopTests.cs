@@ -89,7 +89,7 @@ namespace Studio {
                 var remove=new Action(delegate {Platform.UnregisterAt(app,menu,desktop,record,Save);});
                 add();
                 Expect(File.Exists(start) && !File.Exists(recovery) && Directory.GetFiles(menu,"*.lnk").Length==1,"Only one Start application entry");
-                Expect(record!=null && (string)record["DisplayName"]==Product.Name && (string)record["DisplayVersion"]=="3.7.2"
+                Expect(record!=null && (string)record["DisplayName"]==Product.Name && (string)record["DisplayVersion"]=="3.7.3"
                     && (string)record["InstallLocation"]==app && (string)record["DisplayIcon"]==exe
                     && ((string)record["UninstallString"]).Contains("Manage.ps1") && ((string)record["QuietUninstallString"]).EndsWith(" -Quiet"),
                     "Installed apps metadata captured in memory");
